@@ -1,0 +1,153 @@
+{
+    "id": "sample_01",
+    "pictureId": "placeholder_1_21x14",
+    "hard": false,
+    "introMechanics": [],
+    "traySlots": 5,
+    "board": {
+        "rows": 7,
+        "cols": 7,
+        "walls": [
+            {
+                "r": 0,
+                "c": 6
+            },
+            {
+                "r": 2,
+                "c": 6
+            },
+            {
+                "r": 6,
+                "c": 6
+            }
+        ],
+        "holes": [
+            {
+                "r": 0,
+                "c": 0,
+                "colors": [
+                    "R"
+                ],
+                "kind": "normal"
+            },
+            {
+                "r": 1,
+                "c": 0,
+                "colors": [
+                    "B"
+                ],
+                "kind": "normal"
+            },
+            {
+                "r": 2,
+                "c": 0,
+                "colors": [
+                    "P"
+                ],
+                "kind": "normal"
+            },
+            {
+                "r": 3,
+                "c": 0,
+                "colors": [
+                    "W"
+                ],
+                "kind": "normal"
+            }
+        ],
+        "geckos": [
+            {
+                "cells": [
+                    {
+                        "r": 0,
+                        "c": 1
+                    },
+                    {
+                        "r": 0,
+                        "c": 2
+                    },
+                    {
+                        "r": 0,
+                        "c": 3
+                    }
+                ],
+                "segs": [
+                    {
+                        "color": "R",
+                        "value": 77,
+                        "len": 3
+                    }
+                ]
+            },
+            {
+                "cells": [
+                    {
+                        "r": 1,
+                        "c": 1
+                    },
+                    {
+                        "r": 1,
+                        "c": 2
+                    },
+                    {
+                        "r": 1,
+                        "c": 3
+                    }
+                ],
+                "segs": [
+                    {
+                        "color": "B",
+                        "value": 172,
+                        "len": 3
+                    }
+                ]
+            },
+            {
+                "cells": [
+                    {
+                        "r": 2,
+                        "c": 1
+                    },
+                    {
+                        "r": 2,
+                        "c": 2
+                    },
+                    {
+                        "r": 2,
+                        "c": 3
+                    }
+                ],
+                "segs": [
+                    {
+                        "color": "P",
+                        "value": 34,
+                        "len": 3
+                    }
+                ]
+            },
+            {
+                "cells": [
+                    {
+                        "r": 3,
+                        "c": 1
+                    },
+                    {
+                        "r": 3,
+                        "c": 2
+                    },
+                    {
+                        "r": 3,
+                        "c": 3
+                    }
+                ],
+                "segs": [
+                    {
+                        "color": "W",
+                        "value": 11,
+                        "len": 3
+                    }
+                ]
+            }
+        ]
+    }
+}

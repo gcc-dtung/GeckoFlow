@@ -1,0 +1,48 @@
+{
+    "id": "placeholder_1_30x20",
+    "name": "Trái tim",
+    "theme": "Placeholder",
+    "source": "",
+    "width": 30,
+    "height": 20,
+    "palette": [
+        {
+            "key": "R",
+            "color": "#f23a46"
+        },
+        {
+            "key": "B",
+            "color": "#2fc4f2"
+        },
+        {
+            "key": "P",
+            "color": "#ff63c8"
+        },
+        {
+            "key": "W",
+            "color": "#f4f4ef"
+        }
+    ],
+    "rows": [
+        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+        "BBBBBBBBWBBBBBBBBBBBBBBBBBBBBB",
+        "BBBBBBBWRRRRRRBBRRRRRRBBBBBBBB",
+        "BBBWBBBRRRRRRRRRRRRRRRRBBBBBBB",
+        "BBBBBBBRRRRRRRRRRRRRRRRBBBBBBB",
+        "BBBBBBRRRRWWPRRRRPRRRRRRBBBBBB",
+        "BBWBBBRRRRWWPPPPPPPRRRRRBBBBBB",
+        "BBBBBBRRRRPPPPPPPPPPRRRRBBBBBB",
+        "BBBBBBRRRRPPPPPPPPPPRRRRBBBBBB",
+        "BBBBBBBRRRPPPPPPPPPPRRRBBBBWWB",
+        "BBBBBBBRRRRPPPPPPPPRRRRBBBBBBB",
+        "BBBBBBBRRRRPPPPPPPPRRRRBBBBBBB",
+        "BBBBBBBBRRRRPPPPPPRRRRBBBBBBBB",
+        "BBBBBBBBBRRRRPPPPRRRRBBBBBBBWB",
+        "BBBBBBBBBBRRRRPPRRRRBBBWBWBBBB",
+        "BWBBBBBBBBBRRRRRRRRBBBBBBWBBBB",
+        "BBBBBBBBBBBWRRRRRRBBBBBBBBBBBB",
+        "BBBBBWBBBBBWBRRRRBBBBBBBBWBBBB",
+        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+        "BBBWBBBWBBBBBBBBBBBBBBBBBBBBBB"
+    ]
+}

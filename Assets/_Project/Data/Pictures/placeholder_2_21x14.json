@@ -1,0 +1,54 @@
+{
+    "id": "placeholder_2_21x14",
+    "name": "Cầu vồng",
+    "theme": "Placeholder",
+    "source": "",
+    "width": 21,
+    "height": 14,
+    "palette": [
+        {
+            "key": "R",
+            "color": "#f23a46"
+        },
+        {
+            "key": "O",
+            "color": "#ff8c1a"
+        },
+        {
+            "key": "Y",
+            "color": "#ffd629"
+        },
+        {
+            "key": "G",
+            "color": "#5cd63c"
+        },
+        {
+            "key": "B",
+            "color": "#2fc4f2"
+        },
+        {
+            "key": "U",
+            "color": "#a660f2"
+        },
+        {
+            "key": "W",
+            "color": "#f4f4ef"
+        }
+    ],
+    "rows": [
+        "BBBBBBBBBBBBBBBBBBBBB",
+        "BBBBBBBBBBBBBBBBBBBBB",
+        "BBBBBBBBBBBBBBBBBBBBB",
+        "BBBBBBBBBBBBBBBBBBBBB",
+        "BBBBBBBBRRRRRBBBBBBBB",
+        "BBBBBBRRROOORRRBBBBBB",
+        "BBBBBRROOOOOOORRBBBBB",
+        "BBBBRROOYYYYYOORRBBBB",
+        "BBBRROYYGGGGGYYORRBBB",
+        "BBBROOYGGUUUGGYOORBBB",
+        "BBWWWWYGUUBUUGYWWWWBB",
+        "BWWWWWGGUBBBUGGWWWWWB",
+        "BBWWWBBBBBBBBBBBWWWBB",
+        "GGGGGGGGGGGGGGGGGGGGG"
+    ]
+}

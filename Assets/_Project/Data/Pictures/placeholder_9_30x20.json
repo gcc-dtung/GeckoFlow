@@ -1,0 +1,48 @@
+{
+    "id": "placeholder_9_30x20",
+    "name": "Hồng tâm",
+    "theme": "Placeholder",
+    "source": "",
+    "width": 30,
+    "height": 20,
+    "palette": [
+        {
+            "key": "R",
+            "color": "#f23a46"
+        },
+        {
+            "key": "Y",
+            "color": "#ffd629"
+        },
+        {
+            "key": "B",
+            "color": "#2fc4f2"
+        },
+        {
+            "key": "W",
+            "color": "#f4f4ef"
+        }
+    ],
+    "rows": [
+        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+        "BBBBBBBBBBBWWWWWWWWBBBBBBBBBBB",
+        "BBBBBBBBBWWWWWWWWWWWWBBBBBBBBB",
+        "BBBBBBBBWWWRRRRRRRRWWWBBBBBBBB",
+        "BBBBBBBWWWRRRRRRRRRRWWWBBBBBBB",
+        "BBBBBBBWWRRRWWWWWWRRRWWBBBBBBB",
+        "BBBBBBWWRRRWWWWWWWWRRRWWBBBBBB",
+        "BBBBBBWWRRWWWRRRRWWWRRWWBBBBBB",
+        "BBBBBBWWRRWWRRRRRRWWRRWWBBBBBB",
+        "BBBBBBWWRRWWRRYYRRWWRRWWBBBBBB",
+        "BBBBBBWWRRWWRRYYRRWWRRWWBBBBBB",
+        "BBBBBBWWRRWWRRRRRRWWRRWWBBBBBB",
+        "BBBBBBWWRRWWWRRRRWWWRRWWBBBBBB",
+        "BBBBBBWWRRRWWWWWWWWRRRWWBBBBBB",
+        "BBBBBBBWWRRRWWWWWWRRRWWBBBBBBB",
+        "BBBBBBBWWWRRRRRRRRRRWWWBBBBBBB",
+        "BBBBBBBBWWWRRRRRRRRWWWBBBBBBBB",
+        "BBBBBBBBBWWWWWWWWWWWWBBBBBBBBB",
+        "BBBBBBBBBBBWWWWWWWWBBBBBBBBBBB",
+        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"
+    ]
+}

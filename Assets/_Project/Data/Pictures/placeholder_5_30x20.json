@@ -1,0 +1,52 @@
+{
+    "id": "placeholder_5_30x20",
+    "name": "Hành tinh",
+    "theme": "Placeholder",
+    "source": "",
+    "width": 30,
+    "height": 20,
+    "palette": [
+        {
+            "key": "O",
+            "color": "#ff8c1a"
+        },
+        {
+            "key": "Y",
+            "color": "#ffd629"
+        },
+        {
+            "key": "U",
+            "color": "#a660f2"
+        },
+        {
+            "key": "W",
+            "color": "#f4f4ef"
+        },
+        {
+            "key": "N",
+            "color": "#9a5630"
+        }
+    ],
+    "rows": [
+        "UUUUWUWUUUUUUUUUUWUUUUUUUUUUUU",
+        "UUUUUUWUUUWUUUUUWUUUUUUUUUUWUU",
+        "UUUUUUWUUUUUUUUUUUUUUUUUUUUUUU",
+        "UWWUUUUUUWUWUWUUUUUUUUUUUUUUUW",
+        "UUUUUUUUUWUUUUUUWUWUUUUUUUUWUU",
+        "WUUUUUUUUUUUOOOOOOUUUUUUUUUUUU",
+        "UUWUUUUUYYYOOOOOOOOYYYUUUUUUUU",
+        "UUUUYYYYYYOOOOOOOOOOYYYYYYUUUU",
+        "UUYYYYYUUUNNNNNNNNNNUUUYYYYYUU",
+        "UYYYYYUUUUOOOOOOOOOOUUUUYYYYYU",
+        "UYYYYYUUUUOOOOOOOOOOWUUUYYYYYU",
+        "UWYYYYYUUUOOOOOOOOOOUUUYYYYYWU",
+        "UUUUYYYYYYYNNNNNNNNYYYYYYYUUUU",
+        "UUUUUUUUYYYYYYYYYYYYYYUUUUUWUU",
+        "UUUWUUUUUUUUOOOOOOUUUUUUUUUUUU",
+        "UUUUUUUUWUUUUUUUUUUUUUUWUUUWUU",
+        "UUUUUUUUUUUUUUUUUUUUUUUUWUUUUU",
+        "WUUUUUWUUUUWUUUUUUUUUUUUUUUUUU",
+        "WUUUUUUUWWUUUUUUUUUUUUUUUUUUUU",
+        "UUUWUUUUUUUUUUUUUUUUUUUUUUUUUU"
+    ]
+}

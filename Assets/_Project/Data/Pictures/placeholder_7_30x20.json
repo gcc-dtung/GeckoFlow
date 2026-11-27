@@ -1,0 +1,52 @@
+{
+    "id": "placeholder_7_30x20",
+    "name": "Cá vàng",
+    "theme": "Placeholder",
+    "source": "",
+    "width": 30,
+    "height": 20,
+    "palette": [
+        {
+            "key": "O",
+            "color": "#ff8c1a"
+        },
+        {
+            "key": "G",
+            "color": "#5cd63c"
+        },
+        {
+            "key": "B",
+            "color": "#2fc4f2"
+        },
+        {
+            "key": "W",
+            "color": "#f4f4ef"
+        },
+        {
+            "key": "N",
+            "color": "#9a5630"
+        }
+    ],
+    "rows": [
+        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+        "BBBBBBWBBBBBBBBBBBBBBBBBBBBBBB",
+        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+        "BBBBWWBBBBBBBBBBBBBBBBBBBBBBBB",
+        "BBBBBBBBBBBWOOWOBBBBBBBBOBBBBB",
+        "BBBBBBBBBOOWOOWOOOOBBBBOOBBBBB",
+        "BBBBBBBBOWWWOOWOOOOOBBOOOBBBBB",
+        "BBBBBBBOWNNWOOWOOOOOOOOOOBBBBB",
+        "BBBBBBBOWNNWOOWOOOOOOOOOOBBBBB",
+        "BBBBBBBOOWWWOOWOOOOOOOOOOBBBBB",
+        "BBBBBBBOOOOWOOWOOOOOOOOOOBBBBB",
+        "BBBBBBBBOOOWOOWOOOOOBBOOOBBBBB",
+        "BBBBBBBBBOOWOOWOOOOBBBBOOBBBBB",
+        "BBBBBBBBBBBWOOWOBBBBBBBBOBBBBB",
+        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+        "GBGGGBBGGGBGBBBBBBBBBBBBBBBBBB",
+        "GBGGGBBGGGBGBBBBBBBBBBBBBBBBBB",
+        "GBGGGBBGGGBGBBBBBBBBBBBBBBBBBB"
+    ]
+}

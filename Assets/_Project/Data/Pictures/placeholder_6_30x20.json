@@ -1,0 +1,48 @@
+{
+    "id": "placeholder_6_30x20",
+    "name": "Bông hoa",
+    "theme": "Placeholder",
+    "source": "",
+    "width": 30,
+    "height": 20,
+    "palette": [
+        {
+            "key": "Y",
+            "color": "#ffd629"
+        },
+        {
+            "key": "G",
+            "color": "#5cd63c"
+        },
+        {
+            "key": "B",
+            "color": "#2fc4f2"
+        },
+        {
+            "key": "P",
+            "color": "#ff63c8"
+        }
+    ],
+    "rows": [
+        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+        "BBBBBBBBBBBPPPPPPPPBBBBBBBBBBB",
+        "BBBBBBBBBBBPPPPPPPPBBBBBBBBBBB",
+        "BBBBBBBBBBBPPPPPPPPBBBBBBBBBBB",
+        "BBBBBBBBBBPPPYYYYPPPBBBBBBBBBB",
+        "BBBBBBBBBPPPPYYYYPPPPBBBBBBBBB",
+        "BBBBBBBBBPPPPYYYYPPPPBBBBBBBBB",
+        "BBBBBBBBBBPPPPYYPPPPBBBBBBBBBB",
+        "BBBBBBBBBBBPPPPPPPPBBBBBBBBBBB",
+        "BBBBBBBBBBBPPPPPPPPBBBBBBBBBBB",
+        "BBBBBBBBBBBBPPPPPPBBBBBBBBBBBB",
+        "BBBBBBBBBBBBBBGGBBBBBBBBBBBBBB",
+        "BBBBBBBBBBBBBBGGGGGBBBBBBBBBBB",
+        "BBBBBBBBBBBBBBGGGGGBBBBBBBBBBB",
+        "BBBBBBBBBBBBBBGGBBBBBBBBBBBBBB",
+        "BBBBBBBBBBBBBBGGBBBBBBBBBBBBBB",
+        "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+        "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGG"
+    ]
+}

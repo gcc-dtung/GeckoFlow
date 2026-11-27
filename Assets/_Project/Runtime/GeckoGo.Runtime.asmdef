@@ -1,0 +1,22 @@
+{
+  "name": "GeckoGo.Runtime",
+  "rootNamespace": "",
+  "references": [
+    "Unity.TextMeshPro",
+    "UnityEngine.UI",
+    "DOTween.Modules",
+    "Unity.InputSystem",
+    "spine-unity",
+    "spine-csharp",
+    "Coffee.UIParticle"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

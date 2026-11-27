@@ -1,0 +1,188 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace GeckoGo.Features.Gameplay
+{
+    /// <summary>
+    /// Một mục trong bảng màu của bức tranh pixel: ánh xạ ký tự đại diện sang mã màu hex (#RRGGBB).
+    /// </summary>
+    [Serializable]
+    public class PaletteEntry
+    {
+        /// <summary>Ký tự duy nhất đại diện cho màu trong lưới pixel và dữ liệu màn chơi (đúng 1 ký tự).</summary>
+        public string key;
+
+        /// <summary>Mã màu hiển thị dạng hex (#RRGGBB).</summary>
+        public string color;
+    }
+
+    /// <summary>
+    /// Dữ liệu tuần tự hóa JSON của một bức tranh pixel (GDD mục 3.1, 9.2, 10.3).
+    /// </summary>
+    [Serializable]
+    public class PictureData
+    {
+        /// <summary>Mã định danh duy nhất của tranh (ví dụ: "placeholder_1_21x14").</summary>
+        public string id;
+
+        /// <summary>Tên hiển thị của tranh.</summary>
+        public string name;
+
+        /// <summary>Chủ đề của tranh (dùng cho Album).</summary>
+        public string theme;
+
+        /// <summary>Đường dẫn nguồn gốc của tranh; để rỗng với tranh placeholder.</summary>
+        public string source;
+
+        /// <summary>Chiều rộng lưới tranh (số cột).</summary>
+        public int width;
+
+        /// <summary>Chiều cao lưới tranh (số hàng).</summary>
+        public int height;
+
+        /// <summary>Bảng màu của tranh; chỉ số trong danh sách chính là mã màu dùng trong <see cref="PictureModel"/>.</summary>
+        public List<PaletteEntry> palette = new List<PaletteEntry>();
+
+        /// <summary>Các hàng pixel từ trên xuống dưới, mỗi ký tự ứng với 1 pixel; '.' là ô trống.</summary>
+        public List<string> rows = new List<string>();
+
+        /// <summary>
+        /// Chuyển dữ liệu tranh sang model C# thuần <see cref="PictureModel"/>.
+        /// Ném <see cref="InvalidOperationException"/> nếu kích thước, số hàng hoặc ký tự màu không hợp lệ.
+        /// </summary>
+        public PictureModel ToModel()
+        {
+            if (width <= 0 || height <= 0)
+            {
+                throw new InvalidOperationException(
+                    $"Tranh '{id}' có kích thước không hợp lệ ({width}x{height}).");
+            }
+
+            if (rows == null || rows.Count != height)
+            {
+                int actualRows = rows != null ? rows.Count : 0;
+                throw new InvalidOperationException(
+                    $"Tranh '{id}' có số hàng ({actualRows}) không khớp với height={height}.");
+            }
+
+            int[] colors = new int[width * height];
+            for (int r = 0; r < height; r++)
+            {
+                string row = rows[r];
+                if (row == null || row.Length != width)
+                {
+                    int actualCols = row != null ? row.Length : 0;
+                    throw new InvalidOperationException(
+                        $"Tranh '{id}': hàng {r} có độ dài ({actualCols}) không khớp với width={width}.");
+                }
+
+                int rowOffset = r * width;
+                for (int c = 0; c < width; c++)
+                {
+                    char ch = row[c];
+                    if (ch == '.')
+                    {
+                        colors[rowOffset + c] = PictureModel.Empty;
+                    }
+                    else
+                    {
+                        int paletteIdx = PaletteIndexOf(ch);
+                        if (paletteIdx < 0)
+                        {
+                            throw new InvalidOperationException(
+                                $"Tranh '{id}': ký tự màu '{ch}' tại ({r},{c}) không tồn tại trong bảng màu.");
+                        }
+
+                        colors[rowOffset + c] = paletteIdx;
+                    }
+                }
+            }
+
+            return new PictureModel(width, height, colors);
+        }
+
+        /// <summary>
+        /// Tìm chỉ số trong <see cref="palette"/> ứng với ký tự <paramref name="key"/>, trả về -1 nếu không có.
+        /// </summary>
+        public int PaletteIndexOf(char key)
+        {
+            if (palette == null)
+            {
+                return -1;
+            }
+
+            for (int i = 0; i < palette.Count; i++)
+            {
+                PaletteEntry entry = palette[i];
+                if (entry != null && !string.IsNullOrEmpty(entry.key) && entry.key.Length == 1 && entry.key[0] == key)
+                {
+                    return i;
+                }
+            }
+
+            return -1;
+        }
+
+        /// <summary>
+        /// Đếm tổng số pixel mang màu tại chỉ số <paramref name="paletteIndex"/> trong tranh.
+        /// </summary>
+        public int CountColor(int paletteIndex)
+        {
+            if (palette == null || paletteIndex < 0 || paletteIndex >= palette.Count || rows == null)
+            {
+                return 0;
+            }
+
+            PaletteEntry entry = palette[paletteIndex];
+            if (entry == null || string.IsNullOrEmpty(entry.key) || entry.key.Length != 1)
+            {
+                return 0;
+            }
+
+            char targetKey = entry.key[0];
+            int count = 0;
+            for (int r = 0; r < rows.Count; r++)
+            {
+                string row = rows[r];
+                if (row == null)
+                {
+                    continue;
+                }
+
+                for (int c = 0; c < row.Length; c++)
+                {
+                    if (row[c] == targetKey)
+                    {
+                        count++;
+                    }
+                }
+            }
+
+            return count;
+        }
+
+        /// <summary>Giải mã <see cref="PictureData"/> từ chuỗi JSON.</summary>
+        public static PictureData FromJson(string json)
+        {
+            if (string.IsNullOrWhiteSpace(json))
+            {
+                throw new ArgumentException("Chuỗi JSON tranh không được rỗng.", nameof(json));
+            }
+
+            PictureData data = JsonUtility.FromJson<PictureData>(json);
+            if (data == null)
+            {
+                throw new InvalidOperationException("Không thể giải mã PictureData từ chuỗi JSON.");
+            }
+
+            return data;
+        }
+
+        /// <summary>Chuyển <see cref="PictureData"/> sang chuỗi JSON dễ đọc (phục vụ diff và tool Editor).</summary>
+        public string ToJson()
+        {
+            return JsonUtility.ToJson(this, true);
+        }
+    }
+}
