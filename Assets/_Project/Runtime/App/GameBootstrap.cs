@@ -1,6 +1,11 @@
 using System;
 using UnityEngine;
 using GeckoGo.Core.Foundation;
+using GeckoGo.Features.Economy;
+using GeckoGo.Features.Gameplay;
+using GeckoGo.Features.Settings;
+using GeckoGo.Features.Shop;
+using GeckoGo.Shared;
 
 namespace GeckoGo.Game
 {
@@ -22,12 +27,49 @@ namespace GeckoGo.Game
         [SerializeField] private SaveRunner saveRunner;
         [SerializeField] private TrustedClockRunner clockRunner;
 
-        // [Header("Gameplay")] ... component của từng feature đặt ở đây
+        [Header("Gameplay")]
+        [SerializeField] private GameplayController gameplay;
+        [SerializeField] private GameplayUI gameplayUI;
+        [SerializeField] private WinPopup winPopup;
+        [SerializeField] private TrayFullPopup trayFullPopup;
+        [SerializeField] private LosePopup losePopup;
+        [SerializeField] private QuitLevelPopup quitLevelPopup;
+
+        [Header("Tutorial")]
+        [SerializeField] private LevelIntroSequencer introSequencer;
+        [SerializeField] private MechanicIntro mechanicIntro;
+        [SerializeField] private LevelTutorial levelTutorial;
+        [SerializeField] private MechanicIntroPopup mechanicIntroPopup;
+        [SerializeField] private TutorialHand tutorialHand;
+
+        [Header("Settings")]
+        [SerializeField] private SettingsPopup settingsPopup;
+        [SerializeField] private SettingsButton[] settingsButtons;
+
+        [Header("App / Menu")]
+        [SerializeField] private ScreenFlow screenFlow;
+        [SerializeField] private MainMenuNavigator mainMenu;
+        [SerializeField] private NoticePopup noticePopup;
+        [SerializeField] private LevelSelectPopup levelSelectPopup;
+
+        [Header("Economy")]
+        [SerializeField] private CoinHUD[] coinHuds;
+
+        private WinCoinReward _winCoinReward;
 
         public GameServices Services { get; private set; }
 
         /// <summary>Config đang dùng (Cheat / Debug Panel đọc).</summary>
         public GameConfig Config => config;
+
+        /// <summary>Bộ điều khiển màn chơi chính (Cheat / Debug Panel đọc).</summary>
+        public GameplayController Gameplay => gameplay;
+
+        /// <summary>Bộ điều phối chuyển giữa Menu và màn chơi.</summary>
+        public ScreenFlow ScreenFlow => screenFlow;
+
+        /// <summary>Bộ điều hướng 5 tab Main Menu.</summary>
+        public MainMenuNavigator MainMenu => mainMenu;
 
         private void Awake()
         {
@@ -44,11 +86,77 @@ namespace GeckoGo.Game
             var clock = new TrustedClockService(save, Require(clockRunner));
             clock.RequestSync(true);
             IAdsService ads = new FakeAdsService(config.adsSimulatedDuration); // chưa có SDK quảng cáo
-            IIAPService iap = new FakeIAPService(); // chưa có SDK thanh toán
+            IIAPService iap = new FakeIAPService(config.iapSimulateSuccess);   // IAP giả lập theo GameConfig
 
-            GameServices s = Services = new GameServices(save, clock, ads, iap);
+            // Service của feature
+            var coins = new CoinWallet(save, config.startCoins);
+            _winCoinReward = new WinCoinReward(coins, config.winCoins, config.winCoinsHard);
+            var shop = new ShopService(save, coins, iap);
+
+            GameServices s = Services = new GameServices(save, clock, ads, iap, coins, shop);
 
             // Feature: Require(component)?.Init(...) theo thứ tự phụ thuộc
+            if (config.levels == null)
+            {
+                Debug.LogError("[GameBootstrap] Thiếu LevelDatabase trong GameConfig (config.levels)", this);
+            }
+
+            Require(gameplay)?.Init(config.levels, mainCamera, save);
+            if (gameplay != null)
+            {
+                Require(gameplayUI)?.Init(gameplay, screenFlow);
+            }
+
+            Require(winPopup)?.Init(coins, ads, screenFlow, config.winCoins, config.winCoinsHard);
+            Require(losePopup)?.Init(gameplay);
+            Require(trayFullPopup)?.Init(coins, ads, losePopup, config.traySlotCoinCost);
+            Require(quitLevelPopup)?.Init(screenFlow, gameplay);
+
+            Require(settingsPopup)?.Init(screenFlow, gameplay, screenFlow);
+            if (settingsButtons != null)
+            {
+                for (int i = 0; i < settingsButtons.Length; i++)
+                {
+                    if (settingsButtons[i] != null)
+                    {
+                        settingsButtons[i].Init(screenFlow);
+                    }
+                }
+            }
+
+            Require(mechanicIntroPopup)?.Init(gameplay);
+            Require(tutorialHand)?.Init(mainCamera, gameplay != null ? gameplay.Drag : null);
+
+            if (config.mechanicInfos == null)
+            {
+                Debug.LogWarning("[GameBootstrap] Chưa gán MechanicInfoDatabase trong GameConfig (config.mechanicInfos): dùng 5 cơ chế mặc định", this);
+            }
+
+            Require(mechanicIntro)?.Init(save, config.mechanicInfos);
+            Require(levelTutorial)?.Init(save, gameplay);
+            Require(introSequencer)?.Init(gameplay, new ILevelIntro[] { mechanicIntro, levelTutorial });
+
+            if (noticePopup != null)
+            {
+                noticePopup.Init(gameplay);
+            }
+
+            Require(screenFlow)?.Init(gameplay, gameplayUI, iap, save, settingsPopup, quitLevelPopup);
+            Require(levelSelectPopup)?.Init(config.levels, config.mechanicInfos, gameplay, screenFlow);
+
+            Func<int> getCurrentLevelNumber = () => gameplay != null ? gameplay.SavedLevelIndex + 1 : 1;
+            Require(mainMenu)?.Init(screenFlow, getCurrentLevelNumber, coins);
+
+            if (coinHuds != null)
+            {
+                for (int i = 0; i < coinHuds.Length; i++)
+                {
+                    if (coinHuds[i] != null)
+                    {
+                        coinHuds[i].Init(coins);
+                    }
+                }
+            }
 
 #if !DISABLE_CHEATS
             Cheats.Install(s, this);
@@ -57,6 +165,8 @@ namespace GeckoGo.Game
 
         private void OnDestroy()
         {
+            _winCoinReward?.Dispose();
+            _winCoinReward = null;
             (Services?.Ads as IDisposable)?.Dispose(); // hủy quảng cáo giả lập đang chờ
         }
 

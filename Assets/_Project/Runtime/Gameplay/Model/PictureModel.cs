@@ -12,6 +12,18 @@ namespace GeckoGo.Features.Gameplay
         /// <summary>Giá trị biểu thị ô trống hoặc pixel đã bị ăn.</summary>
         public const int Empty = -1;
 
+        /// <summary>Mỗi mép trái và phải có một cột dành cho tắc kè bò.</summary>
+        public const int SideCorridorWidth = 1;
+
+        /// <summary>Cột hành lang trái nằm ngay ngoài lưới pixel.</summary>
+        public const int LeftCorridorColumn = -SideCorridorWidth;
+
+        /// <summary>Hàng trên nối hai làn bên. Hàng này nằm ngoài lưới pixel.</summary>
+        public const int TopCorridorRow = -1;
+
+        /// <summary>Hai hàng trống dưới pixel để đổi làn và vòng về cửa khay.</summary>
+        public const int BottomCorridorRows = 2;
+
         private readonly int[] _colors;
         private readonly bool[] _open;
         private readonly int[] _stack;

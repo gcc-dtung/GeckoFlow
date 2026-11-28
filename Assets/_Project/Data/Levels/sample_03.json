@@ -1,0 +1,208 @@
+{
+    "id": "sample_03",
+    "pictureId": "placeholder_1_21x14",
+    "hard": false,
+    "introMechanics": [
+        "frozen_gecko",
+        "frozen_hole",
+        "rock",
+        "lock_key",
+        "spawner"
+    ],
+    "traySlots": 4,
+    "board": {
+        "rows": 7,
+        "cols": 7,
+        "walls": [
+            {
+                "r": 0,
+                "c": 6
+            },
+            {
+                "r": 2,
+                "c": 6
+            },
+            {
+                "r": 6,
+                "c": 6
+            }
+        ],
+        "holes": [
+            {
+                "r": 0,
+                "c": 0,
+                "colors": [
+                    "R"
+                ],
+                "kind": "normal",
+                "frozen": 0
+            },
+            {
+                "r": 1,
+                "c": 0,
+                "colors": [
+                    "B",
+                    "B"
+                ],
+                "kind": "normal",
+                "frozen": 0
+            },
+            {
+                "r": 2,
+                "c": 0,
+                "colors": [
+                    "P"
+                ],
+                "kind": "normal",
+                "frozen": 2
+            },
+            {
+                "r": 3,
+                "c": 0,
+                "colors": [
+                    "W"
+                ],
+                "kind": "normal",
+                "frozen": 0
+            }
+        ],
+        "geckos": [
+            {
+                "cells": [
+                    {
+                        "r": 0,
+                        "c": 1
+                    },
+                    {
+                        "r": 0,
+                        "c": 2
+                    },
+                    {
+                        "r": 0,
+                        "c": 3
+                    }
+                ],
+                "segs": [
+                    {
+                        "color": "R",
+                        "value": 77,
+                        "len": 3
+                    }
+                ],
+                "frozen": 0,
+                "lockColor": "gold",
+                "keyColor": ""
+            },
+            {
+                "cells": [
+                    {
+                        "r": 1,
+                        "c": 1
+                    },
+                    {
+                        "r": 1,
+                        "c": 2
+                    },
+                    {
+                        "r": 1,
+                        "c": 3
+                    }
+                ],
+                "segs": [
+                    {
+                        "color": "B",
+                        "value": 152,
+                        "len": 3
+                    }
+                ],
+                "frozen": 0,
+                "lockColor": "",
+                "keyColor": "gold"
+            },
+            {
+                "cells": [
+                    {
+                        "r": 2,
+                        "c": 1
+                    },
+                    {
+                        "r": 2,
+                        "c": 2
+                    },
+                    {
+                        "r": 2,
+                        "c": 3
+                    }
+                ],
+                "segs": [
+                    {
+                        "color": "P",
+                        "value": 34,
+                        "len": 3
+                    }
+                ],
+                "frozen": 0,
+                "lockColor": "",
+                "keyColor": ""
+            },
+            {
+                "cells": [
+                    {
+                        "r": 3,
+                        "c": 1
+                    },
+                    {
+                        "r": 3,
+                        "c": 2
+                    },
+                    {
+                        "r": 3,
+                        "c": 3
+                    }
+                ],
+                "segs": [
+                    {
+                        "color": "W",
+                        "value": 11,
+                        "len": 3
+                    }
+                ],
+                "frozen": 1,
+                "lockColor": "",
+                "keyColor": ""
+            }
+        ],
+        "objects": [
+            {
+                "type": "rock",
+                "cells": [
+                    {
+                        "r": 4,
+                        "c": 0
+                    }
+                ],
+                "n": 2,
+                "spec": {
+                    "color": "",
+                    "value": 0,
+                    "len": 0
+                }
+            },
+            {
+                "type": "spawner",
+                "cells": [
+                    {
+                        "r": 5,
+                        "c": 2
+                    }
+                ],
+                "n": 1,
+                "spec": {
+                    "color": "B",
+                    "value": 20,
+                    "len": 2
+                }
+            }
+        ]
+    }
+}

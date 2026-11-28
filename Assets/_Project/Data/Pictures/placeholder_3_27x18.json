@@ -1,0 +1,50 @@
+{
+    "id": "placeholder_3_27x18",
+    "name": "Dưa hấu",
+    "theme": "Placeholder",
+    "source": "",
+    "width": 27,
+    "height": 18,
+    "palette": [
+        {
+            "key": "R",
+            "color": "#f23a46"
+        },
+        {
+            "key": "Y",
+            "color": "#ffd629"
+        },
+        {
+            "key": "G",
+            "color": "#5cd63c"
+        },
+        {
+            "key": "W",
+            "color": "#f4f4ef"
+        },
+        {
+            "key": "N",
+            "color": "#9a5630"
+        }
+    ],
+    "rows": [
+        "YYYYYYYYYYYYYYYYYYYYYYYYYYY",
+        "YYYYYYYYYYYYYYYYYYYYYYYYYYY",
+        "YYYYYYYYYYYYYYYYYYYYYYYYYYY",
+        "YYYYYYYYYYYYYYYYYYYYYYYYYYY",
+        "YYYYYYYYYYYYYYYYYYYYYYYYYYY",
+        "YYYYYYYYYYYYYYYYYYYYYYYYYYY",
+        "YYYGWRRNRRNRRNRRNRRNRRWGYYY",
+        "YYYGWWRRRRRRRRRRRRRRRWWGYYY",
+        "YYYGGWRRRRRRRRRRRRRRRWGGYYY",
+        "YYYYGWRRRNRRNRRNRRNRRWGYYYY",
+        "YYYYGGWRRRRRRRRRRRRRWGGYYYY",
+        "YYYYYGWWRRRRRRRRRRRWWGYYYYY",
+        "YYYYYYGWWRRNRRNRRRWWGYYYYYY",
+        "YYYYYYYGGWWWRRRWWWGGYYYYYYY",
+        "YYYYYYYYGGGGWWWGGGGYYYYYYYY",
+        "YYYYYYYYYYYGGGGGYYYYYYYYYYY",
+        "YYYYYYYYYYYYYYYYYYYYYYYYYYY",
+        "YYYYYYYYYYYYYYYYYYYYYYYYYYY"
+    ]
+}

@@ -1,0 +1,1919 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace GeckoGo.Features.Gameplay
+{
+    /// <summary>
+    /// Hiển thị thân tắc kè dạng ống liền mạch bo cong ở góc rẽ, đầu tròn có mắt, 4 chân (hoặc 2 chân khi ngắn)
+    /// và mũi tên đuôi chỉ hướng kéo. Dùng chung cho cả <see cref="GeckoView"/> trên bảng và <see cref="WormView"/> trên tranh.
+    /// Toàn bộ mesh và bộ đệm được tái sử dụng không cấp phát GC mỗi frame trong <see cref="LateUpdate"/>.
+    /// </summary>
+    [DefaultExecutionOrder(10)]
+    public class GeckoSkin : MonoBehaviour
+    {
+        private const int CornerSamples = 9;
+        private const int HeadCapRings = 8;
+        private const int TailCapRings = 7;
+        private const int SingleJointLatRings = 16;
+        private const int LegPoolCount = 4;
+
+        private const float DuplicateEpsilon = 1e-4f;
+        private const float DuplicateEpsilonSqr = DuplicateEpsilon * DuplicateEpsilon;
+        private const float ChangeEpsilon = 1e-5f;
+        private const float ChangeEpsilonSqr = ChangeEpsilon * ChangeEpsilon;
+        private const float MinVisibleScale = 0.01f;
+
+        /// <summary>Đường tâm tụt quá chừng này (ô) so với mặt thì coi là đã chìm vào lỗ, không đặt chân ở đó.</summary>
+        private const float LegSurfaceDropCells = 0.25f;
+
+        private const float EyeHeightFactor = 0.64f;
+        private const float LegSideOffsetFactor = 0.81f;
+        private const float LegForwardAngleDeg = 35f;
+        private const float FrontLegRatio = 0.22f;
+        private const float BackLegRatio = 0.78f;
+        private const float MidLegRatio = 0.50f;
+        private const float FrontLegDistanceCells = 0.75f;
+        private const float BackLegDistanceCells = 0.55f;
+        private const float TwoLegLengthThreshold = 2f;
+
+        private const float ArrowOffsetFromTailCells = 0.28f;
+        private const float ArrowSurfaceBiasCells = 0.012f;
+        private const float ArrowStrokeWidth = 0.09f;
+        private const float ArrowStrokeLength = 0.22f;
+        private const float ArrowDarkenFactor = 0.55f;
+        private const float TailTipLengthRatio = 0.85f;
+
+        private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+        private static readonly int UseVertexColorId = Shader.PropertyToID("_UseVertexColor");
+
+        [Header("References")]
+        [SerializeField] private MeshFilter bodyFilter;
+        [SerializeField] private MeshRenderer bodyRenderer;
+        [SerializeField] private Transform eyesRoot;
+        [SerializeField] private Renderer legTemplate;
+        [SerializeField] private MeshFilter arrowFilter;
+        [SerializeField] private MeshRenderer arrowRenderer;
+
+        [Header("Model gốc Gecko Out (tùy chọn – có thì thay mắt / chân tự dựng)")]
+        [Tooltip("Đầu rig gốc (GeckoHeadModel), trục +Z là hướng nhìn, gốc ở mặt sàn dưới tâm đầu.")]
+        [SerializeField] private Transform headModel;
+        [Tooltip("Animator đầu (AC_GeckoHead: idle + chớp mắt). Editor tự điền từ headModel.")]
+        [SerializeField] private Animator headAnimator;
+        [Tooltip("Tốc độ idle / chớp mắt ngẫu nhiên mỗi con, để các con lệch nhịp dần, không chớp cùng lúc.")]
+        [SerializeField] private Vector2 headIdleSpeedRange = new Vector2(0.8f, 1.2f);
+        [SerializeField] private Renderer[] headModelRenderers;
+        [SerializeField] private float headModelScale = 1f;
+        [SerializeField] private float headModelLift;
+        [Tooltip("Thân bắt đầu lùi sau điểm đầu bao nhiêu ô để đầu model không bị ống thân che (bản gốc bodyOffsetFromStart = 0.4).")]
+        [SerializeField] private float bodyStartOffset = 0.4f;
+
+        [Tooltip("4 chân rig gốc (GeckoLegModel) theo thứ tự: trước trái, trước phải, sau trái, sau phải.")]
+        [SerializeField] private Transform[] legModels;
+        [SerializeField] private Renderer[] legModelRenderers;
+        [SerializeField] private Animator[] legAnimators;
+        [SerializeField] private float legModelScale = 0.8f;
+        [SerializeField] private float legSideOffset = 0.25f;
+        [SerializeField] private float legModelLift = 0.3f;
+        [Tooltip("Góc nghiêng chi ra ngoài thân (độ): chi gốc treo thẳng từ vai xuống, nghiêng ra để nhìn từ trên thấy bàn chân.")]
+        [SerializeField] private float legSplayDeg = 55f;
+        [Tooltip("Vị trí cặp chân trước / sau theo tỉ lệ chiều dài thân tính từ đầu (bản gốc: 0.2, 0.6).")]
+        [SerializeField] private float[] legPositionsT = { 0.2f, 0.6f };
+        [Tooltip("Hệ số tốc độ clip bước chân so với tốc độ bò (ô / giây).")]
+        [SerializeField] private float legAnimationSpeed = 0.45f;
+
+        [Tooltip("Đường cong bán kính thân theo tỉ lệ chiều dài (bản gốc lineRadiusCurve). Trống thì dùng RadiusProfile.")]
+        [SerializeField] private AnimationCurve radiusCurve;
+
+        [Header("Dimensions (theo cellSize)")]
+        [SerializeField] private float headRadius = 0.44f;
+        [SerializeField] private float bodyRadius = 0.34f;
+        [SerializeField] private float tailRadius = 0.29f;
+        [SerializeField] private float tailExtend = 0.06f;
+        [SerializeField] private float cornerRadius = 0.42f;
+        [SerializeField] private int ringSegments = 28;
+        [SerializeField] private float uvTiling = 1.2f;
+        [SerializeField] private float bodyHeight = 0.32f;
+        [SerializeField] private float flatten = 0.8f;
+
+        private Transform _head;
+        private readonly List<Transform> _segments = new List<Transform>(16);
+        private readonly List<float> _bindScales = new List<float>(16);
+
+        private readonly List<Vector3> _rawJoints = new List<Vector3>(16);
+        private readonly List<float> _rawScales = new List<float>(16);
+        private readonly List<Vector3> _prevJoints = new List<Vector3>(16);
+        private readonly List<float> _prevScales = new List<float>(16);
+
+        private readonly List<Vector3> _cleanJoints = new List<Vector3>(16);
+        private readonly List<float> _cleanScales = new List<float>(16);
+        private readonly List<int> _cleanJointIndices = new List<int>(16);
+        private readonly List<Vector3> _jointsWithTail = new List<Vector3>(16);
+        private readonly List<float> _jointsWithTailScales = new List<float>(16);
+        private readonly List<int> _jointsWithTailIndices = new List<int>(16);
+        private readonly List<float> _jointArcLengths = new List<float>(16);
+
+        private readonly List<Vector3> _centerline = new List<Vector3>(96);
+        private readonly List<float> _centerArcLengths = new List<float>(96);
+        private readonly List<float> _centerScales = new List<float>(96);
+        private readonly List<float> _centerRadii = new List<float>(96);
+        private readonly List<Vector3> _centerTangents = new List<Vector3>(96);
+        private readonly List<Color32> _centerColors = new List<Color32>(96);
+
+        private readonly List<Vector3> _vertices = new List<Vector3>(1024);
+        private readonly List<Vector3> _normals = new List<Vector3>(1024);
+        private readonly List<Vector2> _uvs = new List<Vector2>(1024);
+        private readonly List<Color32> _vertexColors = new List<Color32>(1024);
+        private readonly List<int> _triangles = new List<int>(4096);
+
+        private readonly List<Color> _cellColors = new List<Color>(16);
+
+        private readonly Renderer[] _legs = new Renderer[LegPoolCount];
+        private bool _legsCreated;
+
+        private Mesh _bodyMesh;
+        private Mesh _arrowMesh;
+        private MaterialPropertyBlock _propertyBlock;
+
+        private float _cellSize;
+        private float _visualScale = 1f;
+        private float? _jointHeightReference;
+        private static readonly int StridePhaseId = Animator.StringToHash("StridePhase");
+        private static readonly int HeadIdleStateId = Animator.StringToHash("Base Layer.Idle1");
+        private float _stridePhase;
+        private float _legCycleDuration;
+        private int _activeCount;
+        private Vector3 _prevHeadWorld;
+        private bool _hasPrevHead;
+        private Vector3 _headPoint;
+        private Vector3 _headForward;
+        private Color _color = Color.white;
+        private Color _tailColor = Color.white;
+        private bool _useMultiColor;
+        private bool _hasColor;
+        private bool _visible = true;
+        private bool _headVisible = true;
+        private bool _dirty = true;
+
+        /// <summary>
+        /// Gắn các khớp theo kích thước ô. visualScale phóng phần hiển thị quanh đường tâm.
+        /// </summary>
+        public void Bind(Transform head, IReadOnlyList<Transform> segments, float cellSize, float visualScale = 1f)
+        {
+            _head = head;
+            DesyncHeadIdle();
+            _cellSize = cellSize;
+            _visualScale = visualScale;
+
+            _segments.Clear();
+            _bindScales.Clear();
+
+            _bindScales.Add(ReadSafeScale(head));
+
+            if (segments != null)
+            {
+                int segCount = segments.Count;
+                for (int i = 0; i < segCount; i++)
+                {
+                    Transform seg = segments[i];
+                    _segments.Add(seg);
+                    _bindScales.Add(ReadSafeScale(seg));
+                }
+            }
+
+            EnsureBodyMesh();
+            EnsureArrowMesh();
+            EnsureLegs();
+
+            if (_hasColor)
+            {
+                ApplyColors();
+            }
+
+            _dirty = true;
+        }
+
+        /// <summary>
+        /// Đặt tổng số khớp đang hoạt động (gồm 1 đầu + n đốt thân).
+        /// </summary>
+        public void SetActiveCount(int jointCount)
+        {
+            int clamped = jointCount > 0 ? jointCount : 0;
+            if (_activeCount != clamped)
+            {
+                _activeCount = clamped;
+                _dirty = true;
+            }
+        }
+
+        /// <summary>Ẩn đầu và mắt khi các khớp còn lại chỉ là thân đang chui vào lỗ.</summary>
+        public void SetHeadVisible(bool visible)
+        {
+            if (_headVisible != visible)
+            {
+                _headVisible = visible;
+                if (!visible)
+                {
+                    SetModelActive(headModel, false);
+                    SetEyesActive(false);
+                }
+
+                _dirty = true;
+            }
+        }
+
+        /// <summary>Cho các khớp lệch lên hoặc xuống so với độ cao bò bình thường.</summary>
+        public void SetJointHeightReference(float? worldHeight)
+        {
+            _jointHeightReference = worldHeight;
+        }
+
+        /// <summary>
+        /// Đổi màu thân và chân bằng <see cref="MaterialPropertyBlock"/> (<c>_BaseColor</c>); mũi tên dùng màu tối hơn (×0,55); mắt không đổi.
+        /// </summary>
+        public void SetColor(Color c)
+        {
+            bool wasMulti = _useMultiColor;
+            _useMultiColor = false;
+            _cellColors.Clear();
+            _color = c;
+            _tailColor = c;
+            _hasColor = true;
+            ApplyColors();
+
+            if (wasMulti)
+            {
+                _dirty = true;
+            }
+        }
+
+        /// <summary>
+        /// Tô màu từng ô thân (từ đầu đến đuôi) cho tắc kè dính nối đuôi nhiều đoạn bằng màu đỉnh (<c>_UseVertexColor</c>).
+        /// Nếu toàn bộ ô có cùng một màu thì tự chuyển về chế độ đơn màu <see cref="SetColor"/> để không tốn thêm đỉnh ranh giới.
+        /// </summary>
+        public void SetCellColors(IReadOnlyList<Color> cellColors)
+        {
+            if (cellColors == null || cellColors.Count == 0)
+            {
+                return;
+            }
+
+            Color first = cellColors[0];
+            bool allSame = true;
+            for (int i = 1; i < cellColors.Count; i++)
+            {
+                if (!ColorsApproxEqual(first, cellColors[i]))
+                {
+                    allSame = false;
+                    break;
+                }
+            }
+
+            if (allSame)
+            {
+                SetColor(first);
+                return;
+            }
+
+            bool unchanged = _useMultiColor && _cellColors.Count == cellColors.Count;
+            if (unchanged)
+            {
+                for (int i = 0; i < cellColors.Count; i++)
+                {
+                    if (!ColorsApproxEqual(_cellColors[i], cellColors[i]))
+                    {
+                        unchanged = false;
+                        break;
+                    }
+                }
+            }
+
+            if (unchanged)
+            {
+                return;
+            }
+
+            _cellColors.Clear();
+            for (int i = 0; i < cellColors.Count; i++)
+            {
+                _cellColors.Add(cellColors[i]);
+            }
+
+            _useMultiColor = true;
+            _color = first;
+            _tailColor = cellColors[cellColors.Count - 1];
+            _hasColor = true;
+            _dirty = true;
+            ApplyColors();
+        }
+
+        /// <summary>
+        /// Bật hoặc tắt toàn bộ hiển thị skin (thân, mắt, chân, mũi tên).
+        /// </summary>
+        public void SetVisible(bool v)
+        {
+            bool changed = _visible != v;
+            _visible = v;
+
+            if (bodyRenderer != null)
+            {
+                bodyRenderer.enabled = v;
+            }
+
+            if (!v)
+            {
+                SetEyesActive(false);
+                HideAllLegs();
+                HideLegModels();
+                SetModelActive(headModel, false);
+                SetArrowActive(false);
+            }
+            else if (changed)
+            {
+                _dirty = true;
+            }
+        }
+
+        private void OnEnable()
+        {
+            _hasPrevHead = false;
+            _dirty = true;
+        }
+
+        private void OnDestroy()
+        {
+            DestroyMesh(ref _bodyMesh, bodyFilter);
+            DestroyMesh(ref _arrowMesh, arrowFilter);
+        }
+
+        private void LateUpdate()
+        {
+            UpdateLegAnimation();
+
+            if (!_visible || _activeCount <= 0 || _head == null || _cellSize <= DuplicateEpsilon)
+            {
+                if (_visible && _bodyMesh != null && _bodyMesh.vertexCount > 0)
+                {
+                    _bodyMesh.Clear();
+                }
+
+                SetEyesActive(false);
+                HideAllLegs();
+                SetArrowActive(false);
+                return;
+            }
+
+            float centerY = bodyHeight * _cellSize;
+            CollectRawJoints(centerY);
+
+            if (!_dirty && !HasJointStateChanged())
+            {
+                return;
+            }
+
+            CachePreviousJointState();
+            _dirty = false;
+
+            RebuildVisuals();
+        }
+
+        private void CollectRawJoints(float centerY)
+        {
+            _rawJoints.Clear();
+            _rawScales.Clear();
+
+            int maxAvailable = 1 + _segments.Count;
+            int count = _activeCount < maxAvailable ? _activeCount : maxAvailable;
+            float? referenceY = null;
+            if (_jointHeightReference.HasValue)
+            {
+                Vector3 reference = transform.position;
+                reference.y = _jointHeightReference.Value;
+                referenceY = transform.InverseTransformPoint(reference).y;
+            }
+
+            Vector3 headLocal = transform.InverseTransformPoint(_head.position);
+            headLocal.y = centerY + (headLocal.y - (referenceY ?? headLocal.y));
+            _rawJoints.Add(headLocal);
+            _rawScales.Add(ComputeScaleFactor(_head, 0));
+
+            for (int i = 1; i < count; i++)
+            {
+                Transform seg = _segments[i - 1];
+                if (seg == null)
+                {
+                    continue;
+                }
+
+                Vector3 segLocal = transform.InverseTransformPoint(seg.position);
+                segLocal.y = centerY + (segLocal.y - (referenceY ?? segLocal.y));
+                _rawJoints.Add(segLocal);
+                _rawScales.Add(ComputeScaleFactor(seg, i));
+            }
+        }
+
+        private bool HasJointStateChanged()
+        {
+            int count = _rawJoints.Count;
+            if (count != _prevJoints.Count)
+            {
+                return true;
+            }
+
+            for (int i = 0; i < count; i++)
+            {
+                if ((_rawJoints[i] - _prevJoints[i]).sqrMagnitude > ChangeEpsilonSqr)
+                {
+                    return true;
+                }
+
+                if (Mathf.Abs(_rawScales[i] - _prevScales[i]) > ChangeEpsilon)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private void CachePreviousJointState()
+        {
+            _prevJoints.Clear();
+            _prevScales.Clear();
+
+            int count = _rawJoints.Count;
+            for (int i = 0; i < count; i++)
+            {
+                _prevJoints.Add(_rawJoints[i]);
+                _prevScales.Add(_rawScales[i]);
+            }
+        }
+
+        private void RebuildVisuals()
+        {
+            EnsureBodyMesh();
+            EnsureArrowMesh();
+            EnsureLegs();
+
+            if (_hasColor)
+            {
+                ApplyColors();
+            }
+
+            if (_rawJoints.Count == 0)
+            {
+                ClearVisuals();
+                return;
+            }
+
+            // Gộp các khớp trùng nhau (xảy ra khi các đốt chồng lên nhau trong hoạt ảnh) nhưng vẫn giữ chỉ số ô gốc để tô đúng màu đoạn.
+            _cleanJoints.Clear();
+            _cleanScales.Clear();
+            _cleanJointIndices.Clear();
+            _cleanJoints.Add(_rawJoints[0]);
+            _cleanScales.Add(_rawScales[0]);
+            _cleanJointIndices.Add(0);
+
+            float maxScale = _rawScales[0];
+            for (int i = 1; i < _rawJoints.Count; i++)
+            {
+                float s = _rawScales[i];
+                if (s > maxScale)
+                {
+                    maxScale = s;
+                }
+
+                int lastIdx = _cleanJoints.Count - 1;
+                if ((_rawJoints[i] - _cleanJoints[lastIdx]).sqrMagnitude >= DuplicateEpsilonSqr)
+                {
+                    _cleanJoints.Add(_rawJoints[i]);
+                    _cleanScales.Add(s);
+                    _cleanJointIndices.Add(i);
+                }
+                else if (s > _cleanScales[lastIdx])
+                {
+                    _cleanScales[lastIdx] = s;
+                    _cleanJointIndices[lastIdx] = i;
+                }
+            }
+
+            if (maxScale <= MinVisibleScale)
+            {
+                ClearVisuals();
+                return;
+            }
+
+            int safeRings = Mathf.Max(3, ringSegments);
+            float safeFlatten = Mathf.Clamp(flatten, 0.1f, 2f);
+            float uvScale = Mathf.Max(DuplicateEpsilon, _cellSize * Mathf.Max(0.01f, uvTiling));
+
+            if (_cleanJoints.Count == 1)
+            {
+                BuildSingleJointSphere(_cleanJoints[0], _cleanScales[0], safeRings, safeFlatten, uvScale);
+                if (headModel != null)
+                {
+                    SetEyesActive(false);
+                    Vector3 forward = transform.InverseTransformDirection(_head.forward);
+                    UpdateHeadModel(_cleanJoints[0], forward, _cleanScales[0]);
+                }
+                else
+                {
+                    UpdateEyesSingleJoint(_cleanJoints[0], _cleanScales[0]);
+                }
+
+                HideAllLegs();
+                HideLegModels();
+                SetArrowActive(false);
+                return;
+            }
+
+            // Dựng đường tâm kèm đoạn kéo dài chóp đuôi.
+            _jointsWithTail.Clear();
+            _jointsWithTailScales.Clear();
+            _jointsWithTailIndices.Clear();
+            int cleanCount = _cleanJoints.Count;
+            for (int i = 0; i < cleanCount; i++)
+            {
+                _jointsWithTail.Add(_cleanJoints[i]);
+                _jointsWithTailScales.Add(_cleanScales[i]);
+                _jointsWithTailIndices.Add(_cleanJointIndices[i]);
+            }
+
+            Vector3 tailVec = _cleanJoints[cleanCount - 1] - _cleanJoints[cleanCount - 2];
+            tailVec.y = 0f;
+            float tailVecLen = tailVec.magnitude;
+            float tailScale = _cleanScales[cleanCount - 1];
+            float extendDist = tailExtend * _cellSize * Mathf.Clamp01(tailScale);
+            if (tailVecLen > DuplicateEpsilon && extendDist > DuplicateEpsilon)
+            {
+                Vector3 tailTip = _cleanJoints[cleanCount - 1] + ((tailVec / tailVecLen) * extendDist);
+                _jointsWithTail.Add(tailTip);
+                _jointsWithTailScales.Add(tailScale);
+                _jointsWithTailIndices.Add(_cleanJointIndices[cleanCount - 1]);
+            }
+
+            float jointTotalLength = GeckoSkinMath.ComputeArcLengths(_jointsWithTail, _jointArcLengths);
+            GeckoSkinMath.BuildCenterline(
+                _jointsWithTail,
+                cornerRadius * _cellSize,
+                CornerSamples,
+                _centerline,
+                _cellSize * 0.25f);
+
+            float totalLength = GeckoSkinMath.ComputeArcLengths(_centerline, _centerArcLengths);
+            if (_centerline.Count < 2 || totalLength <= DuplicateEpsilon)
+            {
+                BuildSingleJointSphere(_cleanJoints[0], _cleanScales[0], safeRings, safeFlatten, uvScale);
+                UpdateEyesSingleJoint(_cleanJoints[0], _cleanScales[0]);
+                HideAllLegs();
+                SetArrowActive(false);
+                return;
+            }
+
+            _headPoint = _centerline[0];
+            _headForward = _centerline[0] - _centerline[1];
+            float originalTotalLength = totalLength;
+            float trimmedHeadDist = 0f;
+            if (_headVisible && headModel != null && bodyStartOffset > 0f)
+            {
+                float cut = Mathf.Min(bodyStartOffset * _cellSize * _cleanScales[0], totalLength * 0.5f);
+                trimmedHeadDist = cut;
+                totalLength = TrimCenterlineStart(cut);
+            }
+
+            InterpolateCenterlineAttributes(totalLength, jointTotalLength, trimmedHeadDist, originalTotalLength);
+            BuildTubeMesh(totalLength, safeRings, safeFlatten, uvScale);
+
+            if (headModel != null)
+            {
+                SetEyesActive(false);
+                UpdateHeadModel(_headPoint, _headForward, _centerScales[0]);
+            }
+            else
+            {
+                UpdateEyesMultiJoint();
+            }
+
+            if (HasLegModels)
+            {
+                HideAllLegs();
+                UpdateLegModels(totalLength);
+            }
+            else
+            {
+                UpdateLegs(totalLength);
+            }
+            UpdateArrow(totalLength, safeFlatten);
+        }
+
+        private void InterpolateCenterlineAttributes(
+            float totalLength,
+            float jointTotalLength,
+            float trimmedHeadDist,
+            float originalTotalLength)
+        {
+            _centerScales.Clear();
+            _centerRadii.Clear();
+            _centerTangents.Clear();
+            _centerColors.Clear();
+
+            int count = _centerline.Count;
+            int jointCount = _jointsWithTail.Count;
+            int jointCursor = 0;
+            int colorJointCursor = 0;
+            bool computeColors = _useMultiColor && _cellColors.Count > 0;
+
+            for (int i = 0; i < count; i++)
+            {
+                float t01 = totalLength > DuplicateEpsilon ? _centerArcLengths[i] / totalLength : 0f;
+
+                float scaleFactor;
+                if (jointCount <= 1 || jointTotalLength <= DuplicateEpsilon)
+                {
+                    scaleFactor = _jointsWithTailScales[0];
+                }
+                else
+                {
+                    float mappedJointDist = t01 * jointTotalLength;
+                    while (jointCursor < jointCount - 2 && _jointArcLengths[jointCursor + 1] < mappedJointDist)
+                    {
+                        jointCursor++;
+                    }
+
+                    float j0 = _jointArcLengths[jointCursor];
+                    float j1 = _jointArcLengths[jointCursor + 1];
+                    float span = j1 - j0;
+                    float frac = span > DuplicateEpsilon ? Mathf.Clamp01((mappedJointDist - j0) / span) : 0f;
+                    scaleFactor = Mathf.Lerp(_jointsWithTailScales[jointCursor], _jointsWithTailScales[jointCursor + 1], frac);
+                }
+
+                if (computeColors)
+                {
+                    int cellIdx;
+                    if (jointCount <= 1 || jointTotalLength <= DuplicateEpsilon)
+                    {
+                        cellIdx = _jointsWithTailIndices.Count > 0 ? _jointsWithTailIndices[0] : 0;
+                    }
+                    else
+                    {
+                        float fullDist = trimmedHeadDist + _centerArcLengths[i];
+                        float fullT01 = originalTotalLength > DuplicateEpsilon
+                            ? Mathf.Clamp01(fullDist / originalTotalLength)
+                            : t01;
+                        float mappedColorDist = fullT01 * jointTotalLength;
+                        while (colorJointCursor < jointCount - 2 && _jointArcLengths[colorJointCursor + 1] < mappedColorDist)
+                        {
+                            colorJointCursor++;
+                        }
+
+                        float cj0 = _jointArcLengths[colorJointCursor];
+                        float cj1 = _jointArcLengths[colorJointCursor + 1];
+                        float cSpan = cj1 - cj0;
+                        float cFrac = cSpan > DuplicateEpsilon ? Mathf.Clamp01((mappedColorDist - cj0) / cSpan) : 0f;
+                        float origJointF = Mathf.Lerp(
+                            _jointsWithTailIndices[colorJointCursor],
+                            _jointsWithTailIndices[colorJointCursor + 1],
+                            cFrac);
+                        cellIdx = Mathf.RoundToInt(origJointF);
+                    }
+
+                    cellIdx = Mathf.Clamp(cellIdx, 0, _cellColors.Count - 1);
+                    _centerColors.Add(_cellColors[cellIdx]);
+                }
+
+                float radius = EvaluateRadius(t01) * _cellSize * scaleFactor;
+                _centerScales.Add(scaleFactor);
+                _centerRadii.Add(radius);
+
+                Vector3 tangent;
+                if (i == 0)
+                {
+                    tangent = _centerline[1] - _centerline[0];
+                }
+                else if (i == count - 1)
+                {
+                    tangent = _centerline[count - 1] - _centerline[count - 2];
+                }
+                else
+                {
+                    tangent = _centerline[i + 1] - _centerline[i - 1];
+                }
+
+                tangent.y = 0f;
+                if (tangent.sqrMagnitude > DuplicateEpsilonSqr)
+                {
+                    tangent.Normalize();
+                }
+                else if (i > 0)
+                {
+                    tangent = _centerTangents[i - 1];
+                }
+                else
+                {
+                    tangent = Vector3.forward;
+                }
+
+                _centerTangents.Add(tangent);
+            }
+        }
+
+        private void BuildTubeMesh(float totalLength, int segments, float yFlatten, float uvScale)
+        {
+            _vertices.Clear();
+            _normals.Clear();
+            _uvs.Clear();
+            _vertexColors.Clear();
+            _triangles.Clear();
+
+            int ringVerts = segments + 1;
+            int centerCount = _centerline.Count;
+            bool writeColors = _useMultiColor && _centerColors.Count == centerCount;
+
+            int boundaryCount = 0;
+            if (writeColors)
+            {
+                for (int i = 1; i < centerCount; i++)
+                {
+                    if (!Color32Equal(_centerColors[i], _centerColors[i - 1]))
+                    {
+                        boundaryCount++;
+                    }
+                }
+            }
+
+            int totalRings = HeadCapRings + centerCount + boundaryCount + TailCapRings;
+            EnsureMeshBufferCapacity(totalRings * ringVerts, (totalRings - 1) * segments * 6, writeColors);
+
+            // 1. Nắp bán cầu đầu (từ đỉnh mũi về vòng 0 dọc theo hướng +T0).
+            Vector3 pHead = _centerline[0];
+            Vector3 tHead = _centerTangents[0];
+            Vector3 rHead = Vector3.Cross(Vector3.up, tHead);
+            float radHead = _centerRadii[0];
+            Color32 headColor = writeColors ? _centerColors[0] : (Color32)Color.white;
+
+            for (int k = 0; k < HeadCapRings; k++)
+            {
+                float phi = (Mathf.PI * 0.5f) * (1f - ((float)k / HeadCapRings));
+                float cosPhi = Mathf.Cos(phi);
+                float sinPhi = Mathf.Sin(phi);
+                Vector3 ringCenter = pHead - (tHead * (sinPhi * radHead));
+                float ringRadius = cosPhi * radHead;
+                float vCoord = -(sinPhi * radHead) / uvScale;
+
+                AppendCapRing(ringCenter, rHead, tHead, ringRadius, cosPhi, -sinPhi, segments, yFlatten, vCoord, writeColors, headColor);
+            }
+
+            // 2. Các vòng dọc thân ống từ đầu đến cuối đường tâm; chèn thêm 1 vòng trùng vị trí tại ranh giới màu để đường chuyển màu sắc nét.
+            for (int i = 0; i < centerCount; i++)
+            {
+                Vector3 center = _centerline[i];
+                Vector3 tangent = _centerTangents[i];
+                Vector3 right = Vector3.Cross(Vector3.up, tangent);
+                float radius = _centerRadii[i];
+                float vCoord = _centerArcLengths[i] / uvScale;
+
+                float slope = 0f;
+                if (i > 0 && i < centerCount - 1)
+                {
+                    float ds = _centerArcLengths[i + 1] - _centerArcLengths[i - 1];
+                    if (ds > DuplicateEpsilon)
+                    {
+                        slope = Mathf.Clamp((_centerRadii[i + 1] - _centerRadii[i - 1]) / ds, -1f, 1f);
+                    }
+                }
+
+                if (writeColors && i > 0 && !Color32Equal(_centerColors[i], _centerColors[i - 1]))
+                {
+                    AppendTubeRing(center, right, tangent, radius, slope, segments, yFlatten, vCoord, true, _centerColors[i - 1]);
+                }
+
+                Color32 ringColor = writeColors ? _centerColors[i] : (Color32)Color.white;
+                AppendTubeRing(center, right, tangent, radius, slope, segments, yFlatten, vCoord, writeColors, ringColor);
+            }
+
+            // 3. Nắp bo tròn ở cuối đuôi.
+            int lastIdx = centerCount - 1;
+            Vector3 pTail = _centerline[lastIdx];
+            Vector3 tTail = _centerTangents[lastIdx];
+            Vector3 rTail = Vector3.Cross(Vector3.up, tTail);
+            float radTail = _centerRadii[lastIdx];
+            float tailTipLen = radTail * TailTipLengthRatio;
+            Color32 tailColor = writeColors ? _centerColors[lastIdx] : (Color32)Color.white;
+
+            for (int k = 1; k <= TailCapRings; k++)
+            {
+                float phi = (Mathf.PI * 0.5f) * ((float)k / TailCapRings);
+                float cosPhi = Mathf.Cos(phi);
+                float sinPhi = Mathf.Sin(phi);
+                Vector3 ringCenter = pTail + (tTail * (sinPhi * tailTipLen));
+                float ringRadius = cosPhi * radTail;
+                float vCoord = (totalLength + (sinPhi * tailTipLen)) / uvScale;
+
+                AppendCapRing(ringCenter, rTail, tTail, ringRadius, cosPhi, sinPhi / TailTipLengthRatio, segments, yFlatten, vCoord, writeColors, tailColor);
+            }
+
+            ConnectAllRings(totalRings, segments);
+            UploadBodyMesh();
+        }
+
+        private void BuildSingleJointSphere(
+            Vector3 center,
+            float scaleFactor,
+            int segments,
+            float yFlatten,
+            float uvScale)
+        {
+            _vertices.Clear();
+            _normals.Clear();
+            _uvs.Clear();
+            _vertexColors.Clear();
+            _triangles.Clear();
+
+            float radius = headRadius * _cellSize * scaleFactor;
+            if (radius <= DuplicateEpsilon)
+            {
+                if (_bodyMesh != null)
+                {
+                    _bodyMesh.Clear();
+                }
+
+                return;
+            }
+
+            // Với 1 khớp, mắt nhìn hướng -Z nên trục thân đi từ mũi (-Z) về sau (+Z).
+            Vector3 tangent = Vector3.forward;
+            Vector3 right = Vector3.right;
+            int totalRings = SingleJointLatRings + 1;
+            bool writeColors = _useMultiColor && _cellColors.Count > 0;
+            Color32 sphereColor = writeColors ? (Color32)_cellColors[0] : (Color32)Color.white;
+
+            EnsureMeshBufferCapacity(totalRings * (segments + 1), SingleJointLatRings * segments * 6, writeColors);
+
+            for (int k = 0; k <= SingleJointLatRings; k++)
+            {
+                float phi = (-Mathf.PI * 0.5f) + (Mathf.PI * ((float)k / SingleJointLatRings));
+                float cosPhi = Mathf.Cos(phi);
+                float sinPhi = Mathf.Sin(phi);
+                Vector3 ringCenter = center + (tangent * (sinPhi * radius));
+                float ringRadius = cosPhi * radius;
+                float vCoord = (sinPhi * radius) / uvScale;
+
+                AppendCapRing(ringCenter, right, tangent, ringRadius, cosPhi, sinPhi, segments, yFlatten, vCoord, writeColors, sphereColor);
+            }
+
+            ConnectAllRings(totalRings, segments);
+            UploadBodyMesh();
+        }
+
+        private void AppendTubeRing(
+            Vector3 center,
+            Vector3 right,
+            Vector3 tangent,
+            float radius,
+            float radiusSlope,
+            int segments,
+            float yFlatten,
+            float vCoord,
+            bool writeColor,
+            Color32 ringColor)
+        {
+            float angleStep = (Mathf.PI * 2f) / segments;
+            for (int j = 0; j <= segments; j++)
+            {
+                float theta = j == segments ? 0f : j * angleStep;
+                float cosT = Mathf.Cos(theta);
+                float sinT = Mathf.Sin(theta);
+
+                Vector3 pos = center
+                    + (right * (cosT * radius))
+                    + (Vector3.up * (sinT * radius * yFlatten));
+
+                Vector3 normal = (right * (cosT * yFlatten))
+                    + (Vector3.up * sinT)
+                    - (tangent * (radiusSlope * yFlatten));
+                float nMag = normal.magnitude;
+                normal = nMag > DuplicateEpsilon ? normal / nMag : Vector3.up;
+
+                _vertices.Add(pos);
+                _normals.Add(normal);
+                _uvs.Add(new Vector2((float)j / segments, vCoord));
+                if (writeColor)
+                {
+                    _vertexColors.Add(ringColor);
+                }
+            }
+        }
+
+        private void AppendCapRing(
+            Vector3 ringCenter,
+            Vector3 right,
+            Vector3 tangent,
+            float ringRadius,
+            float cosPhi,
+            float sinPhiSigned,
+            int segments,
+            float yFlatten,
+            float vCoord,
+            bool writeColor,
+            Color32 ringColor)
+        {
+            float angleStep = (Mathf.PI * 2f) / segments;
+            for (int j = 0; j <= segments; j++)
+            {
+                float theta = j == segments ? 0f : j * angleStep;
+                float cosT = Mathf.Cos(theta);
+                float sinT = Mathf.Sin(theta);
+
+                Vector3 pos = ringCenter
+                    + (right * (cosT * ringRadius))
+                    + (Vector3.up * (sinT * ringRadius * yFlatten));
+
+                Vector3 normal = (right * (cosPhi * cosT * yFlatten))
+                    + (Vector3.up * (cosPhi * sinT))
+                    + (tangent * (sinPhiSigned * yFlatten));
+                float nMag = normal.magnitude;
+                normal = nMag > DuplicateEpsilon ? normal / nMag : Vector3.up;
+
+                _vertices.Add(pos);
+                _normals.Add(normal);
+                _uvs.Add(new Vector2((float)j / segments, vCoord));
+                if (writeColor)
+                {
+                    _vertexColors.Add(ringColor);
+                }
+            }
+        }
+
+        private void ConnectAllRings(int totalRings, int segments)
+        {
+            int ringVerts = segments + 1;
+            for (int r = 0; r < totalRings - 1; r++)
+            {
+                int row0 = r * ringVerts;
+                int row1 = row0 + ringVerts;
+
+                for (int j = 0; j < segments; j++)
+                {
+                    int a = row0 + j;
+                    int b = a + 1;
+                    int c = row1 + j;
+                    int d = c + 1;
+
+                    _triangles.Add(a);
+                    _triangles.Add(b);
+                    _triangles.Add(c);
+
+                    _triangles.Add(b);
+                    _triangles.Add(d);
+                    _triangles.Add(c);
+                }
+            }
+        }
+
+        private void UploadBodyMesh()
+        {
+            if (_bodyMesh == null)
+            {
+                return;
+            }
+
+            _bodyMesh.Clear();
+            if (_vertices.Count == 0)
+            {
+                return;
+            }
+
+            _bodyMesh.SetVertices(_vertices);
+            _bodyMesh.SetNormals(_normals);
+            _bodyMesh.SetUVs(0, _uvs);
+            if (_vertexColors.Count == _vertices.Count)
+            {
+                _bodyMesh.SetColors(_vertexColors);
+            }
+
+            _bodyMesh.SetTriangles(_triangles, 0, true);
+        }
+
+        private void UpdateEyesSingleJoint(Vector3 headPos, float headScale)
+        {
+            if (eyesRoot == null)
+            {
+                return;
+            }
+
+            if (!_headVisible || headScale <= MinVisibleScale)
+            {
+                SetEyesActive(false);
+                return;
+            }
+
+            SetEyesActive(true);
+            float eyeY = headPos.y + (headRadius * _cellSize * EyeHeightFactor * headScale);
+            eyesRoot.localPosition = new Vector3(headPos.x, eyeY, headPos.z);
+            eyesRoot.localRotation = Quaternion.LookRotation(Vector3.back, Vector3.up);
+            eyesRoot.localScale = Vector3.one * (_cellSize * headScale);
+        }
+
+        private void UpdateEyesMultiJoint()
+        {
+            if (eyesRoot == null)
+            {
+                return;
+            }
+
+            float headScale = _cleanScales[0];
+            if (!_headVisible || headScale <= MinVisibleScale)
+            {
+                SetEyesActive(false);
+                return;
+            }
+
+            Vector3 headPos = _cleanJoints[0];
+            Vector3 lookDir = _cleanJoints[0] - _cleanJoints[1];
+            lookDir.y = 0f;
+            if (lookDir.sqrMagnitude > DuplicateEpsilonSqr)
+            {
+                lookDir.Normalize();
+            }
+            else
+            {
+                lookDir = Vector3.back;
+            }
+
+            SetEyesActive(true);
+            float eyeY = headPos.y + (headRadius * _cellSize * EyeHeightFactor * headScale);
+            eyesRoot.localPosition = new Vector3(headPos.x, eyeY, headPos.z);
+            eyesRoot.localRotation = Quaternion.LookRotation(lookDir, Vector3.up);
+            eyesRoot.localScale = Vector3.one * (_cellSize * headScale);
+        }
+
+        private void UpdateLegs(float totalLength)
+        {
+            if (!_legsCreated)
+            {
+                return;
+            }
+
+            bool twoLegsOnly = totalLength < (TwoLegLengthThreshold * _cellSize);
+            if (twoLegsOnly)
+            {
+                PlaceLegPair(0, totalLength * MidLegRatio, false);
+                SetLegActive(2, false);
+                SetLegActive(3, false);
+            }
+            else
+            {
+                // Như Gecko Out: chân trước ngay sau đầu chĩa về trước, chân sau gần đuôi chĩa về sau.
+                float front = Mathf.Min(FrontLegDistanceCells * _cellSize, totalLength * FrontLegRatio * 1.6f);
+                float back = Mathf.Max(totalLength - (BackLegDistanceCells * _cellSize), totalLength * BackLegRatio * 0.85f);
+                PlaceLegPair(0, front, false);
+                PlaceLegPair(2, back, true);
+            }
+        }
+
+        private void PlaceLegPair(int startIndex, float sampleDist, bool pointBackward)
+        {
+            GeckoSkinMath.SamplePolyline(
+                _centerline,
+                _centerArcLengths,
+                sampleDist,
+                out Vector3 pos,
+                out Vector3 tangent,
+                out float t01);
+
+            float scaleFactor = SampleCenterScale(t01);
+            if (scaleFactor <= MinVisibleScale)
+            {
+                SetLegActive(startIndex, false);
+                SetLegActive(startIndex + 1, false);
+                return;
+            }
+
+            Vector3 forward = pointBackward ? tangent : -tangent;
+            Vector3 sideRight = Vector3.Cross(Vector3.up, tangent);
+            float sideOffset = bodyRadius * LegSideOffsetFactor * _cellSize * scaleFactor;
+            float angleRad = LegForwardAngleDeg * Mathf.Deg2Rad;
+            float cosA = Mathf.Cos(angleRad);
+            float sinA = Mathf.Sin(angleRad);
+            Vector3 legScale = Vector3.one * (_cellSize * scaleFactor);
+
+            PlaceSingleLeg(startIndex, pos, sideRight, forward, sideOffset, cosA, sinA, legScale);
+            PlaceSingleLeg(startIndex + 1, pos, -sideRight, forward, sideOffset, cosA, sinA, legScale);
+
+            if (_useMultiColor && _centerColors.Count > 0)
+            {
+                Color pairColor = SampleCenterColor(t01);
+                ApplyColor(_legs[startIndex], pairColor);
+                ApplyColor(_legs[startIndex + 1], pairColor);
+            }
+        }
+
+        private void PlaceSingleLeg(
+            int legIndex,
+            Vector3 spinePos,
+            Vector3 sideDir,
+            Vector3 forwardDir,
+            float sideOffset,
+            float cosAngle,
+            float sinAngle,
+            Vector3 legScale)
+        {
+            Renderer leg = _legs[legIndex];
+            if (leg == null)
+            {
+                return;
+            }
+
+            // Trục +X của mẫu chân hướng ra ngoài, hơi chéo về phía đầu 25°.
+            Vector3 outDir = (sideDir * cosAngle) + (forwardDir * sinAngle);
+            outDir.y = 0f;
+            if (outDir.sqrMagnitude > DuplicateEpsilonSqr)
+            {
+                outDir.Normalize();
+            }
+            else
+            {
+                outDir = sideDir;
+            }
+
+            Vector3 localForward = Vector3.Cross(outDir, Vector3.up);
+            Transform legTransform = leg.transform;
+            legTransform.localPosition = new Vector3(
+                spinePos.x + (sideDir.x * sideOffset),
+                spinePos.y - (0.06f * legScale.y),
+                spinePos.z + (sideDir.z * sideOffset));
+            legTransform.localRotation = Quaternion.LookRotation(localForward, Vector3.up);
+            legTransform.localScale = legScale;
+
+            SetLegActive(legIndex, true);
+        }
+
+        private void UpdateArrow(float totalLength, float yFlatten)
+        {
+            if (arrowFilter == null || arrowRenderer == null)
+            {
+                return;
+            }
+
+            float sampleDist = Mathf.Max(0f, totalLength - (ArrowOffsetFromTailCells * _cellSize));
+            GeckoSkinMath.SamplePolyline(
+                _centerline,
+                _centerArcLengths,
+                sampleDist,
+                out Vector3 pos,
+                out Vector3 tangent,
+                out float t01);
+
+            float scaleFactor = SampleCenterScale(t01);
+            if (scaleFactor <= MinVisibleScale)
+            {
+                SetArrowActive(false);
+                return;
+            }
+
+            float tubeRadius = EvaluateRadius(t01) * _cellSize * scaleFactor;
+            float topY = pos.y + (tubeRadius * yFlatten) + (ArrowSurfaceBiasCells * _cellSize * scaleFactor);
+
+            Transform arrowTransform = arrowFilter.transform;
+            arrowTransform.localPosition = new Vector3(pos.x, topY, pos.z);
+            arrowTransform.localRotation = Quaternion.LookRotation(tangent, Vector3.up);
+            arrowTransform.localScale = Vector3.one * (_cellSize * scaleFactor);
+
+            SetArrowActive(true);
+        }
+
+        private float SampleCenterScale(float t01)
+        {
+            int count = _centerScales.Count;
+            if (count == 0)
+            {
+                return 1f;
+            }
+
+            if (count == 1)
+            {
+                return _centerScales[0];
+            }
+
+            float clamped = Mathf.Clamp01(t01);
+            float fIdx = clamped * (count - 1);
+            int i0 = Mathf.FloorToInt(fIdx);
+            int i1 = Mathf.Min(count - 1, i0 + 1);
+            return Mathf.Lerp(_centerScales[i0], _centerScales[i1], fIdx - i0);
+        }
+
+        private float ComputeScaleFactor(Transform jointTransform, int bindIndex)
+        {
+            if (jointTransform == null)
+            {
+                return 0f;
+            }
+
+            float baseScale = bindIndex >= 0 && bindIndex < _bindScales.Count ? _bindScales[bindIndex] : 1f;
+            if (baseScale <= DuplicateEpsilon)
+            {
+                return _visualScale;
+            }
+
+            return Mathf.Max(0f, jointTransform.localScale.x / baseScale) * _visualScale;
+        }
+
+        private static float ReadSafeScale(Transform t)
+        {
+            if (t == null)
+            {
+                return 1f;
+            }
+
+            float sx = t.localScale.x;
+            return sx > DuplicateEpsilon ? sx : 1f;
+        }
+
+        private void EnsureBodyMesh()
+        {
+            if (bodyFilter == null)
+            {
+                return;
+            }
+
+            if (_bodyMesh == null)
+            {
+                _bodyMesh = new Mesh();
+                _bodyMesh.name = "GeckoSkinBody";
+                _bodyMesh.MarkDynamic();
+            }
+
+            if (bodyFilter.sharedMesh != _bodyMesh)
+            {
+                bodyFilter.sharedMesh = _bodyMesh;
+            }
+        }
+
+        private void EnsureArrowMesh()
+        {
+            if (arrowFilter == null)
+            {
+                return;
+            }
+
+            if (_arrowMesh == null)
+            {
+                _arrowMesh = BuildChevronArrowMesh();
+            }
+
+            if (arrowFilter.sharedMesh != _arrowMesh)
+            {
+                arrowFilter.sharedMesh = _arrowMesh;
+            }
+        }
+
+        private void EnsureLegs()
+        {
+            if (_legsCreated || legTemplate == null)
+            {
+                return;
+            }
+
+            _legsCreated = true;
+            if (legTemplate.transform.IsChildOf(transform))
+            {
+                legTemplate.gameObject.SetActive(false);
+            }
+
+            for (int i = 0; i < LegPoolCount; i++)
+            {
+                Renderer leg = Instantiate(legTemplate, transform);
+                leg.gameObject.SetActive(false);
+                _legs[i] = leg;
+            }
+        }
+
+        private void ApplyColors()
+        {
+            ApplyBodyColor(_useMultiColor ? Color.white : _color, _useMultiColor);
+
+            if (headModelRenderers != null)
+            {
+                for (int i = 0; i < headModelRenderers.Length; i++)
+                {
+                    ApplyColor(headModelRenderers[i], _color);
+                }
+            }
+
+            if (legModelRenderers != null)
+            {
+                for (int i = 0; i < legModelRenderers.Length; i++)
+                {
+                    Color legCol = _useMultiColor && i >= 2 ? _tailColor : _color;
+                    ApplyColor(legModelRenderers[i], legCol);
+                }
+            }
+
+            if (_legsCreated)
+            {
+                for (int i = 0; i < LegPoolCount; i++)
+                {
+                    Color legCol = _useMultiColor && i >= 2 ? _tailColor : _color;
+                    ApplyColor(_legs[i], legCol);
+                }
+            }
+
+            Color arrowColor = new Color(
+                _tailColor.r * ArrowDarkenFactor,
+                _tailColor.g * ArrowDarkenFactor,
+                _tailColor.b * ArrowDarkenFactor,
+                _tailColor.a);
+            ApplyColor(arrowRenderer, arrowColor);
+        }
+
+        private void ApplyBodyColor(Color color, bool useVertexColor)
+        {
+            if (bodyRenderer == null)
+            {
+                return;
+            }
+
+            if (_propertyBlock == null)
+            {
+                _propertyBlock = new MaterialPropertyBlock();
+            }
+
+            bodyRenderer.GetPropertyBlock(_propertyBlock);
+            _propertyBlock.SetColor(BaseColorId, color);
+            _propertyBlock.SetFloat(UseVertexColorId, useVertexColor ? 1f : 0f);
+            bodyRenderer.SetPropertyBlock(_propertyBlock);
+        }
+
+        private void ApplyColor(Renderer target, Color color)
+        {
+            if (target == null)
+            {
+                return;
+            }
+
+            if (_propertyBlock == null)
+            {
+                _propertyBlock = new MaterialPropertyBlock();
+            }
+
+            target.GetPropertyBlock(_propertyBlock);
+            _propertyBlock.SetColor(BaseColorId, color);
+            target.SetPropertyBlock(_propertyBlock);
+        }
+
+        private void ClearVisuals()
+        {
+            if (_bodyMesh != null)
+            {
+                _bodyMesh.Clear();
+            }
+
+            SetEyesActive(false);
+            HideAllLegs();
+            HideLegModels();
+            SetModelActive(headModel, false);
+            SetArrowActive(false);
+        }
+
+        private bool HasLegModels => legModels != null && legModels.Length >= 4;
+
+        /// <summary>Bỏ đoạn đầu đường tâm dài <paramref name="cut"/> (đơn vị thế giới), chèn điểm nội suy tại chỗ cắt; trả về chiều dài mới.</summary>
+        private float TrimCenterlineStart(float cut)
+        {
+            int count = _centerline.Count;
+            if (cut <= DuplicateEpsilon || count < 2)
+            {
+                return count > 0 ? _centerArcLengths[count - 1] : 0f;
+            }
+
+            int i = 1;
+            while (i < count - 1 && _centerArcLengths[i] <= cut)
+            {
+                i++;
+            }
+
+            float a0 = _centerArcLengths[i - 1];
+            float a1 = _centerArcLengths[i];
+            float f = a1 - a0 > DuplicateEpsilon ? Mathf.Clamp01((cut - a0) / (a1 - a0)) : 0f;
+            Vector3 start = Vector3.Lerp(_centerline[i - 1], _centerline[i], f);
+
+            _centerline.RemoveRange(0, i);
+            _centerline.Insert(0, start);
+            return GeckoSkinMath.ComputeArcLengths(_centerline, _centerArcLengths);
+        }
+
+        private float EvaluateRadius(float t01)
+        {
+            if (radiusCurve != null && radiusCurve.length > 0)
+            {
+                return bodyRadius * radiusCurve.Evaluate(t01);
+            }
+
+            return GeckoSkinMath.RadiusProfile(t01, headRadius, bodyRadius, tailRadius);
+        }
+
+        /// <summary>Đặt đầu rig gốc tại đầu đường tâm, nhìn theo <paramref name="forward"/>, thu nhỏ theo khớp đầu (chui lỗ).</summary>
+        private void UpdateHeadModel(Vector3 headPos, Vector3 forward, float scaleFactor)
+        {
+            if (headModel == null)
+            {
+                return;
+            }
+
+            if (!_headVisible || scaleFactor <= MinVisibleScale)
+            {
+                SetModelActive(headModel, false);
+                return;
+            }
+
+            forward.y = 0f;
+            if (forward.sqrMagnitude < DuplicateEpsilonSqr)
+            {
+                forward = Vector3.back;
+            }
+
+            SetModelActive(headModel, true);
+            float height = headPos.y + ((headModelLift - bodyHeight) * _cellSize);
+            headModel.localPosition = new Vector3(headPos.x, height, headPos.z);
+            headModel.localRotation = Quaternion.LookRotation(forward.normalized, Vector3.up);
+            headModel.localScale = Vector3.one * (_cellSize * headModelScale * scaleFactor);
+        }
+
+        /// <summary>
+        /// Đặt 4 chân rig gốc dọc thân như bản gốc (snakeLegPositionsT): cặp trước nhìn về phía đầu, cặp sau nhìn về phía đuôi;
+        /// model chân gốc là chân trái (lệch -X khi nhìn +Z) nên chân phía còn lại lật trục X.
+        /// </summary>
+        private void UpdateLegModels(float totalLength)
+        {
+            int pairCount = legPositionsT != null ? Mathf.Min(2, legPositionsT.Length) : 0;
+
+            // Đuôi còn chìm trong lỗ (vừa chui ra khỏi lỗ khay): đặt chân theo phần thân đã lên mặt để thấy đủ 4 chân.
+            float legLength = GeckoSkinMath.SurfacePrefixLength(_centerline, _centerArcLengths, LegSurfaceDropCells * _cellSize);
+            if (legLength <= DuplicateEpsilon)
+            {
+                legLength = totalLength;
+            }
+
+            for (int pair = 0; pair < 2; pair++)
+            {
+                if (pair >= pairCount)
+                {
+                    SetModelActive(legModels[pair * 2], false);
+                    SetModelActive(legModels[(pair * 2) + 1], false);
+                    continue;
+                }
+
+                GeckoSkinMath.SamplePolyline(
+                    _centerline,
+                    _centerArcLengths,
+                    Mathf.Clamp01(legPositionsT[pair]) * legLength,
+                    out Vector3 pos,
+                    out Vector3 tangent,
+                    out float t01);
+
+                float scaleFactor = SampleCenterScale(t01);
+                Vector3 bodyForward = -tangent;
+                bodyForward.y = 0f;
+                if (scaleFactor <= MinVisibleScale || bodyForward.sqrMagnitude < DuplicateEpsilonSqr)
+                {
+                    SetModelActive(legModels[pair * 2], false);
+                    SetModelActive(legModels[(pair * 2) + 1], false);
+                    continue;
+                }
+
+                bodyForward.Normalize();
+                Vector3 facing = pair == 0 ? bodyForward : -bodyForward;
+                Vector3 bodyLeft = -Vector3.Cross(Vector3.up, bodyForward);
+                Vector3 modelLeft = -Vector3.Cross(Vector3.up, facing);
+                Quaternion baseRotation = Quaternion.LookRotation(facing, Vector3.up);
+                Vector3 facingRight = Vector3.Cross(Vector3.up, facing);
+                float scale = _cellSize * legModelScale * scaleFactor;
+                float side = legSideOffset * _cellSize * scaleFactor;
+
+                for (int k = 0; k < 2; k++)
+                {
+                    Transform leg = legModels[(pair * 2) + k];
+                    if (leg == null)
+                    {
+                        continue;
+                    }
+
+                    Vector3 sideDir = k == 0 ? bodyLeft : -bodyLeft;
+                    bool mirror = Vector3.Dot(modelLeft, sideDir) < 0f;
+
+                    // Nghiêng chi (trục -Y của model) về phía ngoài thân: xoay quanh trục nhìn (+Z) theo dấu của phía đặt chân.
+                    float roll = Vector3.Dot(sideDir, facingRight) >= 0f ? legSplayDeg : -legSplayDeg;
+
+                    SetModelActive(leg, true);
+                    float height = pos.y + ((legModelLift - bodyHeight) * _cellSize);
+                    leg.localPosition = new Vector3(pos.x + (sideDir.x * side), height, pos.z + (sideDir.z * side));
+                    leg.localRotation = baseRotation * Quaternion.Euler(0f, 0f, roll);
+                    leg.localScale = new Vector3(mirror ? -scale : scale, scale, scale);
+                }
+
+                if (_useMultiColor && _centerColors.Count > 0 && legModelRenderers != null)
+                {
+                    Color pairColor = SampleCenterColor(t01);
+                    int r0 = pair * 2;
+                    if (r0 < legModelRenderers.Length)
+                    {
+                        ApplyColor(legModelRenderers[r0], pairColor);
+                    }
+
+                    if (r0 + 1 < legModelRenderers.Length)
+                    {
+                        ApplyColor(legModelRenderers[r0 + 1], pairColor);
+                    }
+                }
+            }
+        }
+
+        /// <summary>Hai cặp chân chéo dùng chung một chu kỳ và lệch nhau nửa nhịp.</summary>
+        private void UpdateLegAnimation()
+        {
+            if (legAnimators == null || legAnimators.Length == 0 || _head == null)
+            {
+                return;
+            }
+
+            Vector3 headWorld = _head.position;
+            float speedCells = 0f;
+            float dt = Time.deltaTime;
+            if (_hasPrevHead && dt > 0f && _cellSize > DuplicateEpsilon)
+            {
+                Vector3 delta = headWorld - _prevHeadWorld;
+                delta.y = 0f;
+                speedCells = delta.magnitude / dt / _cellSize;
+            }
+
+            _prevHeadWorld = headWorld;
+            _hasPrevHead = true;
+
+            if (_legCycleDuration <= DuplicateEpsilon)
+            {
+                foreach (Animator animator in legAnimators)
+                {
+                    if (animator != null && animator.isActiveAndEnabled && animator.isInitialized)
+                    {
+                        _legCycleDuration = animator.GetCurrentAnimatorStateInfo(0).length;
+                        break;
+                    }
+                }
+            }
+
+            if (_legCycleDuration <= DuplicateEpsilon)
+            {
+                return;
+            }
+
+            float animSpeed = Mathf.Clamp(speedCells * legAnimationSpeed, 0f, 4f);
+            _stridePhase = Mathf.Repeat(_stridePhase + (dt * animSpeed / _legCycleDuration), 1f);
+            for (int i = 0; i < legAnimators.Length; i++)
+            {
+                Animator animator = legAnimators[i];
+                if (animator != null && animator.isActiveAndEnabled && animator.isInitialized)
+                {
+                    // Thứ tự chân: trước trái, trước phải, sau trái, sau phải.
+                    float phaseOffset = i == 0 || i == 3 ? 0.5f : 0f;
+                    animator.SetFloat(StridePhaseId, Mathf.Repeat(_stridePhase + phaseOffset, 1f));
+                }
+            }
+        }
+
+        private void HideLegModels()
+        {
+            if (legModels == null)
+            {
+                return;
+            }
+
+            for (int i = 0; i < legModels.Length; i++)
+            {
+                SetModelActive(legModels[i], false);
+            }
+        }
+
+        private static void SetModelActive(Transform model, bool active)
+        {
+            if (model != null && model.gameObject.activeSelf != active)
+            {
+                model.gameObject.SetActive(active);
+            }
+        }
+
+        private void SetEyesActive(bool active)
+        {
+            if (eyesRoot != null && eyesRoot.gameObject != gameObject && eyesRoot.gameObject.activeSelf != active)
+            {
+                eyesRoot.gameObject.SetActive(active);
+            }
+        }
+
+        private void HideAllLegs()
+        {
+            if (!_legsCreated)
+            {
+                return;
+            }
+
+            for (int i = 0; i < LegPoolCount; i++)
+            {
+                SetLegActive(i, false);
+            }
+        }
+
+        private void SetLegActive(int index, bool active)
+        {
+            Renderer leg = _legs[index];
+            if (leg != null && leg.gameObject.activeSelf != active)
+            {
+                leg.gameObject.SetActive(active);
+            }
+        }
+
+        private void SetArrowActive(bool active)
+        {
+            if (arrowRenderer == null)
+            {
+                return;
+            }
+
+            if (arrowRenderer.gameObject != gameObject)
+            {
+                if (arrowRenderer.gameObject.activeSelf != active)
+                {
+                    arrowRenderer.gameObject.SetActive(active);
+                }
+            }
+            else if (arrowRenderer.enabled != active)
+            {
+                arrowRenderer.enabled = active;
+            }
+        }
+
+        private void EnsureMeshBufferCapacity(int vertCount, int triCount, bool includeColors = false)
+        {
+            if (_vertices.Capacity < vertCount)
+            {
+                _vertices.Capacity = vertCount;
+                _normals.Capacity = vertCount;
+                _uvs.Capacity = vertCount;
+            }
+
+            if (includeColors && _vertexColors.Capacity < vertCount)
+            {
+                _vertexColors.Capacity = vertCount;
+            }
+
+            if (_triangles.Capacity < triCount)
+            {
+                _triangles.Capacity = triCount;
+            }
+        }
+
+        private Color SampleCenterColor(float t01)
+        {
+            int count = _centerColors.Count;
+            if (count == 0)
+            {
+                return _color;
+            }
+
+            int idx = Mathf.Clamp(Mathf.RoundToInt(Mathf.Clamp01(t01) * (count - 1)), 0, count - 1);
+            return _centerColors[idx];
+        }
+
+        private static bool Color32Equal(Color32 a, Color32 b)
+        {
+            return a.r == b.r && a.g == b.g && a.b == b.b && a.a == b.a;
+        }
+
+        private static bool ColorsApproxEqual(Color a, Color b)
+        {
+            return Mathf.Abs(a.r - b.r) <= 0.002f
+                && Mathf.Abs(a.g - b.g) <= 0.002f
+                && Mathf.Abs(a.b - b.b) <= 0.002f
+                && Mathf.Abs(a.a - b.a) <= 0.002f;
+        }
+
+        private static Mesh BuildChevronArrowMesh()
+        {
+            // Dựng mesh mũi tên "^" phẳng trên mặt XZ, tâm ở gốc, mũi chỉ +Z, 2 nét dài 0,22, dày 0,09, góc 90°, bo tròn đầu nét và đỉnh.
+            float hw = ArrowStrokeWidth * 0.5f;
+            float invSqrt2 = 1f / Mathf.Sqrt(2f);
+            float armProj = ArrowStrokeLength * invSqrt2;
+            float apexZ = armProj * 0.5f;
+
+            Vector3 apex = new Vector3(0f, 0f, apexZ);
+            Vector3 leftDir = new Vector3(-invSqrt2, 0f, -invSqrt2);
+            Vector3 rightDir = new Vector3(invSqrt2, 0f, -invSqrt2);
+            Vector3 leftOutNormal = new Vector3(-invSqrt2, 0f, invSqrt2);
+            Vector3 rightOutNormal = new Vector3(invSqrt2, 0f, invSqrt2);
+
+            Vector3 leftEnd = apex + (leftDir * ArrowStrokeLength);
+            Vector3 rightEnd = apex + (rightDir * ArrowStrokeLength);
+
+            // Giao điểm mép trong hai nét.
+            Vector3 innerApex = new Vector3(0f, 0f, apexZ - (hw * Mathf.Sqrt(2f)));
+            Vector3 apexOuterLeft = apex + (leftOutNormal * hw);
+            Vector3 apexOuterRight = apex + (rightOutNormal * hw);
+
+            Vector3 leftEndOuter = leftEnd + (leftOutNormal * hw);
+            Vector3 leftEndInner = leftEnd - (leftOutNormal * hw);
+            Vector3 rightEndOuter = rightEnd + (rightOutNormal * hw);
+            Vector3 rightEndInner = rightEnd - (rightOutNormal * hw);
+
+            List<Vector3> verts = new List<Vector3>(64);
+            List<Vector3> norms = new List<Vector3>(64);
+            List<Vector2> uvs = new List<Vector2>(64);
+            List<int> tris = new List<int>(128);
+
+            // Nét trái (hình thang nối từ đỉnh trong ra đầu nét trái).
+            AddUpQuad(verts, norms, uvs, tris, innerApex, apexOuterLeft, leftEndOuter, leftEndInner);
+
+            // Nét phải (hình thang nối từ đỉnh trong ra đầu nét phải).
+            AddUpQuad(verts, norms, uvs, tris, innerApex, rightEndInner, rightEndOuter, apexOuterRight);
+
+            // Bo tròn đỉnh mũi tên (cung 90° từ phải sang trái quanh apex, nối xuống innerApex).
+            const int apexSteps = 4;
+            AddUpTriangle(verts, norms, uvs, tris, innerApex, apexOuterRight, apex);
+            AddUpTriangle(verts, norms, uvs, tris, innerApex, apex, apexOuterLeft);
+            AddUpFan(verts, norms, uvs, tris, apex, hw, Mathf.PI * 0.25f, Mathf.PI * 0.75f, apexSteps);
+
+            // Bo tròn đầu nét trái (nửa đường tròn 180° hướng theo leftDir).
+            const int capSteps = 5;
+            AddUpFan(verts, norms, uvs, tris, leftEnd, hw, Mathf.PI * 0.75f, Mathf.PI * 1.75f, capSteps);
+
+            // Bo tròn đầu nét phải (nửa đường tròn 180° hướng theo rightDir).
+            AddUpFan(verts, norms, uvs, tris, rightEnd, hw, -Mathf.PI * 0.75f, Mathf.PI * 0.25f, capSteps);
+
+            Mesh mesh = new Mesh();
+            mesh.name = "GeckoSkinArrow";
+            mesh.SetVertices(verts);
+            mesh.SetNormals(norms);
+            mesh.SetUVs(0, uvs);
+            mesh.SetTriangles(tris, 0, true);
+            return mesh;
+        }
+
+        private static void AddUpQuad(
+            List<Vector3> verts,
+            List<Vector3> norms,
+            List<Vector2> uvs,
+            List<int> tris,
+            Vector3 a,
+            Vector3 b,
+            Vector3 c,
+            Vector3 d)
+        {
+            AddUpTriangle(verts, norms, uvs, tris, a, b, c);
+            AddUpTriangle(verts, norms, uvs, tris, a, c, d);
+        }
+
+        private static void AddUpFan(
+            List<Vector3> verts,
+            List<Vector3> norms,
+            List<Vector2> uvs,
+            List<int> tris,
+            Vector3 center,
+            float radius,
+            float startAngle,
+            float endAngle,
+            int steps)
+        {
+            Vector3 prev = center + new Vector3(Mathf.Cos(startAngle) * radius, 0f, Mathf.Sin(startAngle) * radius);
+            for (int i = 1; i <= steps; i++)
+            {
+                float angle = Mathf.Lerp(startAngle, endAngle, (float)i / steps);
+                Vector3 next = center + new Vector3(Mathf.Cos(angle) * radius, 0f, Mathf.Sin(angle) * radius);
+                AddUpTriangle(verts, norms, uvs, tris, center, prev, next);
+                prev = next;
+            }
+        }
+
+        private static void AddUpTriangle(
+            List<Vector3> verts,
+            List<Vector3> norms,
+            List<Vector2> uvs,
+            List<int> tris,
+            Vector3 a,
+            Vector3 b,
+            Vector3 c)
+        {
+            // Đảm bảo mặt tam giác luôn hướng lên +Y (chiều camera nhìn xuống).
+            if (Vector3.Cross(b - a, c - a).y < 0f)
+            {
+                Vector3 tmp = b;
+                b = c;
+                c = tmp;
+            }
+
+            int start = verts.Count;
+            verts.Add(a);
+            verts.Add(b);
+            verts.Add(c);
+
+            norms.Add(Vector3.up);
+            norms.Add(Vector3.up);
+            norms.Add(Vector3.up);
+
+            uvs.Add(new Vector2(a.x + 0.5f, a.z + 0.5f));
+            uvs.Add(new Vector2(b.x + 0.5f, b.z + 0.5f));
+            uvs.Add(new Vector2(c.x + 0.5f, c.z + 0.5f));
+
+            tris.Add(start);
+            tris.Add(start + 1);
+            tris.Add(start + 2);
+        }
+
+        private static void DestroyMesh(ref Mesh mesh, MeshFilter filter)
+        {
+            if (mesh == null)
+            {
+                return;
+            }
+
+            if (filter != null && filter.sharedMesh == mesh)
+            {
+                filter.sharedMesh = null;
+            }
+
+            if (Application.isPlaying)
+            {
+                Destroy(mesh);
+            }
+            else
+            {
+                DestroyImmediate(mesh);
+            }
+
+            mesh = null;
+        }
+
+        /// <summary>
+        /// Mọi con nạp cùng lúc nên animator đầu bắt đầu cùng nhịp → chớp mắt đồng loạt.
+        /// Cho mỗi con bắt đầu ở điểm ngẫu nhiên trong clip idle đầu và tốc độ hơi khác nhau.
+        /// </summary>
+        private void DesyncHeadIdle()
+        {
+            if (headAnimator == null || !headAnimator.isActiveAndEnabled || headAnimator.runtimeAnimatorController == null)
+            {
+                return;
+            }
+
+            float min = Mathf.Min(headIdleSpeedRange.x, headIdleSpeedRange.y);
+            float max = Mathf.Max(headIdleSpeedRange.x, headIdleSpeedRange.y);
+            headAnimator.speed = UnityEngine.Random.Range(min, max);
+            // Gọi ngay sau khi bật object thì animator có thể chưa có state hiện tại: dùng state mặc định Idle1.
+            int state = headAnimator.GetCurrentAnimatorStateInfo(0).fullPathHash;
+            if (state == 0)
+            {
+                state = HeadIdleStateId;
+            }
+
+            headAnimator.Play(state, 0, UnityEngine.Random.value);
+        }
+
+#if UNITY_EDITOR
+        private void OnValidate()
+        {
+            if (headAnimator == null && headModel != null)
+            {
+                headAnimator = headModel.GetComponentInChildren<Animator>(true);
+            }
+
+            if (ringSegments < 3)
+            {
+                ringSegments = 3;
+            }
+
+            if (flatten < 0.1f)
+            {
+                flatten = 0.1f;
+            }
+
+            if (uvTiling < 0.01f)
+            {
+                uvTiling = 0.01f;
+            }
+
+            if (bodyFilter == null)
+            {
+                MeshFilter ownFilter = GetComponent<MeshFilter>();
+                if (ownFilter != null && ownFilter != arrowFilter)
+                {
+                    bodyFilter = ownFilter;
+                }
+            }
+
+            if (bodyRenderer == null)
+            {
+                MeshRenderer ownRenderer = GetComponent<MeshRenderer>();
+                if (ownRenderer != null && ownRenderer != arrowRenderer)
+                {
+                    bodyRenderer = ownRenderer;
+                }
+            }
+        }
+#endif
+    }
+}

@@ -60,11 +60,11 @@ namespace GeckoGo.Features.Gameplay
     /// </summary>
     public sealed class TrayModel
     {
-        /// <summary>Tổng số ô tối đa trên khay (5 ô mặc định + 2 ô mở khóa).</summary>
-        public const int MaxSlots = 7;
+        /// <summary>Tổng số ô tối đa trên khay (4 ô mở mặc định + 1 ô khóa).</summary>
+        public const int MaxSlots = 5;
 
         /// <summary>Số ô mở mặc định khi bắt đầu màn chơi.</summary>
-        public const int DefaultUnlocked = 5;
+        public const int DefaultUnlocked = 4;
 
         private readonly TraySlot[] _slots;
 

@@ -39,7 +39,8 @@ namespace GeckoGo.Features.Gameplay
             for (int i = 0; i < geckos.Count; i++)
             {
                 Gecko gecko = geckos[i];
-                if (!board.CanMove(gecko) || gecko.Cells.Count == 0)
+                if (!board.CanMove(gecko) || gecko.Cells.Count == 0 ||
+                    (!board.CanExit(gecko, GeckoEnd.Head) && !board.CanExit(gecko, GeckoEnd.Tail)))
                 {
                     continue;
                 }
@@ -70,7 +71,8 @@ namespace GeckoGo.Features.Gameplay
             for (int i = 0; i < geckos.Count; i++)
             {
                 Gecko gecko = geckos[i];
-                if (!board.CanMove(gecko) || gecko.Cells.Count == 0)
+                if (!board.CanMove(gecko) || gecko.Cells.Count == 0 ||
+                    (!board.CanExit(gecko, GeckoEnd.Head) && !board.CanExit(gecko, GeckoEnd.Tail)))
                 {
                     continue;
                 }

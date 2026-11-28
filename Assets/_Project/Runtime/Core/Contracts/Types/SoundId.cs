@@ -14,10 +14,12 @@ namespace GeckoGo.Core.Contracts
         PopupOpen = 2,
         PopupClose = 3,
         Reward = 4,
+        Coin = 5,
 
         // Màn chơi
         LevelStart = 10,
         Win = 11,
-        Lose = 12
+        Lose = 12,
+        StarEarn = 13
     }
 }

@@ -17,9 +17,10 @@ namespace GeckoGo.Core.Foundation
             if (t == null)
             {
                 GameObject go = parent is RectTransform ? new GameObject(name, typeof(RectTransform)) : new GameObject(name);
-                Undo.RegisterCreatedObjectUndo(go, "Dựng sẵn " + name);
                 go.layer = parent.gameObject.layer;
                 go.transform.SetParent(parent, false);
+                // Ghi Undo SAU khi gắn cha: ghi trước thì redo tạo lại object ở gốc scene (object lạc ngoài Canvas).
+                Undo.RegisterCreatedObjectUndo(go, "Dựng sẵn " + name);
                 t = go.transform;
             }
             t.gameObject.SetActive(active);

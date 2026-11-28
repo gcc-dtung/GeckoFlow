@@ -1,0 +1,1195 @@
+using System.Collections.Generic;
+using DG.Tweening;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace GeckoGo.Features.Gameplay
+{
+    /// <summary>
+    /// Hàm toán học thuần tính kích thước ô pixel và chuyển đổi tọa độ ô tranh sang thế giới XZ.
+    /// Hàng 0 ở trên cùng (+Z), các hàng từ <c>Height</c> là hành lang dưới tranh (GDD 3.2, 4.1).
+    /// </summary>
+    public static class PictureGeometry
+    {
+        /// <summary>Chiều cao mặt trên khối pixel trên trục Y theo quy ước góc nhìn chung.</summary>
+        public const float PixelHeight = 0.15f;
+
+        /// <summary>Lề mặc định bên trong khung tranh (đơn vị thế giới) để khối pixel không sát mép.</summary>
+        public const float DefaultBorder = 0.2f;
+
+        private const float MinInnerExtent = 0.01f;
+
+        /// <summary>
+        /// Thông số khớp lưới tranh vào khung <see cref="LayoutMath.LayoutResult.Picture"/> trên mặt phẳng XZ.
+        /// </summary>
+        public readonly struct FitResult
+        {
+            /// <summary>Kích thước một ô pixel (đơn vị thế giới).</summary>
+            public readonly float PixelSize;
+
+            /// <summary>Tọa độ X mép trái của cột 0.</summary>
+            public readonly float OriginX;
+
+            /// <summary>Tọa độ Z mép trên (+Z) của hàng 0.</summary>
+            public readonly float OriginZ;
+
+            /// <summary>Tổng bề rộng lưới pixel (đơn vị thế giới).</summary>
+            public readonly float GridWidth;
+
+            /// <summary>Tổng chiều cao lưới pixel theo trục Z (đơn vị thế giới).</summary>
+            public readonly float GridHeight;
+
+            /// <summary>Tọa độ X tâm lưới tranh.</summary>
+            public readonly float CenterX;
+
+            /// <summary>Tọa độ Z tâm lưới tranh.</summary>
+            public readonly float CenterZ;
+
+            /// <summary>Số cột của tranh.</summary>
+            public readonly int Width;
+
+            /// <summary>Số hàng của tranh (không tính hàng hành lang).</summary>
+            public readonly int Height;
+
+            /// <summary>Khởi tạo kết quả khớp lưới tranh.</summary>
+            public FitResult(
+                float pixelSize,
+                float originX,
+                float originZ,
+                float gridWidth,
+                float gridHeight,
+                float centerX,
+                float centerZ,
+                int width,
+                int height)
+            {
+                PixelSize = pixelSize;
+                OriginX = originX;
+                OriginZ = originZ;
+                GridWidth = gridWidth;
+                GridHeight = gridHeight;
+                CenterX = centerX;
+                CenterZ = centerZ;
+                Width = width;
+                Height = height;
+            }
+        }
+
+        /// <summary>
+        /// Tính kích thước ô pixel và căn giữa tranh cùng các hành lang
+        /// bên trong hình chữ nhật <paramref name="pictureRect"/> sau khi trừ lề <paramref name="border"/> mỗi phía.
+        /// </summary>
+        public static FitResult Fit(Rect pictureRect, int width, int height, float border = DefaultBorder)
+        {
+            int safeWidth = width > 0 ? width : 1;
+            int safeHeight = height > 0 ? height : 1;
+            float safeBorder = border > 0f ? border : 0f;
+
+            float innerWidth = Mathf.Max(MinInnerExtent, pictureRect.width - (safeBorder * 2f));
+            float innerHeight = Mathf.Max(MinInnerExtent, pictureRect.height - (safeBorder * 2f));
+
+            int corridorColumns = 2 * PictureModel.SideCorridorWidth;
+            int corridorRows = PictureModel.BottomCorridorRows - PictureModel.TopCorridorRow;
+            float pixelSize = Mathf.Min(innerWidth / (safeWidth + corridorColumns), innerHeight / (safeHeight + corridorRows));
+            float gridWidth = pixelSize * safeWidth;
+            float gridHeight = pixelSize * safeHeight;
+
+            float centerX = pictureRect.center.x;
+            float centerZ = pictureRect.center.y
+                + ((PictureModel.BottomCorridorRows + PictureModel.TopCorridorRow) * pixelSize * 0.5f);
+            float originX = centerX - (gridWidth * 0.5f);
+            float originZ = centerZ + (gridHeight * 0.5f);
+
+            return new FitResult(
+                pixelSize,
+                originX,
+                originZ,
+                gridWidth,
+                gridHeight,
+                centerX,
+                centerZ,
+                safeWidth,
+                safeHeight);
+        }
+
+        /// <summary>
+        /// Chuyển tọa độ ô (r, c) sang vị trí tâm trên mặt phẳng thế giới XZ ở độ cao <paramref name="y"/>.
+        /// Hỗ trợ các hành lang xung quanh tranh.
+        /// </summary>
+        public static Vector3 CellToWorld(in FitResult fit, int r, int c, float y = PixelHeight)
+        {
+            float x = fit.OriginX + ((c + 0.5f) * fit.PixelSize);
+            float z = fit.OriginZ - ((r + 0.5f) * fit.PixelSize);
+            return new Vector3(x, y, z);
+        }
+    }
+
+    /// <summary>
+    /// Hiển thị bức tranh pixel bằng một <see cref="Mesh"/> gộp duy nhất (nhân bản theo mesh mẫu bo tròn
+    /// <see cref="pixelMesh"/> nếu được gán, ngược lại dùng hộp 20 đỉnh mặc định),
+    /// lắng nghe <see cref="PictureModel.PixelEaten"/> để thu gọn đỉnh pixel bị ăn và cập nhật buffer một lần mỗi frame ở <see cref="LateUpdate"/>.
+    /// Lưu ý hiệu năng: tranh 30×20 = 600 pixel × ≤ 150 đỉnh/pixel = ≤ 90.000 đỉnh (tự chuyển sang <see cref="IndexFormat.UInt32"/> khi vượt 65.535 đỉnh),
+    /// chấp nhận được vì chỉ build 1 lần khi nạp màn/đổi bố cục và chỉ cập nhật vertex buffer khi có pixel bị ăn.
+    /// </summary>
+    public class PictureView : MonoBehaviour
+    {
+        private const int FallbackVertsPerPixel = 20;
+        private const int FallbackIndicesPerPixel = 30;
+        private const int MaxUInt16Vertices = 65535;
+        private const float GapFraction = 0.01f;
+        private const float SideDarkenFactor = 0.66f;
+        private const float PixelBottomY = 0.05f;
+        private const float FrameThickness = 0.05f;
+        private const float FrameCornerRadius = 0.45f;
+        private const float FrameHeight = 0.22f;
+        private const int FrameCornerSegments = 10;
+        private const float BackPlateCornerRadius = 0.4f;
+        private const float BackPlateHeight = 0.04f;
+        private const int BackPlateCornerSegments = FrameCornerSegments;
+        private const float BackPlateY = -0.05f;
+        private const float ShadowYOffset = 0.02f;
+        private const float HighlightPulseDuration = 0.45f;
+        private const float HighlightStrength = 0.65f;
+        private const float EatBurstYOffset = 0.25f;
+        private const float EatBurstFallbackSpeed = 1.6f;
+        private const float EatBurstUpwardBias = 0.45f;
+        private const float ClearConfettiYOffset = 0.45f;
+        private const float ClearConfettiFallbackSpeed = 2.6f;
+
+        private static readonly Color MissingPaletteColor = Color.magenta;
+
+        [Header("References")]
+        [SerializeField] private MeshFilter meshFilter;
+        [SerializeField] private MeshRenderer meshRenderer;
+        [SerializeField] private Transform frame;
+        [SerializeField] private Mesh pixelMesh;
+        [SerializeField] private MeshFilter frameMeshFilter;
+        [SerializeField] private MeshFilter backPlateMeshFilter;
+
+        [Header("Layout")]
+        [SerializeField] private float innerBorder = PictureGeometry.DefaultBorder;
+        [SerializeField] private float frameBorder = 0.15f;
+
+        [Header("Shadow")]
+        [Tooltip("Quad nằm ngang trên mặt phẳng XZ hiển thị bóng đổ mềm dưới khung tranh (để trống nếu không dùng).")]
+        [SerializeField] private Transform pictureShadow;
+        [Tooltip("Tỉ lệ phóng cỡ bóng đổ so với kích thước khung ngoài của tranh.")]
+        [SerializeField, Min(0f)] private float shadowScale = 1.18f;
+        [Tooltip("Độ lệch bóng đổ về phía dưới màn hình (-Z), tính theo đơn vị thế giới.")]
+        [SerializeField] private float shadowOffset = 0.35f;
+
+        [Header("VFX")]
+        [Tooltip("ParticleSystem dùng chung (Simulation Space = World, Play On Awake = false) phát chấm màu khi ăn pixel.")]
+        [SerializeField] private ParticleSystem eatBurst;
+        [Tooltip("Số hạt phát cho mỗi pixel bị ăn.")]
+        [SerializeField, Min(1)] private int eatParticlesPerPixel = 4;
+        [Tooltip("Giới hạn tổng số hạt ăn pixel phát ra trong cùng một frame.")]
+        [SerializeField, Min(1)] private int maxEatParticlesPerFrame = 24;
+        [Tooltip("Tùy chọn: ParticleSystem confetti nhẹ trên khung tranh khi ăn sạch tranh (Simulation Space = World, Play On Awake = false).")]
+        [SerializeField] private ParticleSystem clearConfetti;
+        [Tooltip("Số hạt confetti phát khi tranh sạch hoàn toàn.")]
+        [SerializeField, Min(0)] private int clearConfettiCount = 36;
+
+        private PictureModel _picture;
+        private Color[] _palette;
+        private GameplayLayout _layout;
+        private BoardView _wallSource;
+        private PictureGeometry.FitResult _fit;
+
+        private Mesh _mesh;
+        private Mesh _frameMesh;
+        private Mesh _backPlateMesh;
+        private readonly List<MeshFilter> _wallPool = new List<MeshFilter>();
+        private readonly List<Vector3> _vertices = new List<Vector3>();
+        private readonly List<Vector3> _normals = new List<Vector3>();
+        private readonly List<Color> _colors = new List<Color>();
+        private readonly List<Color> _baseColors = new List<Color>();
+        private readonly List<int> _triangles = new List<int>();
+        private readonly List<Cell> _highlightCells = new List<Cell>();
+        private int[] _pixelVertexStart = new int[0];
+        private int _vertsPerPixel = FallbackVertsPerPixel;
+        private int _indicesPerPixel = FallbackIndicesPerPixel;
+        private bool _verticesDirty;
+        private bool _colorsDirty;
+        private int _highlightColorIndex = -1;
+        private float _highlightBlend;
+        private Tween _highlightTween;
+        private int _eatBurstFrame = -1;
+        private int _eatBurstEmittedThisFrame;
+        private bool _clearConfettiPlayed;
+
+        // Cache dữ liệu mesh mẫu để tránh cấp phát mảng lại mỗi lần RebuildMesh.
+        private Mesh _cachedTemplateMesh;
+        private Vector3[] _templateVertices;
+        private Vector3[] _templateNormals;
+        private int[] _templateTriangles;
+        // Tỉ lệ pha màu mặt trên (1) → màu cạnh (0) theo pháp tuyến, chuyển mượt qua phần bo cạnh.
+        private float[] _templateTopBlend;
+        private float _templateHeight = 1f;
+
+        /// <summary>Kích thước một ô pixel hiện tại (đơn vị thế giới).</summary>
+        public float PixelSize => _fit.PixelSize;
+
+        /// <summary>Thông số khớp hình học hiện tại của tranh.</summary>
+        public PictureGeometry.FitResult CurrentFit => _fit;
+
+        /// <summary>
+        /// Gắn model tranh, bảng màu và bố cục màn hình; dựng mesh gộp ban đầu và đăng ký sự kiện.
+        /// </summary>
+        public void Init(PictureModel picture, Color[] palette, GameplayLayout layout, BoardView wallSource = null)
+        {
+            ClearHighlightState(restoreMeshColors: false);
+            Unsubscribe();
+
+            _picture = picture;
+            _palette = palette;
+            _layout = layout;
+            _wallSource = wallSource;
+            _verticesDirty = false;
+            _colorsDirty = false;
+            _eatBurstFrame = -1;
+            _eatBurstEmittedThisFrame = 0;
+            _clearConfettiPlayed = false;
+            ClearParticles();
+
+            if (_picture == null || _layout == null)
+            {
+                HideWalls();
+                HideShadow();
+                ClearMesh();
+                return;
+            }
+
+            _picture.PixelEaten += OnPixelEaten;
+            _layout.Changed += OnLayoutChanged;
+
+            RebuildMesh();
+        }
+
+        /// <summary>
+        /// Làm sáng / nhấp nháy các pixel đang lộ của màu <paramref name="colorIndex"/> bằng DOTween (không cấp phát mỗi frame).
+        /// Truyền <paramref name="on"/> = <c>false</c> để tắt và trả về đúng màu gốc.
+        /// </summary>
+        public void SetHighlight(int colorIndex, bool on)
+        {
+            if (!on || _picture == null || _mesh == null || colorIndex < 0)
+            {
+                ClearHighlightState(restoreMeshColors: true);
+                return;
+            }
+
+            if (_highlightColorIndex >= 0 && _highlightColorIndex != colorIndex)
+            {
+                RestoreHighlightedColors();
+            }
+
+            _highlightColorIndex = colorIndex;
+            _picture.GetExposed(_highlightColorIndex, _highlightCells);
+            StartHighlightPulse();
+        }
+
+        /// <summary>
+        /// Chuyển tọa độ ô (r, c) sang tọa độ thế giới 3D ở độ cao mặt pixel.
+        /// Hoạt động cho <c>r</c> trong <c>0..Height</c> (với <c>r == Height</c> là hàng hành lang dưới tranh).
+        /// </summary>
+        public Vector3 CellToWorld(int r, int c)
+        {
+            return PictureGeometry.CellToWorld(_fit, r, c, PictureGeometry.PixelHeight);
+        }
+
+        private void LateUpdate()
+        {
+            if (_mesh == null)
+            {
+                return;
+            }
+
+            if (_verticesDirty)
+            {
+                _verticesDirty = false;
+                _mesh.SetVertices(_vertices);
+            }
+
+            if (_colorsDirty)
+            {
+                _colorsDirty = false;
+                _mesh.SetColors(_colors);
+            }
+        }
+
+        private void OnDisable()
+        {
+            ClearHighlightState(restoreMeshColors: true);
+        }
+
+        private void OnDestroy()
+        {
+            ClearHighlightState(restoreMeshColors: false);
+            Unsubscribe();
+            DestroyMesh();
+        }
+
+        private void OnLayoutChanged()
+        {
+            if (_picture == null || _layout == null)
+            {
+                return;
+            }
+
+            RebuildMesh();
+        }
+
+        private void OnPixelEaten(Cell cell, int colorIndex)
+        {
+            if (_picture == null || _mesh == null)
+            {
+                return;
+            }
+
+            int idx = (cell.R * _picture.Width) + cell.C;
+            if (idx < 0 || idx >= _pixelVertexStart.Length)
+            {
+                return;
+            }
+
+            int vertStart = _pixelVertexStart[idx];
+            if (vertStart < 0 || vertStart + _vertsPerPixel > _vertices.Count)
+            {
+                return;
+            }
+
+            _pixelVertexStart[idx] = -1;
+
+            Vector3 worldCenter = PictureGeometry.CellToWorld(_fit, cell.R, cell.C, PictureGeometry.PixelHeight);
+            Vector3 collapsedPos = new Vector3(
+                worldCenter.x - _fit.CenterX,
+                (PixelBottomY + PictureGeometry.PixelHeight) * 0.5f,
+                worldCenter.z - _fit.CenterZ);
+
+            for (int i = 0; i < _vertsPerPixel; i++)
+            {
+                _vertices[vertStart + i] = collapsedPos;
+            }
+
+            _verticesDirty = true;
+
+            EmitEatBurst(worldCenter, ResolvePaletteColor(colorIndex));
+            if (_picture.PixelsLeft == 0 && !_clearConfettiPlayed)
+            {
+                _clearConfettiPlayed = true;
+                PlayClearConfetti();
+            }
+
+            if (_highlightColorIndex >= 0)
+            {
+                RestoreHighlightedColors();
+                _picture.GetExposed(_highlightColorIndex, _highlightCells);
+                ApplyHighlightBlend(_highlightBlend);
+            }
+        }
+
+        private void RebuildMesh()
+        {
+            Rect pictureRect = _layout.Current.Picture;
+            int width = _picture.Width;
+            int height = _picture.Height;
+
+            _fit = PictureGeometry.Fit(pictureRect, width, height, innerBorder);
+
+            if (meshFilter != null)
+            {
+                Transform meshTransform = meshFilter.transform;
+                meshTransform.position = new Vector3(_fit.CenterX, 0f, _fit.CenterZ);
+                meshTransform.rotation = Quaternion.identity;
+                meshTransform.localScale = Vector3.one;
+            }
+
+            PlaceFrame(pictureRect, _layout.Current.Tray);
+
+            bool useTemplate = ResolveTemplate();
+            _vertsPerPixel = useTemplate ? _templateVertices.Length : FallbackVertsPerPixel;
+            _indicesPerPixel = useTemplate ? _templateTriangles.Length : FallbackIndicesPerPixel;
+
+            int cellCount = width * height;
+            if (_pixelVertexStart.Length != cellCount)
+            {
+                _pixelVertexStart = new int[cellCount];
+            }
+
+            for (int i = 0; i < cellCount; i++)
+            {
+                _pixelVertexStart[i] = -1;
+            }
+
+            int nonEmptyCount = _picture.PixelsLeft;
+            int requiredVerts = nonEmptyCount * _vertsPerPixel;
+            int requiredIndices = nonEmptyCount * _indicesPerPixel;
+
+            _vertices.Clear();
+            _normals.Clear();
+            _colors.Clear();
+            _triangles.Clear();
+
+            if (_vertices.Capacity < requiredVerts)
+            {
+                _vertices.Capacity = requiredVerts;
+                _normals.Capacity = requiredVerts;
+                _colors.Capacity = requiredVerts;
+            }
+
+            if (_triangles.Capacity < requiredIndices)
+            {
+                _triangles.Capacity = requiredIndices;
+            }
+
+            float pixelSpan = _fit.PixelSize * (1f - GapFraction);
+            float half = pixelSpan * 0.5f;
+            float bottomY = PixelBottomY;
+            float topY = PictureGeometry.PixelHeight;
+            float templateScaleY = useTemplate ? (PictureGeometry.PixelHeight / _templateHeight) : 1f;
+            bool isLinear = QualitySettings.activeColorSpace == ColorSpace.Linear;
+
+            for (int r = 0; r < height; r++)
+            {
+                int rowOffset = r * width;
+                for (int c = 0; c < width; c++)
+                {
+                    int colorIndex = _picture.ColorAt(r, c);
+                    if (colorIndex == PictureModel.Empty)
+                    {
+                        continue;
+                    }
+
+                    int vertStart = _vertices.Count;
+                    _pixelVertexStart[rowOffset + c] = vertStart;
+
+                    Vector3 worldCenter = PictureGeometry.CellToWorld(_fit, r, c, topY);
+                    float cx = worldCenter.x - _fit.CenterX;
+                    float cz = worldCenter.z - _fit.CenterZ;
+
+                    Color baseColor = ResolvePaletteColor(colorIndex);
+                    Color sideSource = new Color(
+                        baseColor.r * SideDarkenFactor,
+                        baseColor.g * SideDarkenFactor,
+                        baseColor.b * SideDarkenFactor,
+                        1f);
+
+                    Color topColor = isLinear ? baseColor.linear : baseColor;
+                    Color sideColor = isLinear ? sideSource.linear : sideSource;
+
+                    if (useTemplate)
+                    {
+                        AppendPixelTemplate(cx, cz, pixelSpan, templateScaleY, bottomY, topColor, sideColor);
+                    }
+                    else
+                    {
+                        AppendPixelBox(cx, cz, half, bottomY, topY, topColor, sideColor);
+                    }
+                }
+            }
+
+            EnsureMesh();
+            _mesh.Clear();
+            _mesh.indexFormat = _vertices.Count > MaxUInt16Vertices
+                ? IndexFormat.UInt32
+                : IndexFormat.UInt16;
+
+            CopyBaseColors();
+            if (_highlightColorIndex >= 0)
+            {
+                _picture.GetExposed(_highlightColorIndex, _highlightCells);
+                ApplyHighlightBlend(_highlightBlend);
+            }
+
+            if (_vertices.Count > 0)
+            {
+                _mesh.SetVertices(_vertices);
+                _mesh.SetNormals(_normals);
+                _mesh.SetColors(_colors);
+                _mesh.SetTriangles(_triangles, 0, true);
+            }
+
+            _verticesDirty = false;
+            _colorsDirty = false;
+        }
+
+        private void PlaceFrame(Rect pictureRect, Rect trayRect)
+        {
+            float safeFrameBorder = frameBorder > 0f ? frameBorder : 0f;
+            float safeInnerBorder = innerBorder > 0f ? innerBorder : 0f;
+            Rect panelRect = Rect.MinMaxRect(
+                Mathf.Min(pictureRect.xMin, trayRect.xMin),
+                Mathf.Min(pictureRect.yMin, trayRect.yMin),
+                Mathf.Max(pictureRect.xMax, trayRect.xMax),
+                Mathf.Max(pictureRect.yMax, trayRect.yMax));
+
+            float inset = safeInnerBorder * 0.5f;
+            float border = safeFrameBorder + inset;
+            Rect opening = Rect.MinMaxRect(
+                panelRect.xMin + inset, panelRect.yMin + inset,
+                panelRect.xMax - inset, panelRect.yMax - inset);
+            float baseY = backPlateMeshFilter != null ? BackPlateY : 0f;
+            bool useWalls = _wallSource != null
+                && _wallSource.TryBuildPictureWalls(opening, border, baseY, transform, _wallPool);
+            if (!useWalls)
+            {
+                HideWalls();
+            }
+
+            Transform frameTransform = frame != null ? frame : frameMeshFilter != null ? frameMeshFilter.transform : null;
+            if (frameTransform != null)
+            {
+                frameTransform.gameObject.SetActive(!useWalls);
+            }
+
+            if (!useWalls && frameMeshFilter != null)
+            {
+                EnsureProceduralMesh(ref _frameMesh, frameMeshFilter, "PictureFrameMesh");
+
+                Vector2 outerSize = new Vector2(
+                    panelRect.width + (safeFrameBorder * 2f),
+                    panelRect.height + (safeFrameBorder * 2f));
+                ProceduralMeshes.FillRoundedRectFrame(
+                    _frameMesh,
+                    outerSize,
+                    border,
+                    FrameCornerRadius,
+                    FrameHeight,
+                    FrameCornerSegments);
+
+                frameTransform.position = new Vector3(panelRect.center.x, 0f, panelRect.center.y);
+                frameTransform.rotation = Quaternion.identity;
+                frameTransform.localScale = Vector3.one;
+            }
+            else if (!useWalls && frame != null)
+            {
+                float extra = safeFrameBorder * 2f;
+                frame.position = new Vector3(panelRect.center.x, FrameThickness * 0.5f, panelRect.center.y);
+                frame.rotation = Quaternion.identity;
+                frame.localScale = new Vector3(
+                    panelRect.width + extra,
+                    FrameThickness,
+                    panelRect.height + extra);
+            }
+
+            if (backPlateMeshFilter != null)
+            {
+                EnsureProceduralMesh(ref _backPlateMesh, backPlateMeshFilter, "PictureBackPlateMesh");
+
+                Vector2 plateSize = new Vector2(
+                    panelRect.width + safeFrameBorder,
+                    panelRect.height + safeFrameBorder);
+
+                ProceduralMeshes.FillRoundedRectPlate(
+                    _backPlateMesh,
+                    plateSize,
+                    BackPlateCornerRadius,
+                    BackPlateHeight,
+                    BackPlateCornerSegments);
+
+                Transform plateTransform = backPlateMeshFilter.transform;
+                plateTransform.position = new Vector3(panelRect.center.x, BackPlateY, panelRect.center.y);
+                plateTransform.rotation = Quaternion.identity;
+                plateTransform.localScale = Vector3.one;
+            }
+
+            // Khung ngoài gồm phần mở (opening) cộng 2 lần bề dày tường (border) = panelRect + 2 * safeFrameBorder.
+            float outerWidth = opening.width + (border * 2f);
+            float outerHeight = opening.height + (border * 2f);
+            Rect outerFrameRect = new Rect(
+                panelRect.center.x - (outerWidth * 0.5f),
+                panelRect.center.y - (outerHeight * 0.5f),
+                outerWidth,
+                outerHeight);
+            UpdatePictureShadow(outerFrameRect, baseY);
+        }
+
+        private void UpdatePictureShadow(Rect outerFrameRect, float baseY)
+        {
+            if (pictureShadow == null)
+            {
+                return;
+            }
+
+            if (outerFrameRect.width <= 0f || outerFrameRect.height <= 0f || shadowScale <= 0f)
+            {
+                pictureShadow.gameObject.SetActive(false);
+                return;
+            }
+
+            Rect shadowRect = BoardGeometry.ComputeShadowRect(outerFrameRect, shadowScale, shadowOffset);
+            Vector3 shadowWorldPos = new Vector3(
+                shadowRect.center.x,
+                baseY - ShadowYOffset,
+                shadowRect.center.y);
+
+            pictureShadow.localPosition = pictureShadow.parent != null
+                ? pictureShadow.parent.InverseTransformPoint(shadowWorldPos)
+                : shadowWorldPos;
+            // Quad của Unity nằm trên mặt XY nên xoay +90° quanh X để nằm trên mặt XZ hướng mặt lên (+Y).
+            pictureShadow.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            pictureShadow.localScale = new Vector3(shadowRect.width, shadowRect.height, 1f);
+            pictureShadow.gameObject.SetActive(true);
+        }
+
+        private void HideShadow()
+        {
+            if (pictureShadow != null)
+            {
+                pictureShadow.gameObject.SetActive(false);
+            }
+        }
+
+        private void HideWalls()
+        {
+            foreach (MeshFilter wall in _wallPool)
+            {
+                if (wall != null)
+                {
+                    wall.gameObject.SetActive(false);
+                }
+            }
+        }
+
+        private bool ResolveTemplate()
+        {
+            if (pixelMesh == null)
+            {
+                _cachedTemplateMesh = null;
+                _templateVertices = null;
+                _templateNormals = null;
+                _templateTriangles = null;
+                _templateTopBlend = null;
+                _templateHeight = 1f;
+                return false;
+            }
+
+            if (_cachedTemplateMesh != pixelMesh)
+            {
+                _cachedTemplateMesh = pixelMesh;
+                _templateVertices = pixelMesh.vertices;
+                _templateNormals = pixelMesh.normals;
+                _templateTriangles = pixelMesh.triangles;
+
+                int vertCount = _templateVertices != null ? _templateVertices.Length : 0;
+                if (_templateNormals == null || _templateNormals.Length != vertCount)
+                {
+                    _templateNormals = new Vector3[vertCount];
+                    for (int i = 0; i < vertCount; i++)
+                    {
+                        _templateNormals[i] = Vector3.up;
+                    }
+                }
+
+                _templateTopBlend = new float[vertCount];
+                for (int i = 0; i < vertCount; i++)
+                {
+                    float up = Mathf.Clamp01(_templateNormals[i].y);
+                    _templateTopBlend[i] = up * up * (3f - (2f * up));
+                }
+
+                float boundsHeight = pixelMesh.bounds.size.y;
+                _templateHeight = boundsHeight > 1e-5f ? boundsHeight : 1f;
+            }
+
+            return _templateVertices != null
+                && _templateVertices.Length > 0
+                && _templateTriangles != null
+                && _templateTriangles.Length > 0;
+        }
+
+        private void AppendPixelTemplate(
+            float cx,
+            float cz,
+            float scaleXZ,
+            float scaleY,
+            float bottomY,
+            Color topColor,
+            Color sideColor)
+        {
+            int vertStart = _vertices.Count;
+            int vertCount = _templateVertices.Length;
+            float invScaleXZ = scaleXZ > 1e-6f ? 1f / scaleXZ : 1f;
+            float invScaleY = scaleY > 1e-6f ? 1f / scaleY : 1f;
+
+            for (int i = 0; i < vertCount; i++)
+            {
+                Vector3 src = _templateVertices[i];
+                _vertices.Add(new Vector3(
+                    cx + (src.x * scaleXZ),
+                    bottomY + (src.y * scaleY),
+                    cz + (src.z * scaleXZ)));
+                // Mesh bị co giãn không đều (XZ theo cỡ pixel, Y theo PixelHeight): hiệu chỉnh pháp tuyến để phần bo cạnh đổ bóng đúng.
+                Vector3 n = _templateNormals[i];
+                _normals.Add(new Vector3(n.x * invScaleXZ, n.y * invScaleY, n.z * invScaleXZ).normalized);
+                _colors.Add(Color.LerpUnclamped(sideColor, topColor, _templateTopBlend[i]));
+            }
+
+            int indexCount = _templateTriangles.Length;
+            for (int i = 0; i < indexCount; i++)
+            {
+                _triangles.Add(vertStart + _templateTriangles[i]);
+            }
+        }
+
+        private void AppendPixelBox(
+            float cx,
+            float cz,
+            float half,
+            float y0,
+            float y1,
+            Color topColor,
+            Color sideColor)
+        {
+            float x0 = cx - half;
+            float x1 = cx + half;
+            float z0 = cz - half;
+            float z1 = cz + half;
+
+            // Mặt trên (+Y).
+            AddQuad(
+                new Vector3(x0, y1, z0),
+                new Vector3(x0, y1, z1),
+                new Vector3(x1, y1, z1),
+                new Vector3(x1, y1, z0),
+                Vector3.up,
+                topColor);
+
+            // Mặt trước (-Z).
+            AddQuad(
+                new Vector3(x0, y0, z0),
+                new Vector3(x0, y1, z0),
+                new Vector3(x1, y1, z0),
+                new Vector3(x1, y0, z0),
+                Vector3.back,
+                sideColor);
+
+            // Mặt sau (+Z).
+            AddQuad(
+                new Vector3(x1, y0, z1),
+                new Vector3(x1, y1, z1),
+                new Vector3(x0, y1, z1),
+                new Vector3(x0, y0, z1),
+                Vector3.forward,
+                sideColor);
+
+            // Mặt trái (-X).
+            AddQuad(
+                new Vector3(x0, y0, z1),
+                new Vector3(x0, y1, z1),
+                new Vector3(x0, y1, z0),
+                new Vector3(x0, y0, z0),
+                Vector3.left,
+                sideColor);
+
+            // Mặt phải (+X).
+            AddQuad(
+                new Vector3(x1, y0, z0),
+                new Vector3(x1, y1, z0),
+                new Vector3(x1, y1, z1),
+                new Vector3(x1, y0, z1),
+                Vector3.right,
+                sideColor);
+        }
+
+        private void AddQuad(
+            Vector3 v0,
+            Vector3 v1,
+            Vector3 v2,
+            Vector3 v3,
+            Vector3 normal,
+            Color color)
+        {
+            int start = _vertices.Count;
+
+            _vertices.Add(v0);
+            _vertices.Add(v1);
+            _vertices.Add(v2);
+            _vertices.Add(v3);
+
+            _normals.Add(normal);
+            _normals.Add(normal);
+            _normals.Add(normal);
+            _normals.Add(normal);
+
+            _colors.Add(color);
+            _colors.Add(color);
+            _colors.Add(color);
+            _colors.Add(color);
+
+            _triangles.Add(start);
+            _triangles.Add(start + 1);
+            _triangles.Add(start + 2);
+            _triangles.Add(start);
+            _triangles.Add(start + 2);
+            _triangles.Add(start + 3);
+        }
+
+        /// <summary>
+        /// Phát 1 đợt confetti nhẹ trên khung tranh khi tranh sạch hoàn toàn (bỏ qua nếu chưa gán <c>clearConfetti</c>).
+        /// </summary>
+        public void PlayClearConfetti()
+        {
+            if (clearConfetti == null || clearConfettiCount <= 0)
+            {
+                return;
+            }
+
+            ParticleSystem.MainModule main = clearConfetti.main;
+            bool isWorld = main.simulationSpace == ParticleSystemSimulationSpace.World;
+            Transform psTransform = clearConfetti.transform;
+            float halfW = Mathf.Max(0.25f, _fit.GridWidth * 0.48f);
+            float halfH = Mathf.Max(0.25f, _fit.GridHeight * 0.45f);
+            float spawnY = PictureGeometry.PixelHeight + ClearConfettiYOffset;
+            bool hasPalette = _palette != null && _palette.Length > 0;
+
+            ParticleSystem.EmitParams emitParams = default;
+            emitParams.applyShapeToPosition = false;
+
+            for (int i = 0; i < clearConfettiCount; i++)
+            {
+                float rx = Random.Range(-halfW, halfW);
+                float rz = Random.Range(-halfH, halfH);
+                Vector3 spawnWorld = new Vector3(_fit.CenterX + rx, spawnY, _fit.CenterZ + rz);
+
+                float angle = Random.Range(0f, Mathf.PI * 2f);
+                float speed = ResolveMinMaxSpeed(main.startSpeed, ClearConfettiFallbackSpeed);
+                Vector3 velWorld = new Vector3(Mathf.Cos(angle) * 0.85f, 0f, Mathf.Sin(angle) * 0.65f + 0.65f).normalized * speed;
+
+                Color c = hasPalette
+                    ? _palette[i % _palette.Length]
+                    : Color.HSVToRGB((float)i / clearConfettiCount, 0.78f, 1f);
+                Color32 color32 = c;
+                color32.a = 255;
+
+                emitParams.position = isWorld ? spawnWorld : psTransform.InverseTransformPoint(spawnWorld);
+                emitParams.velocity = isWorld ? velWorld : psTransform.InverseTransformVector(velWorld);
+                emitParams.startColor = color32;
+                emitParams.rotation = Random.Range(0f, 360f);
+                emitParams.angularVelocity = Random.Range(-240f, 240f);
+                clearConfetti.Emit(emitParams, 1);
+            }
+        }
+
+        private void EmitEatBurst(Vector3 worldCenter, Color pixelColor)
+        {
+            if (eatBurst == null)
+            {
+                return;
+            }
+
+            int frameCount = Time.frameCount;
+            if (_eatBurstFrame != frameCount)
+            {
+                _eatBurstFrame = frameCount;
+                _eatBurstEmittedThisFrame = 0;
+            }
+
+            int count = IceVisual.ClampEmitCount(eatParticlesPerPixel, _eatBurstEmittedThisFrame, maxEatParticlesPerFrame);
+            if (count <= 0)
+            {
+                return;
+            }
+
+            _eatBurstEmittedThisFrame += count;
+
+            ParticleSystem.MainModule main = eatBurst.main;
+            bool isWorld = main.simulationSpace == ParticleSystemSimulationSpace.World;
+            Transform psTransform = eatBurst.transform;
+            Vector3 spawnWorld = new Vector3(worldCenter.x, worldCenter.y + EatBurstYOffset, worldCenter.z);
+            Vector3 basePos = isWorld ? spawnWorld : psTransform.InverseTransformPoint(spawnWorld);
+            float jitterRadius = _fit.PixelSize * 0.22f;
+
+            Color32 color32 = pixelColor;
+            color32.a = 255;
+
+            float angleStep = (Mathf.PI * 2f) / count;
+            float baseAngle = Random.Range(0f, Mathf.PI * 2f);
+
+            ParticleSystem.EmitParams emitParams = default;
+            emitParams.applyShapeToPosition = false;
+            emitParams.startColor = color32;
+
+            for (int i = 0; i < count; i++)
+            {
+                float angle = baseAngle + (i * angleStep) + Random.Range(-angleStep * 0.3f, angleStep * 0.3f);
+                float cosA = Mathf.Cos(angle);
+                float sinA = Mathf.Sin(angle);
+                float speed = ResolveMinMaxSpeed(main.startSpeed, EatBurstFallbackSpeed);
+
+                Vector3 offset = new Vector3(cosA * jitterRadius, 0f, sinA * jitterRadius);
+                // Tỏa tròn trên mặt XZ kèm nảy nhẹ lên trên màn hình (+Z) để nhìn rõ trên camera ortho nhìn thẳng xuống.
+                Vector3 velWorld = new Vector3(cosA, 0f, sinA + EatBurstUpwardBias).normalized * speed;
+
+                emitParams.position = isWorld ? (spawnWorld + offset) : (basePos + psTransform.InverseTransformVector(offset));
+                emitParams.velocity = isWorld ? velWorld : psTransform.InverseTransformVector(velWorld);
+                eatBurst.Emit(emitParams, 1);
+            }
+        }
+
+        private void ClearParticles()
+        {
+            if (eatBurst != null)
+            {
+                eatBurst.Clear(true);
+            }
+
+            if (clearConfetti != null)
+            {
+                clearConfetti.Clear(true);
+            }
+        }
+
+        private static float ResolveMinMaxSpeed(ParticleSystem.MinMaxCurve curve, float fallback)
+        {
+            float speed;
+            switch (curve.mode)
+            {
+                case ParticleSystemCurveMode.TwoConstants:
+                    speed = Random.Range(curve.constantMin, curve.constantMax);
+                    break;
+                case ParticleSystemCurveMode.Constant:
+                    speed = curve.constant;
+                    break;
+                default:
+                    speed = curve.constantMax;
+                    break;
+            }
+
+            return speed > 0.01f ? speed : fallback;
+        }
+
+        private Color ResolvePaletteColor(int colorIndex)
+        {
+            if (_palette != null && colorIndex >= 0 && colorIndex < _palette.Length)
+            {
+                return _palette[colorIndex];
+            }
+
+            return MissingPaletteColor;
+        }
+
+        private void EnsureMesh()
+        {
+            EnsureProceduralMesh(ref _mesh, meshFilter, "PictureCombinedMesh");
+        }
+
+        private static void EnsureProceduralMesh(ref Mesh mesh, MeshFilter targetFilter, string meshName)
+        {
+            if (mesh == null)
+            {
+                mesh = new Mesh();
+                mesh.name = meshName;
+                mesh.MarkDynamic();
+            }
+
+            if (targetFilter != null && targetFilter.sharedMesh != mesh)
+            {
+                targetFilter.sharedMesh = mesh;
+            }
+        }
+
+        private void ClearMesh()
+        {
+            if (_mesh != null)
+            {
+                _mesh.Clear();
+            }
+
+            _vertices.Clear();
+            _normals.Clear();
+            _colors.Clear();
+            _baseColors.Clear();
+            _triangles.Clear();
+            _highlightCells.Clear();
+            _verticesDirty = false;
+            _colorsDirty = false;
+        }
+
+        private void CopyBaseColors()
+        {
+            _baseColors.Clear();
+            if (_baseColors.Capacity < _colors.Count)
+            {
+                _baseColors.Capacity = _colors.Count;
+            }
+
+            for (int i = 0; i < _colors.Count; i++)
+            {
+                _baseColors.Add(_colors[i]);
+            }
+        }
+
+        private void StartHighlightPulse()
+        {
+            KillHighlightTween();
+            _highlightBlend = 0f;
+            ApplyHighlightBlend(0f);
+
+            Tween pulse = null;
+            pulse = DOTween.To(() => _highlightBlend, ApplyHighlightBlend, 1f, HighlightPulseDuration)
+                .SetEase(Ease.InOutSine)
+                .SetLoops(-1, LoopType.Yoyo)
+                .SetUpdate(true)
+                .SetLink(gameObject)
+                .OnKill(() =>
+                {
+                    if (_highlightTween == pulse)
+                    {
+                        _highlightTween = null;
+                    }
+                });
+
+            _highlightTween = pulse;
+        }
+
+        private void ApplyHighlightBlend(float blend)
+        {
+            _highlightBlend = blend;
+            if (_picture == null || _highlightCells.Count == 0 || _baseColors.Count != _colors.Count)
+            {
+                return;
+            }
+
+            float t = Mathf.Clamp01(blend) * HighlightStrength;
+            int width = _picture.Width;
+            for (int cIdx = 0; cIdx < _highlightCells.Count; cIdx++)
+            {
+                Cell cell = _highlightCells[cIdx];
+                int idx = (cell.R * width) + cell.C;
+                if (idx < 0 || idx >= _pixelVertexStart.Length)
+                {
+                    continue;
+                }
+
+                int vertStart = _pixelVertexStart[idx];
+                if (vertStart < 0 || vertStart + _vertsPerPixel > _colors.Count)
+                {
+                    continue;
+                }
+
+                for (int v = 0; v < _vertsPerPixel; v++)
+                {
+                    int vi = vertStart + v;
+                    Color src = _baseColors[vi];
+                    _colors[vi] = Color.LerpUnclamped(src, Color.white, t);
+                }
+            }
+
+            _colorsDirty = true;
+        }
+
+        private void RestoreHighlightedColors()
+        {
+            if (_picture == null || _highlightCells.Count == 0 || _baseColors.Count != _colors.Count)
+            {
+                return;
+            }
+
+            int width = _picture.Width;
+            for (int cIdx = 0; cIdx < _highlightCells.Count; cIdx++)
+            {
+                Cell cell = _highlightCells[cIdx];
+                int idx = (cell.R * width) + cell.C;
+                if (idx < 0 || idx >= _pixelVertexStart.Length)
+                {
+                    continue;
+                }
+
+                int vertStart = _pixelVertexStart[idx];
+                if (vertStart < 0 || vertStart + _vertsPerPixel > _colors.Count)
+                {
+                    continue;
+                }
+
+                for (int v = 0; v < _vertsPerPixel; v++)
+                {
+                    int vi = vertStart + v;
+                    _colors[vi] = _baseColors[vi];
+                }
+            }
+
+            _colorsDirty = true;
+        }
+
+        private void ClearHighlightState(bool restoreMeshColors)
+        {
+            KillHighlightTween();
+            if (restoreMeshColors && _highlightColorIndex >= 0)
+            {
+                RestoreHighlightedColors();
+            }
+
+            _highlightColorIndex = -1;
+            _highlightBlend = 0f;
+            _highlightCells.Clear();
+        }
+
+        private void KillHighlightTween()
+        {
+            _highlightTween?.Kill();
+            _highlightTween = null;
+        }
+
+        private void DestroyMesh()
+        {
+            DestroyProceduralMesh(ref _mesh, meshFilter);
+            DestroyProceduralMesh(ref _frameMesh, frameMeshFilter);
+            DestroyProceduralMesh(ref _backPlateMesh, backPlateMeshFilter);
+        }
+
+        private static void DestroyProceduralMesh(ref Mesh mesh, MeshFilter targetFilter)
+        {
+            if (mesh == null)
+            {
+                return;
+            }
+
+            if (targetFilter != null && targetFilter.sharedMesh == mesh)
+            {
+                targetFilter.sharedMesh = null;
+            }
+
+            if (Application.isPlaying)
+            {
+                Destroy(mesh);
+            }
+            else
+            {
+                DestroyImmediate(mesh);
+            }
+
+            mesh = null;
+        }
+
+        private void Unsubscribe()
+        {
+            if (_picture != null)
+            {
+                _picture.PixelEaten -= OnPixelEaten;
+                _picture = null;
+            }
+
+            if (_layout != null)
+            {
+                _layout.Changed -= OnLayoutChanged;
+                _layout = null;
+            }
+        }
+
+#if UNITY_EDITOR
+        private void OnValidate()
+        {
+            if (meshFilter == null)
+            {
+                meshFilter = GetComponent<MeshFilter>();
+            }
+
+            if (meshRenderer == null)
+            {
+                meshRenderer = GetComponent<MeshRenderer>();
+            }
+        }
+#endif
+    }
+}

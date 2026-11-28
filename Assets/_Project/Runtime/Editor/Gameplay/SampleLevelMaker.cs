@@ -126,7 +126,7 @@ namespace GeckoGo.Features.Gameplay
                 pictureId = picture.id,
                 hard = false,
                 introMechanics = new List<string>(),
-                traySlots = 5,
+                traySlots = 4,
                 board = board,
             };
         }

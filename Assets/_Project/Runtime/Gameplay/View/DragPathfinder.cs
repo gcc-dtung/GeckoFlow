@@ -1,0 +1,232 @@
+using System.Collections.Generic;
+
+namespace GeckoGo.Features.Gameplay
+{
+    /// <summary>
+    /// Tìm đường cho đầu đang kéo tới ô ngón tay chỉ (giống Gecko Out: chỉ vào ô nào đi tới được thì tắc kè tự vòng tới đó).
+    /// BFS trên lưới; ô đi qua được = trong bảng, không tường, không lỗ (trừ ô đích), không tắc kè khác. Ô thân của chính nó
+    /// được coi là trống từ lúc đuôi đã rút qua: ô thứ <c>k</c> tính từ đầu đang kéo (0 = đầu) đi vào được từ bước <c>n - k + 1</c>.
+    /// Chỉ trả về bước đầu tiên; từng bước vẫn phải qua <see cref="BoardModel.TryStep"/> (cơ chế, khay đầy…).
+    /// Không cấp phát mỗi lần gọi (bộ đệm tái sử dụng).
+    /// </summary>
+    public sealed class DragPathfinder
+    {
+        private static readonly int[] DirR = { -1, 0, 1, 0 };
+        private static readonly int[] DirC = { 0, 1, 0, -1 };
+
+        private int[] _dist = new int[0];
+        private int[] _parent = new int[0];
+        private int[] _bodyIndex = new int[0];
+        private int[] _queue = new int[0];
+
+        /// <summary>
+        /// Tìm ô kế tiếp mà đầu <paramref name="end"/> của <paramref name="gecko"/> nên bước để tới <paramref name="target"/>
+        /// theo đường ngắn nhất. Trả về <c>false</c> nếu đích là chính thân nó, không tới được, hoặc đầu đã ở đích.
+        /// </summary>
+        /// <param name="maxLength">Độ dài đường tối đa (ô) – tránh vòng quá xa khiến người chơi bất ngờ.</param>
+        public bool TryFirstStep(BoardModel board, Gecko gecko, GeckoEnd end, Cell target, int maxLength, out Cell next)
+        {
+            next = default;
+            if (!RunBfs(board, gecko, end, target, maxLength, out int startIdx, out int targetIdx, out int cols))
+            {
+                return false;
+            }
+
+            // Lần ngược tới ô ngay sau ô xuất phát.
+            int step = targetIdx;
+            while (_parent[step] != startIdx && _parent[step] >= 0)
+            {
+                step = _parent[step];
+            }
+
+            next = new Cell(step / cols, step % cols);
+            return true;
+        }
+
+        /// <summary>
+        /// Tìm toàn bộ đường ngắn nhất (gồm cả ô xuất phát và ô đích) cho đầu <paramref name="end"/> của <paramref name="gecko"/>
+        /// tới <paramref name="target"/> và ghi vào <paramref name="result"/> (tái dùng danh sách, không cấp phát mảng phụ).
+        /// Dùng cho bàn tay hướng dẫn tutorial vẽ đường kéo từ đầu tắc kè tới lỗ cùng màu.
+        /// </summary>
+        public bool TryFindPath(
+            BoardModel board,
+            Gecko gecko,
+            GeckoEnd end,
+            Cell target,
+            int maxLength,
+            List<Cell> result)
+        {
+            if (result == null)
+            {
+                return false;
+            }
+
+            result.Clear();
+            if (!RunBfs(board, gecko, end, target, maxLength, out int startIdx, out int targetIdx, out int cols))
+            {
+                return false;
+            }
+
+            int cursor = targetIdx;
+            while (cursor >= 0)
+            {
+                result.Add(new Cell(cursor / cols, cursor % cols));
+                if (cursor == startIdx)
+                {
+                    break;
+                }
+
+                cursor = _parent[cursor];
+            }
+
+            result.Reverse();
+            return result.Count > 1;
+        }
+
+        private bool RunBfs(
+            BoardModel board,
+            Gecko gecko,
+            GeckoEnd end,
+            Cell target,
+            int maxLength,
+            out int startIdx,
+            out int targetIdx,
+            out int cols)
+        {
+            startIdx = -1;
+            targetIdx = -1;
+            cols = 0;
+
+            if (board == null || gecko == null || gecko.IsGone || gecko.Cells.Count == 0 || !board.InBounds(target))
+            {
+                return false;
+            }
+
+            int rows = board.Rows;
+            cols = board.Cols;
+            int size = rows * cols;
+            EnsureBuffers(size);
+
+            List<Cell> cells = gecko.Cells;
+            int n = cells.Count;
+            Cell start = gecko.EndCell(end);
+            if (start == target)
+            {
+                return false;
+            }
+
+            for (int i = 0; i < size; i++)
+            {
+                _dist[i] = -1;
+                _parent[i] = -1;
+                _bodyIndex[i] = -1;
+            }
+
+            for (int k = 0; k < n; k++)
+            {
+                Cell c = end == GeckoEnd.Head ? cells[k] : cells[n - 1 - k];
+                _bodyIndex[(c.R * cols) + c.C] = k;
+            }
+
+            targetIdx = (target.R * cols) + target.C;
+            if (_bodyIndex[targetIdx] >= 0)
+            {
+                return false;
+            }
+
+            startIdx = (start.R * cols) + start.C;
+            int head = 0;
+            int tail = 0;
+            _queue[tail++] = startIdx;
+            _dist[startIdx] = 0;
+
+            while (head < tail)
+            {
+                int cur = _queue[head++];
+                int d = _dist[cur];
+                if (cur == targetIdx)
+                {
+                    break;
+                }
+
+                if (d >= maxLength)
+                {
+                    continue;
+                }
+
+                int r = cur / cols;
+                int c = cur % cols;
+                for (int dir = 0; dir < 4; dir++)
+                {
+                    int nr = r + DirR[dir];
+                    int nc = c + DirC[dir];
+                    if (nr < 0 || nr >= rows || nc < 0 || nc >= cols)
+                    {
+                        continue;
+                    }
+
+                    int ni = (nr * cols) + nc;
+                    if (_dist[ni] >= 0)
+                    {
+                        continue;
+                    }
+
+                    Cell cell = new Cell(nr, nc);
+                    if (!IsPassable(board, gecko, cell, ni, ni == targetIdx, d + 1, n))
+                    {
+                        continue;
+                    }
+
+                    _dist[ni] = d + 1;
+                    _parent[ni] = cur;
+                    _queue[tail++] = ni;
+                }
+            }
+
+            return _dist[targetIdx] >= 0;
+        }
+
+        private bool IsPassable(BoardModel board, Gecko gecko, Cell cell, int index, bool isTarget, int stepsToReach, int bodyLength)
+        {
+            if (board.IsWall(cell))
+            {
+                return false;
+            }
+
+            // Lỗ chỉ được làm đích (chui vào), không đi xuyên qua.
+            if (board.HoleIdAt(cell) >= 0 && !isTarget)
+            {
+                return false;
+            }
+
+            int occupant = board.GeckoIdAt(cell);
+            if (occupant >= 0 && occupant != gecko.Id)
+            {
+                return false;
+            }
+
+            int k = _bodyIndex[index];
+            if (k >= 0)
+            {
+                // Ô thân của chính nó: đuôi rút khỏi ô thứ k sau n - k bước; model không cho bước vào ô thân
+                // ngay trong bước đuôi đang rút (StepBlock.Self) nên chỉ đi vào được từ bước n - k + 1.
+                return stepsToReach >= bodyLength - k + 1;
+            }
+
+            return true;
+        }
+
+        private void EnsureBuffers(int size)
+        {
+            if (_dist.Length >= size)
+            {
+                return;
+            }
+
+            _dist = new int[size];
+            _parent = new int[size];
+            _bodyIndex = new int[size];
+            _queue = new int[size];
+        }
+    }
+}

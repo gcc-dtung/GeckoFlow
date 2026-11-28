@@ -1,5 +1,7 @@
 using UnityEngine;
 using GeckoGo.Core.Foundation;
+using GeckoGo.Features.Gameplay;
+using GeckoGo.Features.Shop;
 
 namespace GeckoGo.Game
 {
@@ -14,8 +16,27 @@ namespace GeckoGo.Game
         [Header("Âm thanh")]
         public AudioDatabase audio;
 
+        [Header("Gameplay")]
+        public LevelDatabase levels;
+        public MechanicInfoDatabase mechanicInfos;
+
+        [Header("Economy")]
+        [Tooltip("Số coin tặng ban đầu cho người chơi mới")]
+        public int startCoins = 100;
+        [Tooltip("Số coin thưởng khi thắng màn thường (GDD 7.3)")]
+        public int winCoins = 20;
+        [Tooltip("Số coin thưởng khi thắng màn khó (GDD 7.3)")]
+        public int winCoinsHard = 40;
+        [Tooltip("Giá coin để mở thêm 1 ô khay khi khay đầy (TrayFullPopup)")]
+        public int traySlotCoinCost = 100;
+
+        [Header("Shop")]
+        public ShopDatabase shop;
+
         [Header("Quảng cáo / IAP giả lập (chưa có SDK)")]
         [Tooltip("Giây chờ của quảng cáo có thưởng giả lập (luôn thành công)")]
         public float adsSimulatedDuration = 0.5f;
+        [Tooltip("Chỉ để test: bật để FakeIAPService giả lập mua thành công; tắt khi tích hợp SDK thật")]
+        public bool iapSimulateSuccess = true;
     }
 }

@@ -1,0 +1,973 @@
+using System;
+using System.Collections.Generic;
+using GeckoGo.Core.Contracts;
+using GeckoGo.Core.Foundation;
+using UnityEngine;
+
+namespace GeckoGo.Features.Gameplay
+{
+    /// <summary>
+    /// Bộ điều khiển luồng màn chơi: nạp dữ liệu màn/tranh, dựng và nối các model thuần với view,
+    /// chạy tick mô phỏng <see cref="WormSim"/> trong <see cref="Update"/>, đánh giá thắng/thua và phát sự kiện.
+    /// </summary>
+    public class GameplayController : MonoBehaviour, IGamePause
+    {
+        [Header("Views")]
+        [SerializeField] private GameplayLayout layout;
+        [SerializeField] private BoardView boardView;
+        [SerializeField] private MechanicsView mechanicsView;
+        [SerializeField] private PictureView pictureView;
+        [SerializeField] private TrayView trayView;
+        [SerializeField] private WormView wormView;
+        [SerializeField] private DragController drag;
+
+        private readonly List<string> _validationErrors = new List<string>();
+        private readonly List<Cell> _exposedScratch = new List<Cell>();
+        private Func<bool> _hasTraySpaceFunc;
+
+        private LevelDatabase _levels;
+        private Camera _camera;
+        private ISaveService _save;
+        private ProgressSave _progress;
+        private LevelData _playTestLevel;
+        private LevelData _currentLevelData;
+        private PictureData _currentPictureData;
+        private BoardModel _board;
+        private PictureModel _picture;
+        private TrayModel _tray;
+        private WormSim _sim;
+        private Color[] _palette;
+
+        private int _currentLevelIndex;
+        private int _initialPixels;
+        private bool _currentLevelHard;
+        private bool _isPlayTest;
+        private bool _usedBooster;
+        private int _maxTrayOccupied;
+        private int _lastWinStars;
+        private GameState _state = GameState.Paused;
+        private GameOutcome _lastOutcome = GameOutcome.None;
+        private bool _wasSimBusy;
+        private const float IdleEvaluateInterval = 1f;
+        private float _idleEvaluateTimer;
+        private bool _pendingEvaluate;
+        private bool _dragSubscribed;
+
+        /// <summary>Chỉ số màn chơi đang nạp (0-based).</summary>
+        public int CurrentLevelIndex => _currentLevelIndex;
+
+        /// <summary>Đúng nếu màn chơi đang nạp được đánh dấu màn khó.</summary>
+        public bool CurrentLevelHard => _currentLevelHard;
+
+        /// <summary>Chỉ số màn chơi đã lưu trong tiến trình (0-based, đã kẹp vào <c>0..LevelCount-1</c>).</summary>
+        public int SavedLevelIndex
+        {
+            get
+            {
+                int count = LevelCount;
+                if (count <= 0)
+                {
+                    return 0;
+                }
+
+                int raw = _progress != null ? _progress.currentLevel : _currentLevelIndex;
+                return Mathf.Clamp(raw, 0, count - 1);
+            }
+        }
+
+        /// <summary>Chỉ số màn cao nhất đã thắng trong save (-1 nếu chưa thắng màn nào hoặc không có save).</summary>
+        public int HighestCompletedLevel => _progress != null ? _progress.highestCompleted : -1;
+
+        /// <summary>Tổng số sao đã đạt trên mọi màn trong save.</summary>
+        public int TotalStars => _progress != null ? _progress.TotalStars : 0;
+
+        /// <summary>Số sao đạt được ở lần thắng gần nhất của ván hiện tại (0..3).</summary>
+        public int LastWinStars => _lastWinStars;
+
+        /// <summary>Số ô khay bị chiếm đồng thời cao nhất đã ghi nhận trong ván hiện tại.</summary>
+        public int MaxTrayOccupied => _maxTrayOccupied;
+
+        /// <summary>Đúng nếu đã dùng ít nhất một booster trong ván hiện tại (chừa sẵn cho T-028).</summary>
+        public bool UsedBooster => _usedBooster;
+
+        /// <summary>Đúng nếu đang chạy màn Play-test được nạp trực tiếp từ Level Editor.</summary>
+        public bool IsPlayTest => _isPlayTest;
+
+        /// <summary>Tổng số màn chơi hiện có trong <see cref="LevelDatabase"/>.</summary>
+        public int LevelCount => _levels != null ? _levels.LevelCount : 0;
+
+        /// <summary>Trạng thái hiện tại của màn chơi (Playing / Paused / Won / Lost).</summary>
+        public GameState State => _state;
+
+        /// <summary>Ván chơi đang ở trạng thái Playing và nhận thao tác.</summary>
+        public bool IsPlaying => _state == GameState.Playing;
+
+        /// <summary>Kết quả thắng / thua gần nhất của màn chơi hiện tại.</summary>
+        public GameOutcome LastOutcome => _lastOutcome;
+
+        /// <summary>Số pixel chưa bị ăn còn lại trên bức tranh hiện tại.</summary>
+        public int PixelsLeft => _picture != null ? _picture.PixelsLeft : 0;
+
+        /// <summary>Tiến độ hoàn thành bức tranh trong khoảng 0..1 (<c>1 - PixelsLeft / initialPixels</c>).</summary>
+        public float PictureProgress
+        {
+            get
+            {
+                if (_picture == null)
+                {
+                    return 0f;
+                }
+
+                if (_initialPixels <= 0)
+                {
+                    return 1f;
+                }
+
+                return Mathf.Clamp01(1f - ((float)_picture.PixelsLeft / _initialPixels));
+            }
+        }
+
+        /// <summary>Số màu trong bảng màu của bức tranh hiện tại.</summary>
+        public int PaletteCount =>
+            _currentPictureData != null && _currentPictureData.palette != null
+                ? _currentPictureData.palette.Count
+                : 0;
+
+        /// <summary>Đúng nếu khay hiện tại vẫn còn ít nhất một ô đang khóa có thể mở thêm.</summary>
+        public bool HasLockedTraySlot => _tray != null && _tray.UnlockedCount < TrayModel.MaxSlots;
+
+        /// <summary>Dữ liệu màn chơi hiện đang nạp (dùng cho intro / tutorial).</summary>
+        public LevelData CurrentLevelData => _currentLevelData;
+
+        /// <summary>Dữ liệu tranh pixel hiện đang nạp.</summary>
+        public PictureData CurrentPictureData => _currentPictureData;
+
+        /// <summary>Model bảng tắc kè đang chạy của màn hiện tại.</summary>
+        public BoardModel Board => _board;
+
+        /// <summary>Model bức tranh pixel đang chạy của màn hiện tại.</summary>
+        public PictureModel Picture => _picture;
+
+        /// <summary>Model khay chờ đang chạy của màn hiện tại.</summary>
+        public TrayModel Tray => _tray;
+
+        /// <summary>Bộ mô phỏng tắc kè ăn pixel đang chạy của màn hiện tại.</summary>
+        public WormSim Sim => _sim;
+
+        /// <summary>View bảng tắc kè của màn hiện tại.</summary>
+        public BoardView BoardView => boardView;
+
+        /// <summary>View bức tranh pixel của màn hiện tại.</summary>
+        public PictureView PictureView => pictureView;
+
+        /// <summary>View khay chờ của màn hiện tại.</summary>
+        public TrayView TrayView => trayView;
+
+        /// <summary>Controller kéo thả tắc kè của màn hiện tại.</summary>
+        public DragController Drag => drag;
+
+        /// <summary>Bộ bố cục màn chơi và camera orthographic.</summary>
+        public GameplayLayout Layout => layout;
+
+        /// <summary>Phát ra sau khi một màn chơi được nạp xong và chuyển sang trạng thái chơi (tham số: chỉ số màn 0-based).</summary>
+        public event Action<int> LevelStarted;
+
+        /// <summary>Phát ra khi màn chơi kết thúc với kết quả <see cref="GameOutcome.Won"/>, <see cref="GameOutcome.TrayFull"/> hoặc <see cref="GameOutcome.NoMoves"/>.</summary>
+        public event Action<GameOutcome> LevelEnded;
+
+        /// <summary>Chuyển tiếp lý do chặn thao tác kéo từ <see cref="DragController.Blocked"/> để hiển thị toast.</summary>
+        public event Action<StepBlock> MoveBlocked;
+
+        /// <summary>
+        /// Khởi tạo bộ điều khiển màn chơi không gắn save (giữ API cũ): tự động nạp màn đầu tiên (chỉ số 0)
+        /// nếu không có màn Play-test đang chờ.
+        /// </summary>
+        public void Init(LevelDatabase levels, Camera cam)
+        {
+            Init(levels, cam, null);
+        }
+
+        /// <summary>
+        /// Khởi tạo bộ điều khiển màn chơi từ <see cref="GameBootstrap"/>, cài bố cục camera, nối kéo thả và gắn tiến trình save.
+        /// Khi có <paramref name="save"/> (<c>!= null</c>): không tự nạp màn 0 (chờ App / ScreenFlow gọi <see cref="LoadSavedLevel"/>),
+        /// ngoại trừ trường hợp đang có màn Play-test chờ nạp.
+        /// </summary>
+        public void Init(LevelDatabase levels, Camera cam, ISaveService save)
+        {
+            _levels = levels;
+            _camera = cam;
+            _save = save;
+            _progress = save != null ? save.Get<ProgressSave>(ProgressSave.Key) : null;
+            _state = GameState.Paused;
+
+            if (_hasTraySpaceFunc == null)
+            {
+                _hasTraySpaceFunc = HasTraySpace;
+            }
+
+            if (layout != null)
+            {
+                layout.Init(cam);
+            }
+
+            SubscribeDrag();
+
+            if (drag != null)
+            {
+                drag.Init(null, boardView, cam);
+                drag.Enabled = false;
+            }
+
+            if (_levels == null)
+            {
+                Debug.LogError("[GameplayController] Thiếu LevelDatabase khi Init.", this);
+                return;
+            }
+
+            if (PlayTestLevel.TryConsume(out LevelData playTestLevel))
+            {
+                LoadLevelData(playTestLevel);
+                return;
+            }
+
+            if (_levels.LevelCount <= 0)
+            {
+                Debug.LogError("[GameplayController] LevelDatabase không có màn chơi nào.", this);
+                return;
+            }
+
+            // Chỉ tự nạp màn 0 ở chế độ không dùng save (tương thích ngược).
+            if (_save == null)
+            {
+                LoadLevel(0);
+            }
+        }
+
+        /// <summary>Nạp màn chơi đang lưu trong tiến trình (<see cref="SavedLevelIndex"/>).</summary>
+        public void LoadSavedLevel()
+        {
+            LoadLevel(SavedLevelIndex);
+        }
+
+        /// <summary>Tạm dừng ván chơi: dừng tick mô phỏng <see cref="WormSim"/> và tắt thao tác kéo thả.</summary>
+        public void Pause()
+        {
+            if (drag != null)
+            {
+                drag.Enabled = false;
+            }
+
+            if (_state != GameState.Playing)
+            {
+                return;
+            }
+
+            SetState(GameState.Paused);
+        }
+
+        /// <summary>Chạy tiếp ván chơi sau khi tạm dừng (chỉ có tác dụng khi đang ở trạng thái Paused và đã nạp màn).</summary>
+        public void Resume()
+        {
+            if (_state != GameState.Paused || _board == null)
+            {
+                return;
+            }
+
+            if (drag != null)
+            {
+                drag.Enabled = true;
+            }
+
+            SetState(GameState.Playing);
+        }
+
+        /// <summary>Hủy thao tác kéo đang dở trên bảng trước khi mở popup che màn chơi.</summary>
+        public void CancelDrag()
+        {
+            if (drag != null)
+            {
+                drag.CancelDrag();
+            }
+        }
+
+        /// <summary>Lấy số sao cao nhất đã lưu của màn <paramref name="levelIndex"/> (0..3).</summary>
+        public int GetLevelStars(int levelIndex)
+        {
+            return _progress != null ? _progress.GetStars(levelIndex) : 0;
+        }
+
+        /// <summary>Đánh dấu ván hiện tại đã dùng booster (T-028 sẽ gọi khi kích hoạt booster).</summary>
+        public void MarkBoosterUsed()
+        {
+            _usedBooster = true;
+        }
+
+        /// <summary>Đặt lại màn hiện tại trong tiến trình (dùng cho Popup Chọn màn và Cheat / Debug Panel).</summary>
+        public void SetSavedLevel(int levelIndex)
+        {
+            if (_progress == null || _save == null)
+            {
+                return;
+            }
+
+            int count = LevelCount;
+            _progress.currentLevel = count > 0 ? Mathf.Clamp(levelIndex, 0, count - 1) : 0;
+            _save.MarkDirty();
+        }
+
+        /// <summary>Mở khóa toàn bộ màn chơi trong tiến trình (dùng cho Cheat / Debug Panel).</summary>
+        public void UnlockAllLevels()
+        {
+            if (_progress == null || _save == null)
+            {
+                return;
+            }
+
+            int count = LevelCount;
+            _progress.highestCompleted = count > 0 ? count - 1 : -1;
+            _save.MarkDirty();
+        }
+
+        /// <summary>Xóa toàn bộ số sao đã lưu trong tiến trình (dùng cho Cheat / Debug Panel).</summary>
+        public void ClearStars()
+        {
+            if (_progress == null || _save == null)
+            {
+                return;
+            }
+
+            _progress.ClearStars();
+            _save.MarkDirty();
+        }
+
+        /// <summary>Xóa toàn bộ tiến trình màn chơi về trạng thái ban đầu (dùng cho Cheat / Debug Panel).</summary>
+        public void ResetProgress()
+        {
+            if (_progress == null || _save == null)
+            {
+                return;
+            }
+
+            _progress.currentLevel = 0;
+            _progress.highestCompleted = -1;
+            _progress.ClearStars();
+            _save.MarkDirty();
+        }
+
+        /// <summary>
+        /// Nạp màn chơi theo chỉ số <paramref name="index"/> (tự quay vòng vào khoảng <c>0..LevelCount-1</c>).
+        /// Tự dọn liên kết cũ, kiểm tra hợp lệ dữ liệu, dựng model mới và khởi tạo lại toàn bộ view.
+        /// Gọi hàm này sẽ thoát chế độ Play-test (nếu đang bật).
+        /// </summary>
+        public void LoadLevel(int index)
+        {
+            int count = LevelCount;
+            if (count <= 0)
+            {
+                Debug.LogError("[GameplayController] Không thể nạp màn vì LevelDatabase rỗng hoặc chưa Init.", this);
+                return;
+            }
+
+            int wrappedIndex = ((index % count) + count) % count;
+
+            LevelData level;
+            try
+            {
+                level = _levels.GetLevel(wrappedIndex);
+            }
+            catch (Exception ex)
+            {
+                Debug.LogError($"[GameplayController] Lỗi đọc dữ liệu màn #{wrappedIndex}: {ex.Message}", this);
+                return;
+            }
+
+            if (level == null)
+            {
+                Debug.LogError($"[GameplayController] Dữ liệu màn #{wrappedIndex} bị null.", this);
+                return;
+            }
+
+            _isPlayTest = false;
+            _playTestLevel = null;
+            StartLevel(level, wrappedIndex);
+        }
+
+        /// <summary>
+        /// Nạp trực tiếp một <see cref="LevelData"/> ở chế độ Play-test (hiển thị với chỉ số màn 0).
+        /// </summary>
+        public void LoadLevelData(LevelData level)
+        {
+            if (_levels == null)
+            {
+                Debug.LogError("[GameplayController] Không thể nạp màn Play-test vì chưa Init với LevelDatabase.", this);
+                return;
+            }
+
+            if (level == null)
+            {
+                Debug.LogError("[GameplayController] Dữ liệu màn Play-test bị null.", this);
+                return;
+            }
+
+            _playTestLevel = level;
+            _isPlayTest = true;
+            StartLevel(level, 0);
+        }
+
+        /// <summary>Chơi lại màn hiện tại từ đầu (giữ đúng màn Play-test nếu đang ở chế độ Play-test).</summary>
+        public void Restart()
+        {
+            if (_isPlayTest && _playTestLevel != null)
+            {
+                StartLevel(_playTestLevel, 0);
+                return;
+            }
+
+            LoadLevel(_currentLevelIndex);
+        }
+
+        /// <summary>Chuyển sang màn kế tiếp (nếu có save thì dùng <see cref="SavedLevelIndex"/>; Play-test quay về màn 0).</summary>
+        public void NextLevel()
+        {
+            if (_isPlayTest)
+            {
+                LoadLevel(0);
+                return;
+            }
+
+            if (_progress != null)
+            {
+                LoadSavedLevel();
+                return;
+            }
+
+            LoadLevel(_currentLevelIndex + 1);
+        }
+
+        private void StartLevel(LevelData level, int displayIndex)
+        {
+            PictureData pictureData = _levels.GetPicture(level.pictureId);
+            if (pictureData == null)
+            {
+                Debug.LogError(
+                    $"[GameplayController] Không tìm thấy tranh '{level.pictureId}' cho màn '{level.id}' (#{displayIndex}).",
+                    this);
+                return;
+            }
+
+            ValidateLevelData(level, pictureData, displayIndex);
+
+            BoardModel nextBoard;
+            PictureModel nextPicture;
+            try
+            {
+                nextBoard = LevelBuilder.BuildBoard(level, pictureData);
+                nextPicture = LevelBuilder.BuildPicture(pictureData);
+            }
+            catch (Exception ex)
+            {
+                Debug.LogError(
+                    $"[GameplayController] Không thể dựng model cho màn '{level.id}' (#{displayIndex}): {ex.Message}",
+                    this);
+                return;
+            }
+
+            UnsubscribeModels();
+
+            if (_hasTraySpaceFunc == null)
+            {
+                _hasTraySpaceFunc = HasTraySpace;
+            }
+
+            int unlockedSlots = Mathf.Clamp(level.traySlots, 1, TrayModel.MaxSlots);
+            TrayModel nextTray = new TrayModel(unlockedSlots);
+            nextBoard.HasTraySpace = _hasTraySpaceFunc;
+            nextBoard.GeckoExited += HandleBoardGeckoExited;
+            nextTray.SlotFilled += HandleTraySlotFilled;
+            nextTray.SlotCleared += HandleTraySlotCleared;
+
+            WormSim nextSim = new WormSim(nextPicture, nextTray);
+            Color[] nextPalette = PaletteColors.FromPicture(pictureData);
+
+            _currentLevelIndex = displayIndex;
+            _currentLevelHard = level.hard;
+            _currentLevelData = level;
+            _currentPictureData = pictureData;
+            _board = nextBoard;
+            _picture = nextPicture;
+            _tray = nextTray;
+            _sim = nextSim;
+            _palette = nextPalette;
+            _initialPixels = nextPicture.PixelsLeft;
+            _usedBooster = false;
+            _maxTrayOccupied = 0;
+            _lastWinStars = 0;
+            _lastOutcome = GameOutcome.None;
+            _wasSimBusy = false;
+            _pendingEvaluate = false;
+
+            if (boardView != null)
+            {
+                boardView.Init(_board, _palette, layout);
+            }
+
+            if (mechanicsView != null)
+            {
+                mechanicsView.Init(_board, boardView, _palette);
+            }
+
+            if (pictureView != null)
+            {
+                pictureView.Init(_picture, _palette, layout, boardView);
+            }
+
+            if (trayView != null)
+            {
+                trayView.Init(_tray, _palette, layout, _sim);
+            }
+
+            if (wormView != null)
+            {
+                wormView.Init(_sim, _tray, pictureView, _palette, trayView: trayView);
+            }
+
+            if (drag != null)
+            {
+                drag.CanGrab = null;
+                drag.Init(_board, boardView, _camera);
+                drag.Enabled = true;
+            }
+
+            SetState(GameState.Playing);
+            LevelStarted?.Invoke(_currentLevelIndex);
+        }
+
+        /// <summary>Mở khóa thêm 1 ô khay trong màn hiện tại và đồng bộ lại hiển thị khay.</summary>
+        public bool UnlockTraySlot()
+        {
+            if (_tray == null || !_tray.UnlockSlot())
+            {
+                return false;
+            }
+
+            if (trayView != null)
+            {
+                trayView.RefreshAll();
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// Tiếp tục chơi sau khi thua do khay đầy: mở thêm 1 ô khay nếu còn ô khóa,
+        /// đưa trạng thái về <see cref="GameState.Playing"/> và mở lại thao tác kéo.
+        /// </summary>
+        public void ContinueAfterTrayFull()
+        {
+            if (_tray == null || _board == null || _picture == null)
+            {
+                return;
+            }
+
+            UnlockTraySlot();
+            _lastOutcome = GameOutcome.None;
+            _pendingEvaluate = false;
+            _wasSimBusy = _sim != null && _sim.IsBusy;
+            SetState(GameState.Playing);
+
+            if (drag != null)
+            {
+                drag.Enabled = true;
+            }
+        }
+
+        /// <summary>Lấy khóa ký tự của màu tại chỉ số <paramref name="paletteIndex"/> trong tranh hiện tại, hoặc <c>null</c> nếu ngoài phạm vi.</summary>
+        public string GetPaletteKey(int paletteIndex)
+        {
+            if (_currentPictureData == null
+                || _currentPictureData.palette == null
+                || paletteIndex < 0
+                || paletteIndex >= _currentPictureData.palette.Count)
+            {
+                return null;
+            }
+
+            PaletteEntry entry = _currentPictureData.palette[paletteIndex];
+            return entry != null ? entry.key : null;
+        }
+
+        /// <summary>Tìm chỉ số màu trong bảng màu của tranh hiện tại theo khóa <paramref name="colorKey"/>; trả về -1 nếu không tìm thấy.</summary>
+        public int PaletteIndexOf(string colorKey)
+        {
+            if (_currentPictureData == null || string.IsNullOrEmpty(colorKey) || colorKey.Length != 1)
+            {
+                return -1;
+            }
+
+            return _currentPictureData.PaletteIndexOf(colorKey[0]);
+        }
+
+        /// <summary>
+        /// Cheat: ăn sạch toàn bộ pixel đang lộ theo từng lớp từ đáy tranh lên, dọn sạch khay và đánh dấu thắng ngay.
+        /// </summary>
+        public void CheatWin()
+        {
+            if (_picture == null || _tray == null)
+            {
+                return;
+            }
+
+            if (_state == GameState.Won)
+            {
+                return;
+            }
+
+            // PictureModel chỉ cho ăn pixel đang lộ; quét từ hàng dưới lên giúp ăn sạch mọi lớp hợp lệ.
+            while (_picture.PixelsLeft > 0)
+            {
+                bool ateAny = false;
+                for (int r = _picture.Height - 1; r >= 0; r--)
+                {
+                    for (int c = 0; c < _picture.Width; c++)
+                    {
+                        if (_picture.ColorAt(r, c) != PictureModel.Empty && _picture.EatPixel(r, c))
+                        {
+                            ateAny = true;
+                        }
+                    }
+                }
+
+                if (!ateAny)
+                {
+                    break;
+                }
+            }
+
+            for (int i = 0; i < _tray.Slots.Count; i++)
+            {
+                _tray.Clear(i);
+            }
+
+            if (_sim != null)
+            {
+                // Thu hồi ngay các tắc kè đang bò trên tranh vì mọi ô khay đã trống.
+                _sim.Tick(0.001f);
+            }
+
+            if (trayView != null)
+            {
+                trayView.RefreshAll();
+            }
+
+            _pendingEvaluate = false;
+            _wasSimBusy = false;
+            EndLevel(GameOutcome.Won);
+        }
+
+        /// <summary>
+        /// Cheat: ăn toàn bộ pixel đang lộ của màu <paramref name="paletteIndex"/> lặp lại cho tới khi màu đó không còn pixel nào lộ ra.
+        /// </summary>
+        public void CheatEatColor(int paletteIndex)
+        {
+            if (_picture == null || paletteIndex < 0)
+            {
+                return;
+            }
+
+            while (true)
+            {
+                _picture.GetExposed(paletteIndex, _exposedScratch);
+                if (_exposedScratch.Count == 0)
+                {
+                    break;
+                }
+
+                bool ateAny = false;
+                for (int i = 0; i < _exposedScratch.Count; i++)
+                {
+                    Cell cell = _exposedScratch[i];
+                    if (_picture.EatPixel(cell.R, cell.C))
+                    {
+                        ateAny = true;
+                    }
+                }
+
+                if (!ateAny)
+                {
+                    break;
+                }
+            }
+
+            if (_state == GameState.Playing)
+            {
+                _pendingEvaluate = true;
+            }
+        }
+
+        /// <summary>Cheat: mở khóa thêm 1 ô khay (tương đương <see cref="UnlockTraySlot"/>).</summary>
+        public bool CheatAddTraySlot()
+        {
+            return UnlockTraySlot();
+        }
+
+        private void Update()
+        {
+            if (_state != GameState.Playing || _sim == null)
+            {
+                return;
+            }
+
+            _sim.Tick(Time.deltaTime);
+
+            bool simBusy = _sim.IsBusy;
+            if (_wasSimBusy && !simBusy)
+            {
+                _pendingEvaluate = true;
+            }
+
+            _wasSimBusy = simBusy;
+
+            // Lưới an toàn: cứ ~1 giây yên lặng thì xét lại, phòng sự kiện nào đó bị bỏ lỡ làm màn treo không thắng / thua.
+            _idleEvaluateTimer += Time.deltaTime;
+            if (_idleEvaluateTimer >= IdleEvaluateInterval)
+            {
+                _idleEvaluateTimer = 0f;
+                _pendingEvaluate = true;
+            }
+
+            if (_pendingEvaluate)
+            {
+                bool viewAnimating = boardView != null && boardView.IsAnimating;
+                if (!simBusy && !viewAnimating)
+                {
+                    _pendingEvaluate = false;
+                    EvaluateRules();
+                }
+            }
+        }
+
+        private void OnDestroy()
+        {
+            UnsubscribeModels();
+            UnsubscribeDrag();
+        }
+
+        private void ValidateLevelData(LevelData level, PictureData pictureData, int levelIndex)
+        {
+            _validationErrors.Clear();
+            LevelValidator.CheckStructure(level, pictureData, _validationErrors);
+            LevelValidator.CheckColorInvariant(level, pictureData, _validationErrors);
+
+            if (_validationErrors.Count > 0)
+            {
+                Debug.LogError(
+                    $"[GameplayController] Dữ liệu màn '{level.id}' (#{levelIndex}) có {_validationErrors.Count} lỗi (vẫn thử chạy):\n"
+                    + string.Join("\n", _validationErrors),
+                    this);
+            }
+        }
+
+        private void EvaluateRules()
+        {
+            if (_state != GameState.Playing || _board == null || _picture == null || _tray == null)
+            {
+                return;
+            }
+
+            bool simBusy = _sim != null && _sim.IsBusy;
+            GameOutcome outcome = GameRules.Evaluate(_board, _picture, _tray, simBusy, _sim);
+            if (outcome != GameOutcome.None)
+            {
+                EndLevel(outcome);
+            }
+        }
+
+        private void EndLevel(GameOutcome outcome)
+        {
+            _lastOutcome = outcome;
+            GameState nextState = outcome == GameOutcome.Won ? GameState.Won : GameState.Lost;
+            SetState(nextState);
+
+            if (drag != null)
+            {
+                drag.Enabled = false;
+            }
+
+            bool won = outcome == GameOutcome.Won;
+            _lastWinStars = StarRules.Compute(won, _usedBooster, _maxTrayOccupied);
+
+            if (won && !_isPlayTest)
+            {
+                if (_progress != null && _save != null)
+                {
+                    if (_currentLevelIndex > _progress.highestCompleted)
+                    {
+                        _progress.highestCompleted = _currentLevelIndex;
+                    }
+
+                    _progress.RecordStars(_currentLevelIndex, _lastWinStars);
+
+                    int count = LevelCount;
+                    _progress.currentLevel = count > 0 ? (_currentLevelIndex + 1) % count : 0;
+                    _save.MarkDirty();
+                }
+
+                EventBus<LevelCompletedEvent>.Raise(new LevelCompletedEvent(_currentLevelIndex, _currentLevelHard, _lastWinStars));
+            }
+
+            LevelEnded?.Invoke(outcome);
+        }
+
+        private void SetState(GameState nextState)
+        {
+            _state = nextState;
+            EventBus<GameStateChangedEvent>.Raise(new GameStateChangedEvent(nextState));
+        }
+
+        private bool HasTraySpace()
+        {
+            return _tray != null && _tray.HasSpace;
+        }
+
+        private void HandleBoardGeckoExited(ExitInfo info)
+        {
+            if (_tray != null)
+            {
+                _tray.TryPush(info.Color, info.Value, info.GeckoId, out _);
+            }
+        }
+
+        private void HandleTraySlotFilled(int slotIndex)
+        {
+            if (_tray == null)
+            {
+                return;
+            }
+
+            int occupied = 0;
+            IReadOnlyList<TraySlot> slots = _tray.Slots;
+            for (int i = 0; i < slots.Count; i++)
+            {
+                if (slots[i].IsOccupied)
+                {
+                    occupied++;
+                }
+            }
+
+            if (occupied > _maxTrayOccupied)
+            {
+                _maxTrayOccupied = occupied;
+            }
+
+            // Khay vừa nhận tắc kè (có thể vừa đầy): xét lại thắng / thua, không chỉ dựa vào sự kiện thả tay kéo.
+            if (_state == GameState.Playing)
+            {
+                _pendingEvaluate = true;
+            }
+        }
+
+        private void HandleTraySlotCleared(int slotIndex)
+        {
+            if (_state == GameState.Playing)
+            {
+                _pendingEvaluate = true;
+            }
+        }
+
+        private void HandleDragEnded(Gecko gecko)
+        {
+            if (_state == GameState.Playing)
+            {
+                _pendingEvaluate = true;
+            }
+        }
+
+        private void HandleDragBlocked(Gecko gecko, StepBlock block)
+        {
+            MoveBlocked?.Invoke(block);
+        }
+
+        private void SubscribeDrag()
+        {
+            if (drag == null || _dragSubscribed)
+            {
+                return;
+            }
+
+            drag.DragEnded += HandleDragEnded;
+            drag.Blocked += HandleDragBlocked;
+            _dragSubscribed = true;
+        }
+
+        private void UnsubscribeDrag()
+        {
+            if (drag == null || !_dragSubscribed)
+            {
+                return;
+            }
+
+            drag.DragEnded -= HandleDragEnded;
+            drag.Blocked -= HandleDragBlocked;
+            _dragSubscribed = false;
+        }
+
+        private void UnsubscribeModels()
+        {
+            if (_board != null)
+            {
+                _board.GeckoExited -= HandleBoardGeckoExited;
+                _board = null;
+            }
+
+            if (_tray != null)
+            {
+                _tray.SlotFilled -= HandleTraySlotFilled;
+                _tray.SlotCleared -= HandleTraySlotCleared;
+                _tray = null;
+            }
+
+            _picture = null;
+            _sim = null;
+        }
+
+#if UNITY_EDITOR
+        private void OnValidate()
+        {
+            if (layout == null)
+            {
+                layout = GetComponent<GameplayLayout>();
+            }
+
+            if (boardView == null)
+            {
+                boardView = GetComponent<BoardView>();
+            }
+
+            if (mechanicsView == null)
+            {
+                mechanicsView = GetComponent<MechanicsView>();
+            }
+
+            if (pictureView == null)
+            {
+                pictureView = GetComponent<PictureView>();
+            }
+
+            if (trayView == null)
+            {
+                trayView = GetComponent<TrayView>();
+            }
+
+            if (wormView == null)
+            {
+                wormView = GetComponent<WormView>();
+            }
+
+            if (drag == null)
+            {
+                drag = GetComponent<DragController>();
+            }
+        }
+#endif
+    }
+}

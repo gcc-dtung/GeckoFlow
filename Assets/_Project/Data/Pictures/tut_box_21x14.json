@@ -1,0 +1,34 @@
+{
+    "id": "tut_box_21x14",
+    "name": "Ô đỏ",
+    "theme": "tutorial",
+    "source": "Tự làm (tutorial)",
+    "width": 21,
+    "height": 14,
+    "palette": [
+        {
+            "key": "B",
+            "color": "#3FA9F5"
+        },
+        {
+            "key": "R",
+            "color": "#F0524F"
+        }
+    ],
+    "rows": [
+        "BBBBBBBBBBBBBBBBBBBBB",
+        "BBBBBBBBBBBBBBBBBBBBB",
+        "BBBBBBBBBBBBBBBBBBBBB",
+        "BBBBBBBBBBBBBBBBBBBBB",
+        "BBBBBBBRRRRRRRBBBBBBB",
+        "BBBBBBBRRRRRRRBBBBBBB",
+        "BBBBBBBRRRRRRRBBBBBBB",
+        "BBBBBBBRRRRRRRBBBBBBB",
+        "BBBBBBBRRRRRRRBBBBBBB",
+        "BBBBBBBRRRRRRRBBBBBBB",
+        "BBBBBBBBBBBBBBBBBBBBB",
+        "BBBBBBBBBBBBBBBBBBBBB",
+        "BBBBBBBBBBBBBBBBBBBBB",
+        "BBBBBBBBBBBBBBBBBBBBB"
+    ]
+}

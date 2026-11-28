@@ -153,3 +153,7 @@ tmpinst-dir.stamp
 # Tài liệu dự án và cấu hình Claude: chỉ giữ ở máy, không push
 /.docs/
 /.claude/
+
+# Art rip từ game khác (theo PawShika2D): chỉ để trên máy, không commit
+/[Aa]ssets/_Project/Source/Art/UI/Menu/UI/Home/HalloweenRip/
+/[Aa]ssets/_Project/Source/Art/UI/Menu/UI/Home/HalloweenRip.meta

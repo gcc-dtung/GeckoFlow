@@ -11,7 +11,7 @@ namespace GeckoGo.Features.Gameplay.Tests
     public class TrayModelTests
     {
         [Test]
-        public void TryPush_VaoOTrongBenTraiNhat_VaDayO5OMacDinh()
+        public void TryPush_VaoOTrongBenTraiNhat_VaDayO4OMacDinh()
         {
             TrayModel tray = new TrayModel();
 
@@ -21,8 +21,8 @@ namespace GeckoGo.Features.Gameplay.Tests
             Assert.IsTrue(tray.HasSpace);
             Assert.IsFalse(tray.IsFull);
 
-            // Đưa lần lượt 5 tắc kè vào các ô 0..4.
-            for (int i = 0; i < 5; i++)
+            // Đưa lần lượt 4 tắc kè vào các ô 0..3.
+            for (int i = 0; i < 4; i++)
             {
                 Assert.IsTrue(tray.TryPush(i, 10 + i, 100 + i, out int slotIndex));
                 Assert.AreEqual(i, slotIndex);
@@ -39,7 +39,7 @@ namespace GeckoGo.Features.Gameplay.Tests
             Assert.IsFalse(tray.HasSpace);
             Assert.IsTrue(tray.IsFull);
 
-            // Khi đã đầy 5 ô mở khóa thì không thể đẩy thêm.
+            // Khi đã đầy 4 ô mở khóa thì không thể đẩy thêm.
             Assert.IsFalse(tray.TryPush(6, 8, 999, out int failedSlot));
             Assert.AreEqual(-1, failedSlot);
 
@@ -57,34 +57,27 @@ namespace GeckoGo.Features.Gameplay.Tests
         }
 
         [Test]
-        public void UnlockSlot_MoToiDa7O_VaChoPhepDayVaoOMoiMo()
+        public void UnlockSlot_MoToiDa5O_VaChoPhepDayVaoOMoiMo()
         {
             TrayModel tray = new TrayModel();
 
-            for (int i = 0; i < 5; i++)
+            for (int i = 0; i < 4; i++)
             {
                 Assert.IsTrue(tray.TryPush(0, 5, i, out _));
             }
 
             Assert.IsTrue(tray.IsFull);
 
-            // Mở ô thứ 6 (chỉ số 5).
+            // Mở ô thứ 5 (chỉ số 4).
             Assert.IsTrue(tray.UnlockSlot());
-            Assert.AreEqual(6, tray.UnlockedCount);
+            Assert.AreEqual(5, tray.UnlockedCount);
             Assert.IsTrue(tray.HasSpace);
             Assert.IsFalse(tray.IsFull);
-            Assert.IsTrue(tray.TryPush(1, 7, 50, out int slot5));
-            Assert.AreEqual(5, slot5);
+            Assert.IsTrue(tray.TryPush(1, 7, 50, out int slot4));
+            Assert.AreEqual(4, slot4);
             Assert.IsTrue(tray.IsFull);
 
-            // Mở ô thứ 7 (chỉ số 6).
-            Assert.IsTrue(tray.UnlockSlot());
-            Assert.AreEqual(7, tray.UnlockedCount);
-            Assert.IsTrue(tray.TryPush(2, 9, 60, out int slot6));
-            Assert.AreEqual(6, slot6);
-            Assert.IsTrue(tray.IsFull);
-
-            // Đã chạm trần MaxSlots = 7 -> UnlockSlot trả về false.
+            // Đã chạm trần MaxSlots = 5 -> UnlockSlot trả về false.
             Assert.IsFalse(tray.UnlockSlot());
             Assert.AreEqual(TrayModel.MaxSlots, tray.UnlockedCount);
         }
@@ -172,7 +165,7 @@ namespace GeckoGo.Features.Gameplay.Tests
         [Test]
         public void Clone_DocLapVoiBanGocVaKhongSaoChepSuKien()
         {
-            TrayModel original = new TrayModel(5);
+            TrayModel original = new TrayModel(4);
             Assert.IsTrue(original.TryPush(1, 10, 42, out int slot0));
             original.ConsumeRemaining(slot0, 3);
             original.ReturnShown(slot0, 1);
@@ -200,13 +193,14 @@ namespace GeckoGo.Features.Gameplay.Tests
             Assert.AreEqual(9, clone.Slots[0].Shown);
 
             // Thay đổi trên bản sao không ảnh hưởng bản gốc và không kích hoạt sự kiện bản gốc.
-            clone.UnlockSlot();
+            Assert.IsTrue(clone.UnlockSlot());
             clone.ConsumeRemaining(0, 7);
             clone.Clear(0);
             Assert.IsTrue(clone.TryPush(4, 25, 99, out _));
 
             Assert.AreEqual(0, originalEvents);
-            Assert.AreEqual(5, original.UnlockedCount);
+            Assert.AreEqual(4, original.UnlockedCount);
+            Assert.AreEqual(5, clone.UnlockedCount);
             Assert.IsTrue(original.Slots[0].IsOccupied);
             Assert.AreEqual(1, original.Slots[0].Color);
             Assert.AreEqual(42, original.Slots[0].GeckoId);

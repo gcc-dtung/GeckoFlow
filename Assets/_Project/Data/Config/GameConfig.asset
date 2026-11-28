@@ -13,4 +13,11 @@ MonoBehaviour:
   m_Name: GameConfig
   m_EditorClassIdentifier: 
   audio: {fileID: 11400000, guid: 47ca0a311b130e747af52c677ad1786a, type: 2}
+  levels: {fileID: 11400000, guid: e7f0c8ae211fc7345b6d679c1ec57eff, type: 2}
+  mechanicInfos: {fileID: 11400000, guid: e28a28c920950fb409bab72185c37111, type: 2}
+  startCoins: 100
+  winCoins: 20
+  winCoinsHard: 40
+  shop: {fileID: 11400000, guid: 8cf2a6f369f0676479ce0fa2bdb0fa10, type: 2}
   adsSimulatedDuration: 0.5
+  iapSimulateSuccess: 1

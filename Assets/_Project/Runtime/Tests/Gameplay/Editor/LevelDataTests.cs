@@ -78,7 +78,7 @@ namespace GeckoGo.Features.Gameplay.Tests
                 pictureId = "valid_21x14",
                 hard = false,
                 introMechanics = new List<string> { "frozen_gecko" },
-                traySlots = 5,
+                traySlots = 4,
                 board = new BoardData
                 {
                     rows = 5,
@@ -169,7 +169,7 @@ namespace GeckoGo.Features.Gameplay.Tests
             Assert.IsTrue(restored.hard);
             Assert.AreEqual(1, restored.introMechanics.Count);
             Assert.AreEqual("frozen_gecko", restored.introMechanics[0]);
-            Assert.AreEqual(5, restored.traySlots);
+            Assert.AreEqual(4, restored.traySlots);
 
             Assert.IsNotNull(restored.board);
             Assert.AreEqual(5, restored.board.rows);
@@ -199,7 +199,7 @@ namespace GeckoGo.Features.Gameplay.Tests
             {
                 id = "mini",
                 pictureId = picture.id,
-                traySlots = 5,
+                traySlots = 4,
                 board = new BoardData
                 {
                     rows = 4,
@@ -467,6 +467,37 @@ namespace GeckoGo.Features.Gameplay.Tests
             List<string> sizeErrors = new List<string>();
             Assert.IsFalse(LevelValidator.CheckStructure(CreateValidLevelFor21x14(), badSizePic, sizeErrors));
             Assert.Greater(sizeErrors.Count, 0);
+        }
+
+        [Test]
+        public void CheckStructure_SoOKhayVuotMaxSlotsHoacKhongDuong_TraVeFalse()
+        {
+            PictureData picture = CreateValid21x14Picture();
+
+            // Mặc định LevelData khởi tạo với 4 ô khay mở.
+            LevelData defaultLevel = new LevelData();
+            Assert.AreEqual(TrayModel.DefaultUnlocked, defaultLevel.traySlots);
+
+            // traySlots = 5 (bằng TrayModel.MaxSlots) vẫn hợp lệ.
+            LevelData maxSlotsLevel = CreateValidLevelFor21x14();
+            maxSlotsLevel.traySlots = TrayModel.MaxSlots;
+            List<string> maxErrors = new List<string>();
+            Assert.IsTrue(LevelValidator.CheckStructure(maxSlotsLevel, picture, maxErrors), string.Join("; ", maxErrors));
+            Assert.AreEqual(0, maxErrors.Count);
+
+            // traySlots = 6 (> TrayModel.MaxSlots = 5) bị từ chối.
+            LevelData overMaxLevel = CreateValidLevelFor21x14();
+            overMaxLevel.traySlots = 6;
+            List<string> overErrors = new List<string>();
+            Assert.IsFalse(LevelValidator.CheckStructure(overMaxLevel, picture, overErrors));
+            Assert.Greater(overErrors.Count, 0);
+
+            // traySlots = 0 bị từ chối.
+            LevelData zeroSlotsLevel = CreateValidLevelFor21x14();
+            zeroSlotsLevel.traySlots = 0;
+            List<string> zeroErrors = new List<string>();
+            Assert.IsFalse(LevelValidator.CheckStructure(zeroSlotsLevel, picture, zeroErrors));
+            Assert.Greater(zeroErrors.Count, 0);
         }
 
         [Test]

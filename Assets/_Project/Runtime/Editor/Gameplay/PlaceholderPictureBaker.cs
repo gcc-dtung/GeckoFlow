@@ -57,7 +57,7 @@ namespace GeckoGo.Features.Gameplay
         };
 
         /// <summary>
-        /// Xuất toàn bộ 9 tranh ở kích thước 30x20 và 2 tranh đầu ở kích thước 21x14 (dùng cho màn 1–2).
+        /// Xuất toàn bộ 9 tranh ở kích thước 30x20 và 27x18 (màn 3–10), 2 tranh đầu thêm cỡ 21x14 (dùng cho màn 1–2).
         /// </summary>
         [MenuItem("Tools/GeckoGo/Gameplay/Bake Placeholder Pictures", priority = 100)]
         public static void BakeAll()
@@ -79,6 +79,11 @@ namespace GeckoGo.Features.Gameplay
                     WritePicture(pic21x14, utf8NoBom);
                     writtenCount++;
                 }
+
+                // Màn 3–10 dùng tranh 27x18 (GDD 6.1): xuất mọi tranh ở cỡ này.
+                PictureData pic27x18 = SamplePicture(number, Pictures[i], 27, 18);
+                WritePicture(pic27x18, utf8NoBom);
+                writtenCount++;
             }
 
             AssetDatabase.Refresh();

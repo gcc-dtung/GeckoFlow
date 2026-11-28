@@ -1,4 +1,6 @@
 using GeckoGo.Core.Foundation;
+using GeckoGo.Features.Economy;
+using GeckoGo.Features.Shop;
 
 namespace GeckoGo.Game
 {
@@ -13,13 +15,28 @@ namespace GeckoGo.Game
         public TrustedClockService Clock { get; }
         public IAdsService Ads { get; }
         public IIAPService Iap { get; }
+        public CoinWallet Coins { get; }
+        public ShopService Shop { get; }
 
         public GameServices(JsonFileSaveService save, TrustedClockService clock, IAdsService ads, IIAPService iap)
+            : this(save, clock, ads, iap, null, null)
+        {
+        }
+
+        public GameServices(
+            JsonFileSaveService save,
+            TrustedClockService clock,
+            IAdsService ads,
+            IIAPService iap,
+            CoinWallet coins,
+            ShopService shop)
         {
             Save = save;
             Clock = clock;
             Ads = ads;
             Iap = iap;
+            Coins = coins;
+            Shop = shop;
         }
     }
 }

@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace GeckoGo.Features.Gameplay
 {
     /// <summary>
@@ -15,11 +17,31 @@ namespace GeckoGo.Features.Gameplay
         /// <summary>Kiểm tra tắc kè <paramref name="gecko"/> có được phép kéo/di chuyển hay không.</summary>
         bool CanMove(BoardModel board, Gecko gecko);
 
+        /// <summary>Lấy lý do cụ thể chặn <paramref name="gecko"/> di chuyển (<see cref="StepBlock.None"/> nếu cho kéo).</summary>
+        StepBlock GetMoveBlock(BoardModel board, Gecko gecko);
+
         /// <summary>Kiểm tra tắc kè <paramref name="gecko"/> có được phép vào lỗ bằng đầu mút <paramref name="end"/> hay không.</summary>
         bool CanExit(BoardModel board, Gecko gecko, GeckoEnd end);
 
+        /// <summary>Lấy lý do cụ thể chặn tắc kè <paramref name="gecko"/> vào lỗ bằng đầu mút <paramref name="end"/> (<see cref="StepBlock.None"/> nếu cho phép).</summary>
+        StepBlock GetExitBlock(BoardModel board, Gecko gecko, GeckoEnd end);
+
         /// <summary>Kiểm tra lỗ <paramref name="hole"/> có đang mở theo luật của cơ chế hay không.</summary>
         bool IsHoleOpen(BoardModel board, Hole hole);
+
+        /// <summary>Lấy lý do cụ thể chặn vào lỗ <paramref name="hole"/> (<see cref="StepBlock.None"/> nếu lỗ đang mở).</summary>
+        StepBlock GetHoleBlock(BoardModel board, Hole hole);
+
+        /// <summary>
+        /// Cho phép cơ chế can thiệp khi đoạn cuối cùng của <paramref name="gecko"/> vừa vào lỗ và tắc kè sắp rời bảng
+        /// (ví dụ tắc kè lồng nhau lộ lớp bên trong tại đúng các ô <paramref name="cellsBefore"/>).
+        /// Trả về <c>true</c> kèm đoạn thay thế <paramref name="replacement"/> để giữ tắc kè lại trên bảng.
+        /// </summary>
+        bool TryKeepGeckoAfterLastExit(
+            BoardModel board,
+            Gecko gecko,
+            IReadOnlyList<Cell> cellsBefore,
+            out GeckoSegment replacement);
 
         /// <summary>Gọi sau mỗi bước di chuyển thường thành công của tắc kè.</summary>
         void OnStep(BoardModel board, Gecko gecko, GeckoEnd end);
@@ -58,15 +80,44 @@ namespace GeckoGo.Features.Gameplay
         }
 
         /// <inheritdoc />
+        public virtual StepBlock GetMoveBlock(BoardModel board, Gecko gecko)
+        {
+            return CanMove(board, gecko) ? StepBlock.None : StepBlock.GeckoCannotMove;
+        }
+
+        /// <inheritdoc />
         public virtual bool CanExit(BoardModel board, Gecko gecko, GeckoEnd end)
         {
             return true;
         }
 
         /// <inheritdoc />
+        public virtual StepBlock GetExitBlock(BoardModel board, Gecko gecko, GeckoEnd end)
+        {
+            return CanExit(board, gecko, end) ? StepBlock.None : StepBlock.GeckoCannotExit;
+        }
+
+        /// <inheritdoc />
         public virtual bool IsHoleOpen(BoardModel board, Hole hole)
         {
             return true;
+        }
+
+        /// <inheritdoc />
+        public virtual StepBlock GetHoleBlock(BoardModel board, Hole hole)
+        {
+            return IsHoleOpen(board, hole) ? StepBlock.None : StepBlock.HoleClosed;
+        }
+
+        /// <inheritdoc />
+        public virtual bool TryKeepGeckoAfterLastExit(
+            BoardModel board,
+            Gecko gecko,
+            IReadOnlyList<Cell> cellsBefore,
+            out GeckoSegment replacement)
+        {
+            replacement = default;
+            return false;
         }
 
         /// <inheritdoc />

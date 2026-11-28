@@ -1,0 +1,34 @@
+{
+    "id": "tut_flag_21x14",
+    "name": "Lá cờ",
+    "theme": "tutorial",
+    "source": "Tự làm (tutorial)",
+    "width": 21,
+    "height": 14,
+    "palette": [
+        {
+            "key": "Y",
+            "color": "#FFD23F"
+        },
+        {
+            "key": "G",
+            "color": "#4CC36A"
+        }
+    ],
+    "rows": [
+        "YYYYYYYYYYGGGGGGGGGGG",
+        "YYYYYYYYYYGGGGGGGGGGG",
+        "YYYYYYYYYYGGGGGGGGGGG",
+        "YYYYYYYYYYGGGGGGGGGGG",
+        "YYYYYYYYYYGGGGGGGGGGG",
+        "YYYYYYYYYYGGGGGGGGGGG",
+        "YYYYYYYYYYGGGGGGGGGGG",
+        "YYYYYYYYYYGGGGGGGGGGG",
+        "YYYYYYYYYYGGGGGGGGGGG",
+        "YYYYYYYYYYGGGGGGGGGGG",
+        "YYYYYYYYYYGGGGGGGGGGG",
+        "YYYYYYYYYYGGGGGGGGGGG",
+        "YYYYYYYYYYGGGGGGGGGGG",
+        "YYYYYYYYYYGGGGGGGGGGG"
+    ]
+}

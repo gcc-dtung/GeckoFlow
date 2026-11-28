@@ -46,11 +46,20 @@ namespace GeckoGo.Features.Gameplay
             set => _hasTraySpace = value ?? DefaultHasTraySpace;
         }
 
+        /// <summary>Phát ra sau khi một tắc kè mới được thêm vào bảng (kể cả lúc dựng màn hoặc do cơ chế nhả giữa ván).</summary>
+        public event Action<Gecko> GeckoAdded;
+
         /// <summary>Phát ra sau khi một tắc kè di chuyển thường 1 ô thành công.</summary>
         public event Action<Gecko, GeckoEnd> GeckoMoved;
 
         /// <summary>Phát ra sau khi một đoạn tắc kè vào lỗ và rời khỏi bảng.</summary>
         public event Action<ExitInfo> GeckoExited;
+
+        /// <summary>
+        /// Phát ra khi một tắc kè trên bảng được thay thế / đổi trạng thái tại chỗ sau khi vào lỗ
+        /// (ví dụ lớp bên trong của tắc kè lồng nhau lộ ra tại đúng các ô cũ để view vẽ lại màu).
+        /// </summary>
+        public event Action<Gecko> GeckoChanged;
 
         /// <summary>Phát ra sau khi bộ đếm lượt tăng và các cơ chế đã xử lý lượt mới.</summary>
         public event Action<int> TurnAdvanced;
@@ -227,6 +236,7 @@ namespace GeckoGo.Features.Gameplay
                 _occupancy[Index(cells[i])] = geckoId;
             }
 
+            GeckoAdded?.Invoke(gecko);
             return gecko;
         }
 
@@ -287,6 +297,22 @@ namespace GeckoGo.Features.Gameplay
             _mechanics.Add(mechanic);
         }
 
+        /// <summary>Tìm cơ chế đầu tiên thuộc kiểu <typeparamref name="T"/> đang gắn trên bảng.</summary>
+        public bool TryGetMechanic<T>(out T mechanic) where T : class, IBoardMechanic
+        {
+            for (int i = 0; i < _mechanics.Count; i++)
+            {
+                if (_mechanics[i] is T found)
+                {
+                    mechanic = found;
+                    return true;
+                }
+            }
+
+            mechanic = null;
+            return false;
+        }
+
         /// <summary>Lấy mã tắc kè đang sống đứng tại ô <paramref name="cell"/>, hoặc -1 nếu trống / ngoài biên.</summary>
         public int GeckoIdAt(Cell cell)
         {
@@ -309,66 +335,88 @@ namespace GeckoGo.Features.Gameplay
             return _holeAt[Index(cell)];
         }
 
-        /// <summary>Kiểm tra tắc kè <paramref name="gecko"/> còn trên bảng và được mọi cơ chế cho phép di chuyển.</summary>
-        public bool CanMove(Gecko gecko)
+        /// <summary>Lấy lý do đầu tiên chặn <paramref name="gecko"/> di chuyển (<see cref="StepBlock.None"/> nếu kéo được).</summary>
+        public StepBlock GetMoveBlock(Gecko gecko)
         {
             if (gecko == null || gecko.IsGone)
             {
-                return false;
+                return StepBlock.GeckoCannotMove;
             }
 
             for (int i = 0; i < _mechanics.Count; i++)
             {
-                if (!_mechanics[i].CanMove(this, gecko))
+                StepBlock block = _mechanics[i].GetMoveBlock(this, gecko);
+                if (block != StepBlock.None)
                 {
-                    return false;
+                    return block;
                 }
             }
 
-            return true;
+            return StepBlock.None;
+        }
+
+        /// <summary>Kiểm tra tắc kè <paramref name="gecko"/> còn trên bảng và được mọi cơ chế cho phép di chuyển.</summary>
+        public bool CanMove(Gecko gecko)
+        {
+            return GetMoveBlock(gecko) == StepBlock.None;
+        }
+
+        /// <summary>Lấy lý do đầu tiên chặn tắc kè <paramref name="gecko"/> vào lỗ bằng đầu mút <paramref name="end"/> (<see cref="StepBlock.None"/> nếu được vào lỗ).</summary>
+        public StepBlock GetExitBlock(Gecko gecko, GeckoEnd end)
+        {
+            StepBlock moveBlock = GetMoveBlock(gecko);
+            if (moveBlock != StepBlock.None)
+            {
+                return moveBlock;
+            }
+
+            for (int i = 0; i < _mechanics.Count; i++)
+            {
+                StepBlock block = _mechanics[i].GetExitBlock(this, gecko, end);
+                if (block != StepBlock.None)
+                {
+                    return block;
+                }
+            }
+
+            return StepBlock.None;
         }
 
         /// <summary>Kiểm tra tắc kè <paramref name="gecko"/> có thể vào lỗ bằng đầu mút <paramref name="end"/>.</summary>
         public bool CanExit(Gecko gecko, GeckoEnd end)
         {
-            if (!CanMove(gecko))
+            return GetExitBlock(gecko, end) == StepBlock.None;
+        }
+
+        /// <summary>Lấy lý do đầu tiên chặn vào lỗ <paramref name="hole"/> (<see cref="StepBlock.None"/> nếu lỗ đang mở).</summary>
+        public StepBlock GetHoleBlock(Hole hole)
+        {
+            if (hole == null || hole.IsGone)
             {
-                return false;
+                return StepBlock.HoleClosed;
+            }
+
+            if (hole.Kind == HoleKind.Permanent && hole.IsUsed)
+            {
+                return StepBlock.HoleClosed;
             }
 
             for (int i = 0; i < _mechanics.Count; i++)
             {
-                if (!_mechanics[i].CanExit(this, gecko, end))
+                StepBlock block = _mechanics[i].GetHoleBlock(this, hole);
+                if (block != StepBlock.None)
                 {
-                    return false;
+                    return block;
                 }
             }
 
-            return true;
+            return StepBlock.None;
         }
 
         /// <summary>Kiểm tra lỗ <paramref name="hole"/> đang mở (chưa biến mất, không phải lỗ vĩnh viễn đã dùng và được mọi cơ chế cho phép).</summary>
         public bool IsHoleOpen(Hole hole)
         {
-            if (hole == null || hole.IsGone)
-            {
-                return false;
-            }
-
-            if (hole.Kind == HoleKind.Permanent && hole.IsUsed)
-            {
-                return false;
-            }
-
-            for (int i = 0; i < _mechanics.Count; i++)
-            {
-                if (!_mechanics[i].IsHoleOpen(this, hole))
-                {
-                    return false;
-                }
-            }
-
-            return true;
+            return GetHoleBlock(hole) == StepBlock.None;
         }
 
         /// <summary>
@@ -392,9 +440,15 @@ namespace GeckoGo.Features.Gameplay
         /// </summary>
         public StepResult CheckStepFrom(Gecko g, IReadOnlyList<Cell> cells, GeckoEnd end, Cell target, bool ignoreTraySpace)
         {
-            if (g == null || !CanMove(g) || cells == null || cells.Count == 0)
+            if (g == null || cells == null || cells.Count == 0)
             {
                 return StepResult.Blocked(StepBlock.GeckoCannotMove);
+            }
+
+            StepBlock moveBlock = GetMoveBlock(g);
+            if (moveBlock != StepBlock.None)
+            {
+                return StepResult.Blocked(moveBlock);
             }
 
             if (!InBounds(target))
@@ -442,14 +496,16 @@ namespace GeckoGo.Features.Gameplay
                         return StepResult.Blocked(StepBlock.HoleWrongColor, dir, holeId);
                     }
 
-                    if (!IsHoleOpen(hole))
+                    StepBlock holeBlock = GetHoleBlock(hole);
+                    if (holeBlock != StepBlock.None)
                     {
-                        return StepResult.Blocked(StepBlock.HoleClosed, dir, holeId);
+                        return StepResult.Blocked(holeBlock, dir, holeId);
                     }
 
-                    if (!CanExit(g, end))
+                    StepBlock exitBlock = GetExitBlock(g, end);
+                    if (exitBlock != StepBlock.None)
                     {
-                        return StepResult.Blocked(StepBlock.GeckoCannotExit, dir, holeId);
+                        return StepResult.Blocked(exitBlock, dir, holeId);
                     }
 
                     if (!ignoreTraySpace && !_hasTraySpace())
@@ -596,6 +652,18 @@ namespace GeckoGo.Features.Gameplay
             int remaining = n - k;
             Cell[] exitedCells = new Cell[k];
 
+            // Lưu danh sách ô thân trước bước vào lỗ (đầu → đuôi) khi đoạn cuối sắp rời bảng
+            // để cơ chế như lồng nhau có thể hồi lại lớp trong tại đúng các ô cũ.
+            Cell[] cellsBefore = null;
+            if (gecko.Segments.Count == 0 || remaining == 0)
+            {
+                cellsBefore = new Cell[n];
+                for (int i = 0; i < n; i++)
+                {
+                    cellsBefore[i] = cells[i];
+                }
+            }
+
             if (end == GeckoEnd.Head)
             {
                 for (int i = 0; i < k; i++)
@@ -630,6 +698,7 @@ namespace GeckoGo.Features.Gameplay
             Hole hole = _holes[holeId];
             ConsumeHole(hole);
 
+            bool geckoChanged = false;
             if (gecko.Segments.Count == 0 || cells.Count == 0)
             {
                 // Đảm bảo giải phóng toàn bộ ô còn sót lại nếu tắc kè đã rời hẳn bảng.
@@ -639,7 +708,22 @@ namespace GeckoGo.Features.Gameplay
                 }
 
                 cells.Clear();
+                gecko.Segments.Clear();
                 gecko.IsGone = true;
+
+                // Chỉ hồi lại tắc kè nếu toàn bộ ô trước khi vào lỗ đều hợp lệ và đang trống (an toàn lưới chiếm chỗ).
+                if (cellsBefore != null && cellsBefore.Length > 0 && CanRestoreCells(cellsBefore))
+                {
+                    for (int i = 0; i < _mechanics.Count; i++)
+                    {
+                        if (_mechanics[i].TryKeepGeckoAfterLastExit(this, gecko, cellsBefore, out GeckoSegment replacement))
+                        {
+                            RestoreGeckoCells(gecko, cellsBefore, replacement);
+                            geckoChanged = true;
+                            break;
+                        }
+                    }
+                }
             }
 
             ExitInfo info = new ExitInfo(
@@ -654,6 +738,11 @@ namespace GeckoGo.Features.Gameplay
             Turns++;
             GeckoExited?.Invoke(info);
 
+            if (geckoChanged)
+            {
+                GeckoChanged?.Invoke(gecko);
+            }
+
             for (int i = 0; i < _mechanics.Count; i++)
             {
                 _mechanics[i].OnGeckoExited(this, gecko, info);
@@ -665,6 +754,42 @@ namespace GeckoGo.Features.Gameplay
             }
 
             TurnAdvanced?.Invoke(Turns);
+        }
+
+        private bool CanRestoreCells(Cell[] cellsBefore)
+        {
+            for (int i = 0; i < cellsBefore.Length; i++)
+            {
+                Cell cell = cellsBefore[i];
+                if (!InBounds(cell))
+                {
+                    return false;
+                }
+
+                int idx = Index(cell);
+                if (_walls[idx] || _holeAt[idx] >= 0 || _occupancy[idx] >= 0)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        private void RestoreGeckoCells(Gecko gecko, Cell[] cellsBefore, GeckoSegment replacement)
+        {
+            List<Cell> cells = gecko.Cells;
+            cells.Clear();
+            for (int i = 0; i < cellsBefore.Length; i++)
+            {
+                Cell cell = cellsBefore[i];
+                cells.Add(cell);
+                _occupancy[Index(cell)] = gecko.Id;
+            }
+
+            gecko.Segments.Clear();
+            gecko.Segments.Add(new GeckoSegment(replacement.Color, replacement.Value, cellsBefore.Length));
+            gecko.IsGone = false;
         }
 
         private void ConsumeHole(Hole hole)

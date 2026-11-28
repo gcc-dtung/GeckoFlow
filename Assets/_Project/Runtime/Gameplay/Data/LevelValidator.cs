@@ -10,6 +10,9 @@ namespace GeckoGo.Features.Gameplay
     {
         private const int MinBoardSize = 1;
         private const int MaxBoardSize = 9;
+        private const int MaxFrozenTurns = 9;
+        private const int MaxHiddenTurns = 9;
+        private const int MaxSpawnerLen = 9;
 
         /// <summary>
         /// Kiểm tra bất biến màu: tổng giá trị các đoạn tắc kè của mỗi màu phải bằng đúng số pixel màu đó trên tranh (GDD 2.2).
@@ -83,23 +86,60 @@ namespace GeckoGo.Features.Gameplay
                 for (int i = 0; i < level.board.geckos.Count; i++)
                 {
                     GeckoData gecko = level.board.geckos[i];
-                    if (gecko == null || gecko.segs == null)
+                    if (gecko == null)
                     {
                         continue;
                     }
 
-                    for (int j = 0; j < gecko.segs.Count; j++)
+                    if (gecko.segs != null)
                     {
-                        SegmentData seg = gecko.segs[j];
-                        if (seg == null)
+                        for (int j = 0; j < gecko.segs.Count; j++)
                         {
-                            continue;
-                        }
+                            SegmentData seg = gecko.segs[j];
+                            if (seg == null)
+                            {
+                                continue;
+                            }
 
-                        string key = seg.color ?? string.Empty;
-                        RegisterKey(orderedKeys, pictureCounts, geckoCounts, key);
-                        geckoCounts[key] += seg.value;
+                            string key = seg.color ?? string.Empty;
+                            RegisterKey(orderedKeys, pictureCounts, geckoCounts, key);
+                            geckoCounts[key] += seg.value;
+                        }
                     }
+
+                    // GDD 2.2: các lớp bên trong của tắc kè lồng nhau cũng tính vào bất biến màu.
+                    if (gecko.inner != null)
+                    {
+                        for (int j = 0; j < gecko.inner.Count; j++)
+                        {
+                            InnerLayerData layer = gecko.inner[j];
+                            if (layer == null)
+                            {
+                                continue;
+                            }
+
+                            string key = layer.color ?? string.Empty;
+                            RegisterKey(orderedKeys, pictureCounts, geckoCounts, key);
+                            geckoCounts[key] += layer.value;
+                        }
+                    }
+                }
+            }
+
+            // GDD 2.2 & 5.2: tắc kè sắp nhả từ spawner cũng tính vào bất biến màu.
+            if (level.board.objects != null)
+            {
+                for (int i = 0; i < level.board.objects.Count; i++)
+                {
+                    ObjectData obj = level.board.objects[i];
+                    if (obj == null || obj.type != MechanicKeys.Spawner || obj.spec == null)
+                    {
+                        continue;
+                    }
+
+                    string key = obj.spec.color ?? string.Empty;
+                    RegisterKey(orderedKeys, pictureCounts, geckoCounts, key);
+                    geckoCounts[key] += obj.spec.value;
                 }
             }
 
@@ -149,6 +189,11 @@ namespace GeckoGo.Features.Gameplay
                 AddError(errors, $"Số ô khay ({level.traySlots}) phải lớn hơn 0.");
                 ok = false;
             }
+            else if (level.traySlots > TrayModel.MaxSlots)
+            {
+                AddError(errors, $"Số ô khay ({level.traySlots}) không được vượt quá {TrayModel.MaxSlots}.");
+                ok = false;
+            }
 
             if (level.board == null)
             {
@@ -167,6 +212,7 @@ namespace GeckoGo.Features.Gameplay
             }
 
             Dictionary<Cell, string> occupied = new Dictionary<Cell, string>();
+            Dictionary<Cell, string> wallOrHoleOwners = new Dictionary<Cell, string>();
 
             if (board.walls != null)
             {
@@ -196,6 +242,7 @@ namespace GeckoGo.Features.Gameplay
                     else
                     {
                         occupied[cell] = $"tường #{i}";
+                        wallOrHoleOwners[cell] = $"tường #{i}";
                     }
                 }
             }
@@ -226,11 +273,18 @@ namespace GeckoGo.Features.Gameplay
                     else
                     {
                         occupied[cell] = $"lỗ #{i}";
+                        wallOrHoleOwners[cell] = $"lỗ #{i}";
                     }
 
                     if (!string.IsNullOrEmpty(hole.kind) && hole.kind != "normal" && hole.kind != "perm")
                     {
                         AddError(errors, $"Lỗ thứ {i} có loại không hợp lệ '{hole.kind}'.");
+                        ok = false;
+                    }
+
+                    if (hole.frozen < 0 || hole.frozen > MaxFrozenTurns)
+                    {
+                        AddError(errors, $"Lỗ thứ {i} có số lượt đóng băng ({hole.frozen}) phải nằm trong 0..{MaxFrozenTurns}.");
                         ok = false;
                     }
 
@@ -254,6 +308,9 @@ namespace GeckoGo.Features.Gameplay
                 }
             }
 
+            HashSet<string> usedLockColors = new HashSet<string>();
+            HashSet<string> availableKeyColors = new HashSet<string>();
+
             if (board.geckos != null)
             {
                 for (int i = 0; i < board.geckos.Count; i++)
@@ -264,6 +321,80 @@ namespace GeckoGo.Features.Gameplay
                         AddError(errors, $"Tắc kè thứ {i} bị null.");
                         ok = false;
                         continue;
+                    }
+
+                    if (gecko.frozen < 0 || gecko.frozen > MaxFrozenTurns)
+                    {
+                        AddError(errors, $"Tắc kè thứ {i} có số lượt đóng băng ({gecko.frozen}) phải nằm trong 0..{MaxFrozenTurns}.");
+                        ok = false;
+                    }
+
+                    if (gecko.hidden < 0 || gecko.hidden > MaxHiddenTurns)
+                    {
+                        AddError(errors, $"Tắc kè thứ {i} có số lượt giấu màu ({gecko.hidden}) phải nằm trong 0..{MaxHiddenTurns}.");
+                        ok = false;
+                    }
+
+                    if (gecko.inner != null)
+                    {
+                        for (int j = 0; j < gecko.inner.Count; j++)
+                        {
+                            InnerLayerData layer = gecko.inner[j];
+                            if (layer == null)
+                            {
+                                AddError(errors, $"Tắc kè thứ {i}: lớp trong thứ {j} bị null.");
+                                ok = false;
+                                continue;
+                            }
+
+                            if (picture != null && !HasPaletteKey(picture, layer.color))
+                            {
+                                AddError(
+                                    errors,
+                                    $"Tắc kè thứ {i}, lớp trong {j}: khóa màu '{layer.color}' không có trong bảng màu tranh.");
+                                ok = false;
+                            }
+
+                            if (layer.value < 1)
+                            {
+                                AddError(
+                                    errors,
+                                    $"Tắc kè thứ {i}, lớp trong {j}: giá trị pixel ({layer.value}) phải >= 1.");
+                                ok = false;
+                            }
+                        }
+                    }
+
+                    if (!string.IsNullOrEmpty(gecko.lockColor))
+                    {
+                        if (!MechanicKeys.IsValidLockColor(gecko.lockColor))
+                        {
+                            AddError(errors, $"Tắc kè thứ {i} có màu khóa không hợp lệ '{gecko.lockColor}'.");
+                            ok = false;
+                        }
+                        else
+                        {
+                            usedLockColors.Add(gecko.lockColor);
+                        }
+                    }
+
+                    if (!string.IsNullOrEmpty(gecko.keyColor))
+                    {
+                        if (!MechanicKeys.IsValidLockColor(gecko.keyColor))
+                        {
+                            AddError(errors, $"Tắc kè thứ {i} có màu chìa không hợp lệ '{gecko.keyColor}'.");
+                            ok = false;
+                        }
+                        else
+                        {
+                            availableKeyColors.Add(gecko.keyColor);
+                        }
+                    }
+
+                    if (!string.IsNullOrEmpty(gecko.lockColor) && gecko.lockColor == gecko.keyColor)
+                    {
+                        AddError(errors, $"Tắc kè thứ {i} không thể vừa bị khóa vừa mang chìa cùng màu '{gecko.lockColor}'.");
+                        ok = false;
                     }
 
                     if (gecko.cells == null || gecko.cells.Count == 0)
@@ -366,6 +497,206 @@ namespace GeckoGo.Features.Gameplay
                                 $"Tắc kè thứ {i}: tổng độ dài các đoạn ({totalSegLen}) không khớp số ô thân ({gecko.cells.Count}).");
                             ok = false;
                         }
+                    }
+                }
+            }
+
+            foreach (string lockColor in usedLockColors)
+            {
+                if (!availableKeyColors.Contains(lockColor))
+                {
+                    AddError(errors, $"Màu khóa '{lockColor}' đang dùng nhưng không có tắc kè nào mang chìa cùng màu.");
+                    ok = false;
+                }
+            }
+
+            if (board.objects != null)
+            {
+                for (int i = 0; i < board.objects.Count; i++)
+                {
+                    ObjectData obj = board.objects[i];
+                    if (obj == null)
+                    {
+                        AddError(errors, $"Vật thể thứ {i} bị null.");
+                        ok = false;
+                        continue;
+                    }
+
+                    if (obj.cells == null || obj.cells.Count != 1)
+                    {
+                        AddError(errors, $"Vật thể thứ {i} ('{obj.type}') phải chiếm đúng 1 ô.");
+                        ok = false;
+                    }
+
+                    if (obj.cells != null)
+                    {
+                        for (int j = 0; j < obj.cells.Count; j++)
+                        {
+                            CellData cellData = obj.cells[j];
+                            if (cellData == null)
+                            {
+                                AddError(errors, $"Vật thể thứ {i}: ô thứ {j} bị null.");
+                                ok = false;
+                                continue;
+                            }
+
+                            Cell cell = new Cell(cellData.r, cellData.c);
+                            if (!InBounds(cell, board.rows, board.cols))
+                            {
+                                AddError(
+                                    errors,
+                                    $"Vật thể thứ {i} tại {cell} nằm ngoài biên bảng {board.rows}x{board.cols}.");
+                                ok = false;
+                            }
+                            else if (occupied.TryGetValue(cell, out string owner))
+                            {
+                                AddError(errors, $"Vật thể thứ {i} tại {cell} chồng lên {owner}.");
+                                ok = false;
+                            }
+                            else
+                            {
+                                occupied[cell] = $"vật thể #{i}";
+                            }
+                        }
+                    }
+
+                    if (obj.type == MechanicKeys.Rock)
+                    {
+                        if (obj.n < 1)
+                        {
+                            AddError(errors, $"Đá thứ {i} phải có số lượt n >= 1 (hiện tại {obj.n}).");
+                            ok = false;
+                        }
+                    }
+                    else if (obj.type == MechanicKeys.Spawner)
+                    {
+                        if (obj.n < 0)
+                        {
+                            AddError(errors, $"Lỗ nhả thứ {i} phải có số lượt n >= 0 (hiện tại {obj.n}).");
+                            ok = false;
+                        }
+
+                        if (obj.spec == null)
+                        {
+                            AddError(errors, $"Lỗ nhả thứ {i} thiếu dữ liệu spec.");
+                            ok = false;
+                        }
+                        else
+                        {
+                            if (picture != null && !HasPaletteKey(picture, obj.spec.color))
+                            {
+                                AddError(
+                                    errors,
+                                    $"Lỗ nhả thứ {i} dùng khóa màu '{obj.spec.color}' không có trong bảng màu tranh.");
+                                ok = false;
+                            }
+
+                            if (obj.spec.value < 1)
+                            {
+                                AddError(errors, $"Lỗ nhả thứ {i} có giá trị pixel ({obj.spec.value}) phải >= 1.");
+                                ok = false;
+                            }
+
+                            if (obj.spec.len < 1 || obj.spec.len > MaxSpawnerLen)
+                            {
+                                AddError(
+                                    errors,
+                                    $"Lỗ nhả thứ {i} có độ dài thân ({obj.spec.len}) phải từ 1 đến {MaxSpawnerLen}.");
+                                ok = false;
+                            }
+                        }
+                    }
+                    else
+                    {
+                        AddError(errors, $"Vật thể thứ {i} có loại không hợp lệ '{obj.type}'.");
+                        ok = false;
+                    }
+                }
+            }
+
+            if (board.floors != null)
+            {
+                HashSet<Cell> seenFloors = new HashSet<Cell>();
+                for (int i = 0; i < board.floors.Count; i++)
+                {
+                    FloorData floor = board.floors[i];
+                    if (floor == null)
+                    {
+                        AddError(errors, $"Sàn màu thứ {i} bị null.");
+                        ok = false;
+                        continue;
+                    }
+
+                    Cell cell = new Cell(floor.r, floor.c);
+                    if (!InBounds(cell, board.rows, board.cols))
+                    {
+                        AddError(
+                            errors,
+                            $"Sàn màu thứ {i} tại {cell} nằm ngoài biên bảng {board.rows}x{board.cols}.");
+                        ok = false;
+                    }
+                    else if (wallOrHoleOwners.TryGetValue(cell, out string owner))
+                    {
+                        AddError(errors, $"Sàn màu thứ {i} tại {cell} không được đè lên {owner}.");
+                        ok = false;
+                    }
+                    else if (!seenFloors.Add(cell))
+                    {
+                        AddError(errors, $"Sàn màu thứ {i} tại {cell} bị trùng với một ô sàn màu khác.");
+                        ok = false;
+                    }
+
+                    if (picture != null && !HasPaletteKey(picture, floor.color))
+                    {
+                        AddError(
+                            errors,
+                            $"Sàn màu thứ {i}: khóa màu '{floor.color}' không có trong bảng màu tranh.");
+                        ok = false;
+                    }
+                }
+            }
+
+            if (level.tutorial != null)
+            {
+                int geckoCount = board.geckos != null ? board.geckos.Count : 0;
+                for (int i = 0; i < level.tutorial.Count; i++)
+                {
+                    TutorialStepData step = level.tutorial[i];
+                    if (step == null)
+                    {
+                        AddError(errors, $"Bước tutorial thứ {i} bị null.");
+                        ok = false;
+                        continue;
+                    }
+
+                    if (!TutorialStepKinds.IsValid(step.kind))
+                    {
+                        AddError(errors, $"Bước tutorial thứ {i} có loại không hợp lệ '{step.kind}'.");
+                        ok = false;
+                    }
+                    else if (step.kind == TutorialStepKinds.Drag)
+                    {
+                        if (step.gecko < 0 || step.gecko >= geckoCount)
+                        {
+                            AddError(
+                                errors,
+                                $"Bước tutorial thứ {i} (drag) trỏ tới tắc kè #{step.gecko} không hợp lệ (số tắc kè: {geckoCount}).");
+                            ok = false;
+                        }
+                    }
+
+                    if (!string.IsNullOrEmpty(step.highlightColor) && picture != null && !HasPaletteKey(picture, step.highlightColor))
+                    {
+                        AddError(
+                            errors,
+                            $"Bước tutorial thứ {i} dùng màu highlight '{step.highlightColor}' không có trong bảng màu tranh.");
+                        ok = false;
+                    }
+
+                    if (step.duration < 0f)
+                    {
+                        AddError(errors, $"Bước tutorial thứ {i} có duration ({step.duration}) phải >= 0.");
+                        ok = false;
                     }
                 }
             }

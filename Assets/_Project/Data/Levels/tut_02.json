@@ -1,0 +1,298 @@
+{
+    "id": "tut_02",
+    "pictureId": "tut_box_21x14",
+    "hard": false,
+    "introMechanics": [],
+    "traySlots": 4,
+    "tutorial": [
+        {
+            "kind": "info",
+            "gecko": 0,
+            "message": "Màu đỏ đang bị màu xanh bọc kín. Ô đang sáng là ô tắc kè ăn được ngay",
+            "highlightColor": "B",
+            "duration": 0.0
+        },
+        {
+            "kind": "drag",
+            "gecko": 7,
+            "message": "Đưa tắc kè xanh vào trước để mở đường",
+            "highlightColor": "",
+            "duration": 0.0
+        },
+        {
+            "kind": "info",
+            "gecko": 0,
+            "message": "Đưa con đỏ lên sớm, khay sẽ đầy vì nó chưa có gì để ăn. Ăn bớt màu xanh, màu đỏ sẽ lộ ra",
+            "highlightColor": "",
+            "duration": 4.0
+        }
+    ],
+    "board": {
+        "rows": 7,
+        "cols": 6,
+        "walls": [
+            {
+                "r": 1,
+                "c": 5
+            },
+            {
+                "r": 6,
+                "c": 2
+            }
+        ],
+        "holes": [
+            {
+                "r": 5,
+                "c": 0,
+                "colors": [
+                    "B",
+                    "B"
+                ],
+                "kind": "normal",
+                "frozen": 0
+            },
+            {
+                "r": 5,
+                "c": 5,
+                "colors": [
+                    "R",
+                    "R",
+                    "R"
+                ],
+                "kind": "normal",
+                "frozen": 0
+            },
+            {
+                "r": 2,
+                "c": 0,
+                "colors": [
+                    "B"
+                ],
+                "kind": "normal",
+                "frozen": 0
+            },
+            {
+                "r": 0,
+                "c": 2,
+                "colors": [
+                    "B",
+                    "B"
+                ],
+                "kind": "normal",
+                "frozen": 0
+            }
+        ],
+        "geckos": [
+            {
+                "cells": [
+                    {
+                        "r": 3,
+                        "c": 3
+                    },
+                    {
+                        "r": 3,
+                        "c": 4
+                    },
+                    {
+                        "r": 2,
+                        "c": 4
+                    }
+                ],
+                "segs": [
+                    {
+                        "color": "R",
+                        "value": 14,
+                        "len": 3
+                    }
+                ],
+                "frozen": 0,
+                "lockColor": "",
+                "keyColor": "",
+                "hidden": 0,
+                "inner": []
+            },
+            {
+                "cells": [
+                    {
+                        "r": 4,
+                        "c": 4
+                    },
+                    {
+                        "r": 4,
+                        "c": 5
+                    },
+                    {
+                        "r": 3,
+                        "c": 5
+                    }
+                ],
+                "segs": [
+                    {
+                        "color": "R",
+                        "value": 15,
+                        "len": 3
+                    }
+                ],
+                "frozen": 0,
+                "lockColor": "",
+                "keyColor": "",
+                "hidden": 0,
+                "inner": []
+            },
+            {
+                "cells": [
+                    {
+                        "r": 1,
+                        "c": 0
+                    },
+                    {
+                        "r": 1,
+                        "c": 1
+                    }
+                ],
+                "segs": [
+                    {
+                        "color": "B",
+                        "value": 55,
+                        "len": 2
+                    }
+                ],
+                "frozen": 0,
+                "lockColor": "",
+                "keyColor": "",
+                "hidden": 0,
+                "inner": []
+            },
+            {
+                "cells": [
+                    {
+                        "r": 6,
+                        "c": 3
+                    },
+                    {
+                        "r": 5,
+                        "c": 3
+                    },
+                    {
+                        "r": 4,
+                        "c": 3
+                    }
+                ],
+                "segs": [
+                    {
+                        "color": "R",
+                        "value": 13,
+                        "len": 3
+                    }
+                ],
+                "frozen": 0,
+                "lockColor": "",
+                "keyColor": "",
+                "hidden": 0,
+                "inner": []
+            },
+            {
+                "cells": [
+                    {
+                        "r": 2,
+                        "c": 2
+                    },
+                    {
+                        "r": 2,
+                        "c": 3
+                    }
+                ],
+                "segs": [
+                    {
+                        "color": "B",
+                        "value": 56,
+                        "len": 2
+                    }
+                ],
+                "frozen": 0,
+                "lockColor": "",
+                "keyColor": "",
+                "hidden": 0,
+                "inner": []
+            },
+            {
+                "cells": [
+                    {
+                        "r": 4,
+                        "c": 0
+                    },
+                    {
+                        "r": 4,
+                        "c": 1
+                    },
+                    {
+                        "r": 4,
+                        "c": 2
+                    }
+                ],
+                "segs": [
+                    {
+                        "color": "B",
+                        "value": 47,
+                        "len": 3
+                    }
+                ],
+                "frozen": 0,
+                "lockColor": "",
+                "keyColor": "",
+                "hidden": 0,
+                "inner": []
+            },
+            {
+                "cells": [
+                    {
+                        "r": 5,
+                        "c": 1
+                    },
+                    {
+                        "r": 5,
+                        "c": 2
+                    }
+                ],
+                "segs": [
+                    {
+                        "color": "B",
+                        "value": 42,
+                        "len": 2
+                    }
+                ],
+                "frozen": 0,
+                "lockColor": "",
+                "keyColor": "",
+                "hidden": 0,
+                "inner": []
+            },
+            {
+                "cells": [
+                    {
+                        "r": 1,
+                        "c": 2
+                    },
+                    {
+                        "r": 1,
+                        "c": 3
+                    }
+                ],
+                "segs": [
+                    {
+                        "color": "B",
+                        "value": 52,
+                        "len": 2
+                    }
+                ],
+                "frozen": 0,
+                "lockColor": "",
+                "keyColor": "",
+                "hidden": 0,
+                "inner": []
+            }
+        ],
+        "objects": [],
+        "floors": []
+    }
+}

@@ -8,7 +8,7 @@ namespace GeckoGo.Core.Foundation
     /// </summary>
     public static class ProceduralSprites
     {
-        private static Sprite _dot, _pill, _vignette, _white, _rays, _ring, _disc;
+        private static Sprite _dot, _pill, _vignette, _white, _rays, _ring, _disc, _handPointer, _star, _skull;
 
         /// <summary>Vòng tròn mảnh, mép mềm (sóng lan khi đóng băng; Image Filled Radial cho vòng đếm ngược).</summary>
         public static Sprite Ring => _ring != null ? _ring : (_ring = Circle("FeelRing", 0.86f));
@@ -149,6 +149,191 @@ namespace GeckoGo.Core.Foundation
                 _white.name = "FeelWhite";
                 return _white;
             }
+        }
+
+        /// <summary>Biểu tượng bàn tay chỉ tạm vẽ bằng code (màu trắng có viền xanh đậm, đầu ngón trỏ ở phía trên-trái) dùng cho <c>TutorialHand</c> khi chưa gán sprite art.</summary>
+        public static Sprite HandPointer
+        {
+            get
+            {
+                if (_handPointer != null) return _handPointer;
+                const int size = 128;
+                Texture2D tex = NewTexture(size, size, "TutorialHandPointer");
+                Color32[] px = new Color32[size * size];
+                Color32 fill = new Color32(255, 255, 255, 255);
+                Color32 outline = new Color32(18, 36, 78, 255);
+                const float outlineWidth = 5f;
+
+                for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    float u = (x + 0.5f) / size;
+                    float v = (y + 0.5f) / size;
+
+                    // Gồm ngón trỏ dài ở trên-trái + lòng bàn tay bo tròn + 3 ngón gấp + ngón cái bên trái.
+                    float d = HandPointerSdf(u, v) * size;
+                    if (d <= 0f)
+                    {
+                        float innerEdge = Mathf.Clamp01(-d / 1.5f);
+                        px[y * size + x] = Color32.Lerp(outline, fill, innerEdge);
+                    }
+                    else if (d <= outlineWidth)
+                    {
+                        float a = Mathf.Clamp01((outlineWidth - d) / 1.5f);
+                        px[y * size + x] = new Color32(outline.r, outline.g, outline.b, (byte)(a * 255f));
+                    }
+                    else
+                    {
+                        px[y * size + x] = new Color32(0, 0, 0, 0);
+                    }
+                }
+
+                tex.SetPixels32(px);
+                tex.Apply();
+                // Pivot đặt đúng đỉnh đầu ngón trỏ (u ≈ 0.34, v ≈ 0.87) để tọa độ hand khớp tâm ô.
+                _handPointer = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.34f, 0.87f), 100f);
+                _handPointer.name = "TutorialHandPointer";
+                return _handPointer;
+            }
+        }
+
+        /// <summary>Ngôi sao 5 cánh trắng bo góc mềm 128×128 (tô màu bằng <c>Image.color</c> cho WinPopup và LevelSelectPopup khi chưa có sprite art).</summary>
+        public static Sprite Star
+        {
+            get
+            {
+                if (_star != null) return _star;
+                const int size = 128;
+                const float outerRadius = 0.41f;
+                const float innerRadius = 0.205f;
+                const float cornerRound = 0.032f;
+                const float sector = Mathf.PI * 2f / 5f;
+                const float halfSector = Mathf.PI / 5f;
+
+                float ax = 0f;
+                float ay = outerRadius;
+                float bx = Mathf.Sin(halfSector) * innerRadius;
+                float by = Mathf.Cos(halfSector) * innerRadius;
+                float nx = ay - by;
+                float ny = bx - ax;
+                float nLen = Mathf.Sqrt((nx * nx) + (ny * ny));
+                nx /= nLen;
+                ny /= nLen;
+
+                Texture2D tex = NewTexture(size, size, "FeelStar");
+                Color32[] px = new Color32[size * size];
+
+                for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    float u = (x + 0.5f) / size;
+                    float v = (y + 0.5f) / size;
+                    float dx = u - 0.5f;
+                    float dy = v - 0.48f;
+                    float r = Mathf.Sqrt((dx * dx) + (dy * dy));
+                    float angle = Mathf.Atan2(dx, dy);
+                    angle = Mathf.Repeat(angle + halfSector, sector) - halfSector;
+                    if (angle < 0f) angle = -angle;
+
+                    float qx = Mathf.Sin(angle) * r;
+                    float qy = Mathf.Cos(angle) * r;
+                    float side = ((qx - ax) * nx) + ((qy - ay) * ny);
+                    float segDist = SegmentSdf(qx, qy, ax, ay, bx, by, 0f);
+                    float signedDist = (side > 0f ? segDist : -segDist) - cornerRound;
+                    float alpha = Mathf.Clamp01(0.5f - ((signedDist * size) / 1.5f));
+                    px[(y * size) + x] = new Color32(255, 255, 255, (byte)(alpha * 255f));
+                }
+
+                tex.SetPixels32(px);
+                tex.Apply();
+                _star = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
+                _star.name = "FeelStar";
+                return _star;
+            }
+        }
+
+        /// <summary>Biểu tượng đầu lâu trắng 64×64 cho huy hiệu màn khó (font Baloo 2 không có ký tự đầu lâu).</summary>
+        public static Sprite Skull
+        {
+            get
+            {
+                if (_skull != null) return _skull;
+                const int size = 64;
+                Texture2D tex = NewTexture(size, size, "FeelSkull");
+                Color32[] px = new Color32[size * size];
+
+                for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    float u = (x + 0.5f) / size;
+                    float v = (y + 0.5f) / size;
+
+                    float cranium = CircleSdf(u, v, 0.5f, 0.58f, 0.33f);
+                    float jaw = SegmentSdf(u, v, 0.38f, 0.25f, 0.62f, 0.25f, 0.11f);
+                    float cheek = SegmentSdf(u, v, 0.38f, 0.36f, 0.62f, 0.36f, 0.14f);
+                    float body = Mathf.Min(cranium, Mathf.Min(jaw, cheek));
+
+                    float leftEye = CircleSdf(u, v, 0.365f, 0.55f, 0.092f);
+                    float rightEye = CircleSdf(u, v, 0.635f, 0.55f, 0.092f);
+                    float nose = CircleSdf(u, v, 0.5f, 0.39f, 0.044f);
+                    float toothLeft = CircleSdf(u, v, 0.44f, 0.14f, 0.032f);
+                    float toothRight = CircleSdf(u, v, 0.56f, 0.14f, 0.032f);
+
+                    float cutout = Mathf.Min(Mathf.Min(leftEye, rightEye), Mathf.Min(nose, Mathf.Min(toothLeft, toothRight)));
+                    float d = Mathf.Max(body, -cutout);
+                    float alpha = Mathf.Clamp01(0.5f - ((d * size) / 1.4f));
+                    px[(y * size) + x] = new Color32(255, 255, 255, (byte)(alpha * 255f));
+                }
+
+                tex.SetPixels32(px);
+                tex.Apply();
+                _skull = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
+                _skull.name = "FeelSkull";
+                return _skull;
+            }
+        }
+
+        private static float CircleSdf(float px, float py, float cx, float cy, float radius)
+        {
+            float dx = px - cx;
+            float dy = py - cy;
+            return Mathf.Sqrt((dx * dx) + (dy * dy)) - radius;
+        }
+
+        private static float HandPointerSdf(float u, float v)
+        {
+            // Ngón trỏ thẳng lên (đầu ngón tại (0.34, 0.86)).
+            float indexFinger = SegmentSdf(u, v, 0.34f, 0.46f, 0.34f, 0.85f, 0.075f);
+            // Ngón giữa, áp út, út gập xuống bên phải.
+            float middleFinger = SegmentSdf(u, v, 0.49f, 0.44f, 0.49f, 0.58f, 0.07f);
+            float ringFinger = SegmentSdf(u, v, 0.63f, 0.41f, 0.63f, 0.53f, 0.068f);
+            float pinkyFinger = SegmentSdf(u, v, 0.76f, 0.36f, 0.76f, 0.47f, 0.064f);
+            // Ngón cái hơi chếch sang trái.
+            float thumb = SegmentSdf(u, v, 0.28f, 0.33f, 0.16f, 0.44f, 0.068f);
+            // Lòng bàn tay + cổ tay phía dưới.
+            float palm = SegmentSdf(u, v, 0.36f, 0.31f, 0.68f, 0.31f, 0.17f);
+            float wrist = SegmentSdf(u, v, 0.46f, 0.16f, 0.60f, 0.16f, 0.12f);
+
+            float d = Mathf.Min(indexFinger, middleFinger);
+            d = Mathf.Min(d, ringFinger);
+            d = Mathf.Min(d, pinkyFinger);
+            d = Mathf.Min(d, thumb);
+            d = Mathf.Min(d, palm);
+            d = Mathf.Min(d, wrist);
+            return d;
+        }
+
+        private static float SegmentSdf(float px, float py, float ax, float ay, float bx, float by, float radius)
+        {
+            float pax = px - ax;
+            float pay = py - ay;
+            float bax = bx - ax;
+            float bay = by - ay;
+            float denom = (bax * bax) + (bay * bay);
+            float h = denom > 1e-6f ? Mathf.Clamp01(((pax * bax) + (pay * bay)) / denom) : 0f;
+            float dx = pax - (bax * h);
+            float dy = pay - (bay * h);
+            return Mathf.Sqrt((dx * dx) + (dy * dy)) - radius;
         }
 
         private static Texture2D NewTexture(int w, int h, string name)

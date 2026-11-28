@@ -1,0 +1,1261 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace GeckoGo.Features.Gameplay
+{
+    /// <summary>
+    /// Hiển thị bảng tắc kè trên mặt phẳng XZ: ô sàn không phải tường, viền trắng bao quanh (tùy chọn),
+    /// các lỗ màu và các con tắc kè. Toàn bộ object lặp lại được tạo từ template và tái dùng bằng pool.
+    /// </summary>
+    public class BoardView : MonoBehaviour
+    {
+        /// <summary>Độ cao tâm ô sàn bảng (quy ước mặt bàn y = 0).</summary>
+        public const float TileY = 0.05f;
+
+        /// <summary>Mặt trên tấm sàn (lộ ra thành đường kẻ giữa các ô): dưới tường để ô tường trong lưới che được nó.</summary>
+        private const float FloorPlateTopY = -0.15f;
+
+        /// <summary>Chiều cao mesh tường TileFace theo đơn vị ô (mặt trên y = 0.5).</summary>
+        private const float WallTileHeight = 0.5f;
+        private const float WallRiseInCells = 0.62f;
+        private const float PictureCornerRadiusInWallWidths = 1.3f;
+
+        /// <summary>Độ cao tâm lỗ trên bảng.</summary>
+        public const float HoleY = 0.12f;
+
+        /// <summary>Độ cao tâm các đốt tắc kè trên bảng.</summary>
+        public const float GeckoY = 0.25f;
+
+        private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+        private static readonly int ShadowStrengthId = Shader.PropertyToID("_ToyShadowStrength");
+
+        private const float TileScaleRatio = 0.94f;
+        private const float TileThickness = 0.5f;
+        private const float FloorPlateThickness = 0.02f;
+        private const float BorderThicknessRatio = 0.2f;
+        private const int PlinthCornerSegments = 4;
+        private const float MinPlinthHeight = 0.01f;
+        private const float ShadowYOffset = 0.02f;
+
+        [SerializeField] private Transform container;
+        [SerializeField] private Renderer tileTemplate;
+        [SerializeField] private HoleView holeTemplate;
+        [SerializeField] private GeckoView geckoTemplate;
+        [SerializeField] private Transform borderTemplate;
+        [SerializeField] private WallTileSet wallTiles;
+        [SerializeField] private MeshFilter wallTemplate;
+        [Tooltip("Mẫu tường riêng cho khung tranh (material khác màu tường bàn cờ). Trống thì dùng wallTemplate.")]
+        [SerializeField] private MeshFilter pictureWallTemplate;
+        [SerializeField] private Transform floorPlate;
+        [SerializeField] private Renderer floorPlateRenderer;
+
+        [Header("Plinth & Shadow")]
+        [Tooltip("MeshFilter con hiển thị bệ đá 3D dưới bàn cờ (để trống nếu không dùng).")]
+        [SerializeField] private MeshFilter plinthMeshFilter;
+        [Tooltip("Lề bệ đá mở rộng thêm ngoài vòng tường bao ngoài (tính theo số ô).")]
+        [SerializeField, Min(0f)] private float plinthMargin = 0.12f;
+        [Tooltip("Bán kính bo góc của bệ đá (tính theo số ô).")]
+        [SerializeField, Min(0f)] private float plinthCornerRadius = 0.45f;
+        [Tooltip("Độ thụt mặt trên bệ đá thấp hơn mặt sàn (đơn vị thế giới) để tránh z-fighting với đáy tường / sàn.")]
+        [SerializeField, Min(0f)] private float plinthTopInset = 0.02f;
+        [Tooltip("Độ sâu đáy bệ đá thấp hơn mặt sàn (tính theo số ô) để lộ rõ mặt bên khối đá từ camera nghiêng.")]
+        [SerializeField, Min(0f)] private float plinthDepth = 0.55f;
+        [Tooltip("Quad nằm ngang trên mặt phẳng XZ hiển thị bóng đổ mềm dưới bàn cờ (để trống nếu không dùng).")]
+        [SerializeField] private Transform boardShadow;
+        [Tooltip("Tỉ lệ phóng cỡ bóng đổ so với kích thước bệ đá.")]
+        [SerializeField, Min(0f)] private float shadowScale = 1.18f;
+        [Tooltip("Độ lệch bóng đổ về phía dưới màn hình (-Z), tính theo số ô.")]
+        [SerializeField] private float shadowOffset = 0.35f;
+
+        [Header("Colors")]
+        [SerializeField] private Color tileColor = new Color(133f / 255f, 161f / 255f, 183f / 255f, 1f);
+        [Tooltip("Màu ô xen kẽ kiểu bàn cờ (ô có R + C lẻ). Đặt trùng tileColor nếu muốn một màu.")]
+        [SerializeField] private Color tileColorAlt = new Color(133f / 255f, 161f / 255f, 183f / 255f, 1f);
+
+        [Tooltip("Màu ô sàn dưới con tắc kè đang được kéo (giống Gecko Out: các ô nó chiếm sáng lên).")]
+        [SerializeField] private Color dragHighlightColor = new Color(160f / 255f, 192f / 255f, 222f / 255f, 1f);
+
+        private const float TileShadowStrength = 0.38f;
+        [SerializeField] private Color floorLineColor = new Color(147f / 255f, 175f / 255f, 198f / 255f, 1f);
+
+        private readonly List<Renderer> _tilePool = new List<Renderer>();
+        private Gecko _highlightGecko;
+        private readonly List<Cell> _activeTileCells = new List<Cell>();
+        private readonly List<Transform> _borderPool = new List<Transform>();
+        private readonly List<MeshFilter> _wallPool = new List<MeshFilter>();
+        private Mesh _pictureWallCorner;
+        private Mesh _plinthMesh;
+        private readonly List<HoleView> _holePool = new List<HoleView>();
+        private readonly List<GeckoView> _geckoPool = new List<GeckoView>();
+
+        private MaterialPropertyBlock _propertyBlock;
+        private BoardModel _board;
+        private Color[] _palette;
+        private GameplayLayout _layout;
+        private BoardGeometry.Metrics _metrics;
+        private int _activeHoleCount;
+        private int _activeGeckoCount;
+        private Action<Gecko, ExitInfo> _onGeckoExitComplete;
+
+        /// <summary>Số tắc kè đang chui vào từng lỗ (theo id): lỗ giữ nguyên hình tới khi tắc kè chui hết rồi mới cập nhật / biến mất.</summary>
+        private readonly Dictionary<int, int> _holesReceiving = new Dictionary<int, int>();
+
+        /// <summary>Độ dài cạnh mỗi ô bảng hiện tại (đơn vị thế giới).</summary>
+        public float CellSize => _metrics.CellSize;
+
+        private float WallHeight => TileY - FloorPlateTopY + (WallRiseInCells * CellSize);
+
+        /// <summary>Thông số hình học hiện tại của lưới bảng.</summary>
+        public BoardGeometry.Metrics Metrics => _metrics;
+
+        /// <summary>Model bảng hiện đang được hiển thị.</summary>
+        public BoardModel Board => _board;
+
+        /// <summary>
+        /// Đúng nếu bất kỳ tắc kè nào trên bảng đang chạy hoạt ảnh (bước đi, chui vào lỗ, rung, nhấc).
+        /// </summary>
+        public bool IsAnimating
+        {
+            get
+            {
+                for (int i = 0; i < _activeGeckoCount; i++)
+                {
+                    GeckoView view = _geckoPool[i];
+                    if (view != null && view.IsAnimating)
+                    {
+                        return true;
+                    }
+                }
+
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// Phát ra khi hoạt ảnh chui vào lỗ của một đoạn tắc kè đã kết thúc (để controller cho bay lên khay).
+        /// </summary>
+        public event Action<Gecko, ExitInfo> GeckoExitedVisual;
+
+        /// <summary>
+        /// Dựng hiển thị cho bảng mới; có thể gọi lại nhiều lần khi chuyển màn (tự dọn và tái dùng pool).
+        /// </summary>
+        public void Init(BoardModel board, Color[] palette, GameplayLayout layout)
+        {
+            if (_onGeckoExitComplete == null)
+            {
+                _onGeckoExitComplete = HandleGeckoExitVisualComplete;
+            }
+
+            _holesReceiving.Clear();
+            _highlightGecko = null;
+
+            DeactivateChildTemplate(tileTemplate);
+            DeactivateChildTemplate(borderTemplate);
+            DeactivateChildTemplate(wallTemplate);
+            DeactivateChildTemplate(pictureWallTemplate);
+            DeactivateChildTemplate(holeTemplate);
+            DeactivateChildTemplate(geckoTemplate);
+
+            Unsubscribe();
+            ClearVisuals();
+
+            _board = board;
+            _palette = palette;
+            _layout = layout;
+
+            if (_board == null)
+            {
+                return;
+            }
+
+            _board.GeckoAdded += HandleGeckoAdded;
+            _board.GeckoMoved += HandleGeckoMoved;
+            _board.GeckoExited += HandleGeckoExited;
+            _board.GeckoChanged += HandleGeckoChanged;
+            _board.TurnAdvanced += HandleTurnAdvanced;
+
+            if (_layout != null)
+            {
+                _layout.Changed += HandleLayoutChanged;
+            }
+
+            RecomputeMetrics();
+            UpdateFloorPlate();
+            BuildTiles();
+            BuildWallsOrBorders();
+            UpdatePlinthAndShadow();
+            BuildHoles();
+            BuildGeckos();
+        }
+
+        /// <summary>Chuyển tọa độ ô lưới sang tọa độ thế giới tâm ô ở độ cao <paramref name="y"/>.</summary>
+        public Vector3 CellToWorld(Cell c, float y = 0f)
+        {
+            return BoardGeometry.CellToWorld(_metrics, c, y);
+        }
+
+        /// <summary>Chuyển tọa độ thế giới XZ sang ô lưới; trả về <c>false</c> nếu nằm ngoài bảng.</summary>
+        public bool TryWorldToCell(Vector3 world, out Cell c)
+        {
+            return BoardGeometry.TryWorldToCell(_metrics, world, out c);
+        }
+
+        /// <summary>Chuyển tọa độ thế giới XZ sang ô lưới gần nhất trong biên bảng.</summary>
+        public bool TryWorldToClampedCell(Vector3 world, out Cell c)
+        {
+            return BoardGeometry.TryWorldToClampedCell(_metrics, world, out c);
+        }
+
+        /// <summary>Lấy <see cref="GeckoView"/> theo mã <paramref name="geckoId"/> (O(1), không cấp phát).</summary>
+        public GeckoView GetGeckoView(int geckoId)
+        {
+            if (geckoId < 0 || geckoId >= _activeGeckoCount)
+            {
+                return null;
+            }
+
+            return _geckoPool[geckoId];
+        }
+
+        /// <summary>Lấy <see cref="HoleView"/> theo mã <paramref name="holeId"/> (O(1), không cấp phát).</summary>
+        public HoleView GetHoleView(int holeId)
+        {
+            if (holeId < 0 || holeId >= _activeHoleCount)
+            {
+                return null;
+            }
+
+            return _holePool[holeId];
+        }
+
+        /// <summary>Chuyển một điểm thế giới sang tọa độ cục bộ trong <c>container</c> của bảng.</summary>
+        internal Vector3 WorldToContainerLocal(Vector3 worldPos)
+        {
+            Transform target = GetContainer();
+            return target.InverseTransformPoint(worldPos);
+        }
+
+        private void OnDestroy()
+        {
+            Unsubscribe();
+            ClearVisuals();
+            DestroyProceduralMesh(ref _plinthMesh, plinthMeshFilter);
+            DestroyProceduralMesh(ref _pictureWallCorner, null);
+        }
+
+        private void Unsubscribe()
+        {
+            if (_board != null)
+            {
+                _board.GeckoAdded -= HandleGeckoAdded;
+                _board.GeckoMoved -= HandleGeckoMoved;
+                _board.GeckoExited -= HandleGeckoExited;
+                _board.GeckoChanged -= HandleGeckoChanged;
+                _board.TurnAdvanced -= HandleTurnAdvanced;
+            }
+
+            if (_layout != null)
+            {
+                _layout.Changed -= HandleLayoutChanged;
+            }
+        }
+
+        private void ClearVisuals()
+        {
+            _activeTileCells.Clear();
+            for (int i = 0; i < _tilePool.Count; i++)
+            {
+                if (_tilePool[i] != null)
+                {
+                    _tilePool[i].gameObject.SetActive(false);
+                }
+            }
+
+            HideBorderPool();
+            HideWallPool();
+
+            if (floorPlate != null)
+            {
+                floorPlate.gameObject.SetActive(false);
+            }
+
+            if (plinthMeshFilter != null)
+            {
+                plinthMeshFilter.gameObject.SetActive(false);
+            }
+
+            if (boardShadow != null)
+            {
+                boardShadow.gameObject.SetActive(false);
+            }
+
+            for (int i = 0; i < _holePool.Count; i++)
+            {
+                if (_holePool[i] != null)
+                {
+                    _holePool[i].gameObject.SetActive(false);
+                }
+            }
+
+            for (int i = 0; i < _geckoPool.Count; i++)
+            {
+                GeckoView view = _geckoPool[i];
+                if (view != null)
+                {
+                    view.KillAllTweens();
+                    view.gameObject.SetActive(false);
+                }
+            }
+
+            _activeHoleCount = 0;
+            _activeGeckoCount = 0;
+        }
+
+        private void RecomputeMetrics()
+        {
+            Rect boardRect = _layout != null
+                ? _layout.Current.Board
+                : LayoutMath.Compute(LayoutMath.DesignWidth / LayoutMath.DesignHeight).Board;
+
+            _metrics = BoardGeometry.Compute(boardRect, _board.Rows, _board.Cols);
+        }
+
+        private void BuildTiles()
+        {
+            _activeTileCells.Clear();
+            if (tileTemplate == null)
+            {
+                return;
+            }
+
+            Transform parent = GetContainer();
+            int tileIndex = 0;
+
+            for (int r = 0; r < _board.Rows; r++)
+            {
+                for (int c = 0; c < _board.Cols; c++)
+                {
+                    Cell cell = new Cell(r, c);
+                    if (_board.IsWall(cell))
+                    {
+                        continue;
+                    }
+
+                    Renderer tile = GetOrCreateTile(tileIndex, parent);
+                    tile.gameObject.SetActive(true);
+                    PlaceTile(tile, cell);
+                    ApplyColor(tile, TileColorFor(cell), TileShadowStrength);
+                    _activeTileCells.Add(cell);
+                    tileIndex++;
+                }
+            }
+
+            for (int i = tileIndex; i < _tilePool.Count; i++)
+            {
+                if (_tilePool[i] != null)
+                {
+                    _tilePool[i].gameObject.SetActive(false);
+                }
+            }
+        }
+
+        private void PlaceTile(Renderer tile, Cell cell)
+        {
+            float tileSize = _metrics.CellSize * TileScaleRatio;
+            Transform tileTransform = tile.transform;
+            tileTransform.localPosition = WorldToContainerLocal(CellToWorld(cell, TileY));
+            tileTransform.localRotation = Quaternion.identity;
+            tileTransform.localScale = new Vector3(tileSize, TileThickness, tileSize);
+        }
+
+        private void UpdateFloorPlate()
+        {
+            if (floorPlate == null)
+            {
+                return;
+            }
+
+            Rect gridRect = _metrics.GridRect;
+            if (gridRect.width <= 0f || gridRect.height <= 0f)
+            {
+                floorPlate.gameObject.SetActive(false);
+                return;
+            }
+
+            floorPlate.gameObject.SetActive(true);
+            floorPlate.position = new Vector3(
+                gridRect.center.x,
+                FloorPlateTopY - (FloorPlateThickness * 0.5f),
+                gridRect.center.y);
+            floorPlate.localRotation = Quaternion.identity;
+            floorPlate.localScale = new Vector3(gridRect.width, FloorPlateThickness, gridRect.height);
+            ApplyColor(floorPlateRenderer, floorLineColor, TileShadowStrength);
+        }
+
+        private void BuildWallsOrBorders()
+        {
+            if (wallTiles != null && wallTemplate != null)
+            {
+                HideBorderPool();
+                BuildWalls();
+                return;
+            }
+
+            HideWallPool();
+            BuildBorders();
+        }
+
+        private void BuildWalls()
+        {
+            Transform parent = GetContainer();
+            int rows = _board.Rows;
+            int cols = _board.Cols;
+            int wallIndex = 0;
+            float wallScaleY = WallHeight / WallTileHeight;
+            float perimeterWidth = BoardGeometry.ComputePerimeterWidth(CellSize);
+            float perimeterOffset = (CellSize - perimeterWidth) * 0.5f;
+
+            // Duyệt thêm 1 vòng tường bao quanh lưới (-1..Rows, -1..Cols), giữ kín đủ 4 góc ngoài để đặt trên bệ đá.
+            for (int r = -1; r <= rows; r++)
+            {
+                for (int c = -1; c <= cols; c++)
+                {
+                    Cell cell = new Cell(r, c);
+                    bool inBounds = _board.InBounds(cell);
+                    if (inBounds && !_board.IsWall(cell))
+                    {
+                        continue;
+                    }
+
+                    int mask = ComputeWallMask(r, c);
+                    if (!TryResolveWallTile(mask, out Mesh wallMesh, out Quaternion wallRotation))
+                    {
+                        continue;
+                    }
+
+                    Vector3 position = CellToWorld(cell, FloorPlateTopY);
+                    float width = CellSize;
+                    float depth = CellSize;
+                    if (c < 0 || c >= cols)
+                    {
+                        width = perimeterWidth;
+                        position.x += c < 0 ? perimeterOffset : -perimeterOffset;
+                    }
+
+                    if (r < 0 || r >= rows)
+                    {
+                        depth = perimeterWidth;
+                        position.z += r < 0 ? -perimeterOffset : perimeterOffset;
+                    }
+
+                    // Thu phần tường nằm ngoài lưới về trong lề, giữ nguyên cạnh tiếp giáp với ô chơi.
+                    MeshFilter wall = GetOrCreateWall(_wallPool, wallIndex, parent);
+                    PlaceWall(wall, wallMesh, wallRotation, position, new Vector3(width, wallScaleY, depth));
+                    wallIndex++;
+                }
+            }
+
+            for (int i = wallIndex; i < _wallPool.Count; i++)
+            {
+                if (_wallPool[i] != null)
+                {
+                    _wallPool[i].gameObject.SetActive(false);
+                }
+            }
+        }
+
+        private bool TryResolveWallTile(int mask, out Mesh wallMesh, out Quaternion wallRotation)
+        {
+            if (wallTiles.TryGet(mask, out wallMesh, out wallRotation))
+            {
+                return true;
+            }
+
+            // Dự phòng nếu bộ WallTileSet chưa bake ô kín 8 phía (FullMask): thử mask 4 cạnh kín gần nhất.
+            if (mask == WallTileMath.FullMask)
+            {
+                if (wallTiles.TryGet(WallTileMath.FullMask & ~WallTileMath.BitNE, out wallMesh, out wallRotation))
+                {
+                    return true;
+                }
+
+                if (wallTiles.TryGet(
+                    WallTileMath.BitN | WallTileMath.BitE | WallTileMath.BitS | WallTileMath.BitW,
+                    out wallMesh,
+                    out wallRotation))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private void UpdatePlinthAndShadow()
+        {
+            if (plinthMeshFilter == null && boardShadow == null)
+            {
+                return;
+            }
+
+            Rect plinthRect = BoardGeometry.ComputePlinthRect(_metrics, plinthMargin);
+            float safeDepthWorld = Mathf.Max(0f, plinthDepth) * CellSize;
+            float plinthBottomY = FloorPlateTopY - safeDepthWorld;
+
+            if (plinthMeshFilter != null)
+            {
+                if (plinthRect.width <= 0f || plinthRect.height <= 0f)
+                {
+                    plinthMeshFilter.gameObject.SetActive(false);
+                }
+                else
+                {
+                    EnsureProceduralMesh(ref _plinthMesh, plinthMeshFilter, "BoardPlinthMesh");
+
+                    float safeTopInset = Mathf.Max(0f, plinthTopInset);
+                    // Bệ là khối đặc: mặt trên phải nằm DƯỚI sàn (tường đứng trên sàn), nếu không sẽ che kín ô chơi.
+                    // Chỉ phần lề ngoài vòng tường (plinthMargin) và mặt bên lộ ra thành gờ đá.
+                    float plinthTopY = FloorPlateTopY - safeTopInset;
+                    float plinthHeight = Mathf.Max(MinPlinthHeight, plinthTopY - plinthBottomY);
+                    float cornerRadiusWorld = Mathf.Max(0f, plinthCornerRadius) * CellSize;
+
+                    ProceduralMeshes.FillRoundedBox(
+                        _plinthMesh,
+                        new Vector3(plinthRect.width, plinthHeight, plinthRect.height),
+                        cornerRadiusWorld,
+                        PlinthCornerSegments,
+                        bottomFace: false);
+
+                    Transform plinthTransform = plinthMeshFilter.transform;
+                    Vector3 plinthWorldPos = new Vector3(plinthRect.center.x, plinthBottomY, plinthRect.center.y);
+                    plinthTransform.localPosition = plinthTransform.parent != null
+                        ? plinthTransform.parent.InverseTransformPoint(plinthWorldPos)
+                        : plinthWorldPos;
+                    plinthTransform.localRotation = Quaternion.identity;
+                    plinthTransform.localScale = Vector3.one;
+                    plinthMeshFilter.gameObject.SetActive(true);
+                }
+            }
+
+            if (boardShadow != null)
+            {
+                if (plinthRect.width <= 0f || plinthRect.height <= 0f || shadowScale <= 0f)
+                {
+                    boardShadow.gameObject.SetActive(false);
+                }
+                else
+                {
+                    Rect shadowRect = BoardGeometry.ComputeShadowRect(plinthRect, shadowScale, shadowOffset * CellSize);
+                    float shadowBaseY = plinthMeshFilter != null ? plinthBottomY : FloorPlateTopY;
+                    Vector3 shadowWorldPos = new Vector3(
+                        shadowRect.center.x,
+                        shadowBaseY - ShadowYOffset,
+                        shadowRect.center.y);
+
+                    boardShadow.localPosition = boardShadow.parent != null
+                        ? boardShadow.parent.InverseTransformPoint(shadowWorldPos)
+                        : shadowWorldPos;
+                    // Quad của Unity nằm trên mặt XY nên xoay +90° quanh X để nằm trên mặt XZ hướng mặt lên (+Y).
+                    boardShadow.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                    boardShadow.localScale = new Vector3(shadowRect.width, shadowRect.height, 1f);
+                    boardShadow.gameObject.SetActive(true);
+                }
+            }
+        }
+
+        /// <summary>Dùng cùng bộ tường của bàn để bao quanh tranh và khay.</summary>
+        internal bool TryBuildPictureWalls(
+            Rect opening, float thickness, float baseY, Transform parent, List<MeshFilter> pool)
+        {
+            float cornerRadius = thickness * PictureCornerRadiusInWallWidths;
+            float straightWidth = opening.width - (2f * cornerRadius);
+            float straightDepth = opening.height - (2f * cornerRadius);
+            if (wallTiles == null || wallTemplate == null || thickness <= 0f
+                || straightWidth <= 0f || straightDepth <= 0f
+                || !wallTiles.TryGet(WallTileMath.FullMask & ~WallTileMath.BitW,
+                    out Mesh straightTile, out Quaternion sourceRotation))
+            {
+                return false;
+            }
+
+            if (_pictureWallCorner == null)
+            {
+                _pictureWallCorner = ProceduralMeshes.BendWallTileCorner(
+                    straightTile, sourceRotation, PictureCornerRadiusInWallWidths);
+            }
+
+            float halfThickness = thickness * 0.5f;
+            float scaleY = WallHeight / WallTileHeight;
+            Vector3 center = new Vector3(opening.center.x, baseY, opening.center.y);
+            for (int i = 0; i < 4; i++)
+            {
+                Quaternion rotation = Quaternion.Euler(0f, 90f * i, 0f);
+                Vector3 outward = rotation * Vector3.right;
+                bool alongX = (i & 1) == 0;
+                float halfExtent = (alongX ? opening.width : opening.height) * 0.5f;
+                Vector3 sideSize = alongX
+                    ? new Vector3(thickness, scaleY, straightDepth)
+                    : new Vector3(straightWidth, scaleY, thickness);
+                MeshFilter side = GetOrCreateWall(pool, i * 2, parent, PictureWallSource);
+                PlaceWall(side, straightTile, rotation * sourceRotation,
+                    center + (outward * (halfExtent + halfThickness)), sideSize);
+
+                Vector3 diagonal = rotation * (Vector3.right + Vector3.forward);
+                Vector3 cornerCenter = center + new Vector3(
+                    diagonal.x * straightWidth * 0.5f, 0f, diagonal.z * straightDepth * 0.5f);
+                MeshFilter corner = GetOrCreateWall(pool, (i * 2) + 1, parent, PictureWallSource);
+                PlaceWall(corner, _pictureWallCorner, rotation, cornerCenter,
+                    new Vector3(thickness, scaleY, thickness));
+            }
+
+            return true;
+        }
+
+        private static void PlaceWall(MeshFilter wall, Mesh mesh, Quaternion rotation, Vector3 worldPosition, Vector3 size)
+        {
+            Transform wallTransform = wall.transform;
+            bool swapsAxes = Mathf.Abs((rotation * Vector3.right).z) > 0.5f;
+            wall.sharedMesh = mesh;
+            wallTransform.localPosition = wallTransform.parent.InverseTransformPoint(worldPosition);
+            wallTransform.localRotation = rotation;
+            wallTransform.localScale = swapsAxes ? new Vector3(size.z, size.y, size.x) : size;
+            wall.gameObject.SetActive(true);
+        }
+
+        private int ComputeWallMask(int r, int c)
+        {
+            return WallTileMath.BuildMask(
+                IsEmptyOrWall(r - 1, c),
+                IsEmptyOrWall(r, c + 1),
+                IsEmptyOrWall(r + 1, c),
+                IsEmptyOrWall(r, c - 1),
+                IsEmptyOrWall(r - 1, c + 1),
+                IsEmptyOrWall(r + 1, c + 1),
+                IsEmptyOrWall(r + 1, c - 1),
+                IsEmptyOrWall(r - 1, c - 1));
+        }
+
+        private void HideBorderPool()
+        {
+            for (int i = 0; i < _borderPool.Count; i++)
+            {
+                if (_borderPool[i] != null)
+                {
+                    _borderPool[i].gameObject.SetActive(false);
+                }
+            }
+        }
+
+        private void HideWallPool()
+        {
+            for (int i = 0; i < _wallPool.Count; i++)
+            {
+                if (_wallPool[i] != null)
+                {
+                    _wallPool[i].gameObject.SetActive(false);
+                }
+            }
+        }
+
+        private void BuildBorders()
+        {
+            if (borderTemplate == null)
+            {
+                return;
+            }
+
+            Transform parent = GetContainer();
+            float cellSize = _metrics.CellSize;
+            float halfCell = cellSize * 0.5f;
+            float thick = cellSize * BorderThicknessRatio;
+            float halfThick = thick * 0.5f;
+            float span = cellSize + (thick * 2f);
+            float wallHeight = WallHeight;
+            int borderIndex = 0;
+
+            for (int r = 0; r < _board.Rows; r++)
+            {
+                for (int c = 0; c < _board.Cols; c++)
+                {
+                    Cell cell = new Cell(r, c);
+                    if (_board.IsWall(cell))
+                    {
+                        continue;
+                    }
+
+                    Vector3 center = CellToWorld(cell, FloorPlateTopY);
+
+                    // Mép trên (+Z) ứng với hàng r - 1.
+                    if (IsEmptyOrWall(r - 1, c))
+                    {
+                        PlaceBorder(
+                            ref borderIndex,
+                            parent,
+                            new Vector3(center.x, center.y, center.z + halfCell + halfThick),
+                            new Vector3(span, wallHeight, thick));
+                    }
+
+                    // Mép dưới (-Z) ứng với hàng r + 1.
+                    if (IsEmptyOrWall(r + 1, c))
+                    {
+                        PlaceBorder(
+                            ref borderIndex,
+                            parent,
+                            new Vector3(center.x, center.y, center.z - halfCell - halfThick),
+                            new Vector3(span, wallHeight, thick));
+                    }
+
+                    // Mép trái (-X) ứng với cột c - 1.
+                    if (IsEmptyOrWall(r, c - 1))
+                    {
+                        PlaceBorder(
+                            ref borderIndex,
+                            parent,
+                            new Vector3(center.x - halfCell - halfThick, center.y, center.z),
+                            new Vector3(thick, wallHeight, span));
+                    }
+
+                    // Mép phải (+X) ứng với cột c + 1.
+                    if (IsEmptyOrWall(r, c + 1))
+                    {
+                        PlaceBorder(
+                            ref borderIndex,
+                            parent,
+                            new Vector3(center.x + halfCell + halfThick, center.y, center.z),
+                            new Vector3(thick, wallHeight, span));
+                    }
+                }
+            }
+
+            for (int i = borderIndex; i < _borderPool.Count; i++)
+            {
+                if (_borderPool[i] != null)
+                {
+                    _borderPool[i].gameObject.SetActive(false);
+                }
+            }
+        }
+
+        private bool IsEmptyOrWall(int r, int c)
+        {
+            Cell neighbor = new Cell(r, c);
+            return !_board.InBounds(neighbor) || _board.IsWall(neighbor);
+        }
+
+        private void PlaceBorder(ref int borderIndex, Transform parent, Vector3 worldPos, Vector3 scale)
+        {
+            Transform piece = GetOrCreateBorder(borderIndex, parent);
+            piece.gameObject.SetActive(true);
+            piece.localPosition = WorldToContainerLocal(worldPos);
+            piece.localRotation = Quaternion.identity;
+            piece.localScale = scale;
+            borderIndex++;
+        }
+
+        private void BuildHoles()
+        {
+            _activeHoleCount = 0;
+            if (holeTemplate == null)
+            {
+                return;
+            }
+
+            Transform parent = GetContainer();
+            IReadOnlyList<Hole> holes = _board.Holes;
+            _activeHoleCount = holes.Count;
+
+            for (int i = 0; i < holes.Count; i++)
+            {
+                Hole hole = holes[i];
+                HoleView view = GetOrCreateHole(i, parent);
+                view.ResetView();
+                PlaceHole(view, hole);
+                RefreshHoleState(hole, view);
+            }
+
+            for (int i = holes.Count; i < _holePool.Count; i++)
+            {
+                if (_holePool[i] != null)
+                {
+                    _holePool[i].gameObject.SetActive(false);
+                }
+            }
+        }
+
+        private void PlaceHole(HoleView view, Hole hole)
+        {
+            Transform holeTransform = view.transform;
+            holeTransform.localPosition = WorldToContainerLocal(CellToWorld(hole.Cell, HoleY));
+            holeTransform.localRotation = Quaternion.identity;
+            holeTransform.localScale = Vector3.one * _metrics.CellSize;
+        }
+
+        private void RefreshHoleState(Hole hole, HoleView view)
+        {
+            if (hole == null || view == null)
+            {
+                return;
+            }
+
+            if (_holesReceiving.TryGetValue(hole.Id, out int receiving) && receiving > 0)
+            {
+                return;
+            }
+
+            if (view.IsBusy)
+            {
+                return;
+            }
+
+            if (hole.IsGone)
+            {
+                view.SetGone(true);
+                return;
+            }
+
+            view.SetGone(false);
+            view.SetColor(ResolvePaletteColor(hole.CurrentColor));
+            view.SetUsed(hole.Kind == HoleKind.Permanent && hole.IsUsed);
+        }
+
+        private void RefreshHoleById(int holeId)
+        {
+            if (_board != null && holeId >= 0 && holeId < _board.Holes.Count)
+            {
+                RefreshHoleState(_board.Holes[holeId], GetHoleView(holeId));
+            }
+        }
+
+        private void RefreshAllHoles()
+        {
+            if (_board == null)
+            {
+                return;
+            }
+
+            IReadOnlyList<Hole> holes = _board.Holes;
+            int count = Mathf.Min(holes.Count, _activeHoleCount);
+            for (int i = 0; i < count; i++)
+            {
+                RefreshHoleState(holes[i], _holePool[i]);
+            }
+        }
+
+        private void BuildGeckos()
+        {
+            _activeGeckoCount = 0;
+            if (geckoTemplate == null)
+            {
+                return;
+            }
+
+            Transform parent = GetContainer();
+            IReadOnlyList<Gecko> geckos = _board.Geckos;
+            _activeGeckoCount = geckos.Count;
+
+            for (int i = 0; i < geckos.Count; i++)
+            {
+                GeckoView view = GetOrCreateGecko(i, parent);
+                view.Init(geckos[i], _palette, this);
+            }
+
+            for (int i = geckos.Count; i < _geckoPool.Count; i++)
+            {
+                GeckoView view = _geckoPool[i];
+                if (view != null)
+                {
+                    view.KillAllTweens();
+                    view.gameObject.SetActive(false);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Làm sáng các ô đang bị <paramref name="gecko"/> chiếm (con đang kéo); <c>null</c> để tắt.
+        /// Tự cập nhật mỗi khi tắc kè đó bước sang ô mới.
+        /// </summary>
+        public void SetHighlightedGecko(Gecko gecko)
+        {
+            if (_highlightGecko == gecko)
+            {
+                return;
+            }
+
+            _highlightGecko = gecko;
+            RefreshTileColors();
+        }
+
+        private Color TileColorFor(Cell cell)
+        {
+            if (_highlightGecko != null && !_highlightGecko.IsGone && _board != null && _board.GeckoIdAt(cell) == _highlightGecko.Id)
+            {
+                return dragHighlightColor;
+            }
+
+            return ((cell.R + cell.C) & 1) == 0 ? tileColor : tileColorAlt;
+        }
+
+        private void RefreshTileColors()
+        {
+            int count = Mathf.Min(_activeTileCells.Count, _tilePool.Count);
+            for (int i = 0; i < count; i++)
+            {
+                if (_tilePool[i] != null)
+                {
+                    ApplyColor(_tilePool[i], TileColorFor(_activeTileCells[i]), TileShadowStrength);
+                }
+            }
+        }
+
+        private void HandleGeckoAdded(Gecko gecko)
+        {
+            if (_board == null || gecko == null || geckoTemplate == null)
+            {
+                return;
+            }
+
+            int id = gecko.Id;
+            if (id < 0)
+            {
+                return;
+            }
+
+            Transform parent = GetContainer();
+            GeckoView view = GetOrCreateGecko(id, parent);
+            if (id + 1 > _activeGeckoCount)
+            {
+                _activeGeckoCount = id + 1;
+            }
+
+            view.Init(gecko, _palette, this);
+            view.PlaySpawn();
+        }
+
+        private void HandleGeckoChanged(Gecko gecko)
+        {
+            if (_board == null || gecko == null)
+            {
+                return;
+            }
+
+            GeckoView view = GetGeckoView(gecko.Id);
+            if (view == null)
+            {
+                if (!gecko.IsGone && geckoTemplate != null && gecko.Id >= 0)
+                {
+                    Transform parent = GetContainer();
+                    view = GetOrCreateGecko(gecko.Id, parent);
+                    if (gecko.Id + 1 > _activeGeckoCount)
+                    {
+                        _activeGeckoCount = gecko.Id + 1;
+                    }
+
+                    view.Init(gecko, _palette, this);
+                    view.PlaySpawn();
+                }
+
+                return;
+            }
+
+            view.NotifyReplaced();
+        }
+
+        private void HandleGeckoMoved(Gecko gecko, GeckoEnd end)
+        {
+            if (gecko != null && gecko == _highlightGecko)
+            {
+                RefreshTileColors();
+            }
+
+            if (gecko == null)
+            {
+                return;
+            }
+
+            GeckoView view = GetGeckoView(gecko.Id);
+            if (view != null)
+            {
+                view.PlayStep(end);
+            }
+        }
+
+        private void HandleGeckoExited(ExitInfo info)
+        {
+            if (_board == null)
+            {
+                return;
+            }
+
+            Gecko gecko = info.GeckoId >= 0 && info.GeckoId < _board.Geckos.Count
+                ? _board.Geckos[info.GeckoId]
+                : null;
+
+            GeckoView view = GetGeckoView(info.GeckoId);
+            if (view != null)
+            {
+                // Lỗ giữ hình trong lúc tắc kè chui vào; cập nhật khi hoạt ảnh xong (HandleGeckoExitVisualComplete).
+                _holesReceiving.TryGetValue(info.HoleId, out int receiving);
+                _holesReceiving[info.HoleId] = receiving + 1;
+
+                // Như Gecko Out: lòng lỗ nở to khi tắc kè bắt đầu chui.
+                HoleView holeView = GetHoleView(info.HoleId);
+                if (holeView != null)
+                {
+                    holeView.PlayReceive();
+                }
+
+                view.PlayExit(info, _onGeckoExitComplete);
+            }
+            else
+            {
+                RefreshHoleById(info.HoleId);
+                if (gecko != null)
+                {
+                    GeckoExitedVisual?.Invoke(gecko, info);
+                }
+            }
+        }
+
+        private void HandleGeckoExitVisualComplete(Gecko gecko, ExitInfo info)
+        {
+            bool lastReceiver = true;
+            if (_holesReceiving.TryGetValue(info.HoleId, out int receiving))
+            {
+                if (receiving <= 1)
+                {
+                    _holesReceiving.Remove(info.HoleId);
+                }
+                else
+                {
+                    _holesReceiving[info.HoleId] = receiving - 1;
+                    lastReceiver = false;
+                }
+            }
+
+            // Chui hết: bung hạt màu lỗ; lỗ dùng 1 lần thì co lại rồi biến mất, lỗ còn dùng thì lòng thu về rồi cập nhật trạng thái.
+            HoleView holeView = GetHoleView(info.HoleId);
+            Hole hole = _board != null && info.HoleId >= 0 && info.HoleId < _board.Holes.Count ? _board.Holes[info.HoleId] : null;
+            if (holeView != null && hole != null && lastReceiver)
+            {
+                int holeId = info.HoleId;
+                holeView.PlayConsume(hole.IsGone, () => RefreshHoleById(holeId));
+            }
+            else
+            {
+                RefreshHoleById(info.HoleId);
+            }
+
+            if (gecko != null)
+            {
+                GeckoExitedVisual?.Invoke(gecko, info);
+            }
+        }
+
+        private void HandleTurnAdvanced(int turns)
+        {
+            RefreshAllHoles();
+        }
+
+        private void HandleLayoutChanged()
+        {
+            if (_board == null)
+            {
+                return;
+            }
+
+            RecomputeMetrics();
+            UpdateFloorPlate();
+
+            for (int i = 0; i < _activeTileCells.Count; i++)
+            {
+                if (i < _tilePool.Count && _tilePool[i] != null)
+                {
+                    PlaceTile(_tilePool[i], _activeTileCells[i]);
+                }
+            }
+
+            BuildWallsOrBorders();
+            UpdatePlinthAndShadow();
+
+            IReadOnlyList<Hole> holes = _board.Holes;
+            int holeCount = Mathf.Min(holes.Count, _activeHoleCount);
+            for (int i = 0; i < holeCount; i++)
+            {
+                if (_holePool[i] != null)
+                {
+                    PlaceHole(_holePool[i], holes[i]);
+                }
+            }
+
+            for (int i = 0; i < _activeGeckoCount; i++)
+            {
+                if (_geckoPool[i] != null)
+                {
+                    _geckoPool[i].RefreshLayout();
+                }
+            }
+        }
+
+        private Renderer GetOrCreateTile(int index, Transform parent)
+        {
+            while (_tilePool.Count <= index)
+            {
+                Renderer tile = Instantiate(tileTemplate, parent);
+                tile.gameObject.SetActive(false);
+                _tilePool.Add(tile);
+            }
+
+            return _tilePool[index];
+        }
+
+        private Transform GetOrCreateBorder(int index, Transform parent)
+        {
+            while (_borderPool.Count <= index)
+            {
+                Transform border = Instantiate(borderTemplate, parent);
+                border.gameObject.SetActive(false);
+                _borderPool.Add(border);
+            }
+
+            return _borderPool[index];
+        }
+
+        private MeshFilter PictureWallSource => pictureWallTemplate != null ? pictureWallTemplate : wallTemplate;
+
+        private MeshFilter GetOrCreateWall(List<MeshFilter> pool, int index, Transform parent, MeshFilter template = null)
+        {
+            while (pool.Count <= index)
+            {
+                MeshFilter wall = Instantiate(template != null ? template : wallTemplate, parent);
+                wall.gameObject.SetActive(false);
+                pool.Add(wall);
+            }
+
+            return pool[index];
+        }
+
+        private HoleView GetOrCreateHole(int index, Transform parent)
+        {
+            while (_holePool.Count <= index)
+            {
+                HoleView hole = Instantiate(holeTemplate, parent);
+                hole.gameObject.SetActive(false);
+                _holePool.Add(hole);
+            }
+
+            return _holePool[index];
+        }
+
+        private GeckoView GetOrCreateGecko(int index, Transform parent)
+        {
+            while (_geckoPool.Count <= index)
+            {
+                GeckoView gecko = Instantiate(geckoTemplate, parent);
+                gecko.gameObject.SetActive(false);
+                _geckoPool.Add(gecko);
+            }
+
+            return _geckoPool[index];
+        }
+
+        private Transform GetContainer()
+        {
+            return container != null ? container : transform;
+        }
+
+        private void DeactivateChildTemplate(Component template)
+        {
+            if (template != null && template.transform.IsChildOf(transform))
+            {
+                template.gameObject.SetActive(false);
+            }
+        }
+
+        private Color ResolvePaletteColor(int paletteIndex)
+        {
+            if (_palette != null && paletteIndex >= 0 && paletteIndex < _palette.Length)
+            {
+                return _palette[paletteIndex];
+            }
+
+            return Color.white;
+        }
+
+        private void ApplyColor(Renderer targetRenderer, Color color, float shadowStrength = 0f)
+        {
+            if (targetRenderer == null)
+            {
+                return;
+            }
+
+            if (_propertyBlock == null)
+            {
+                _propertyBlock = new MaterialPropertyBlock();
+            }
+
+            targetRenderer.GetPropertyBlock(_propertyBlock);
+            _propertyBlock.SetColor(BaseColorId, color);
+            _propertyBlock.SetFloat(ShadowStrengthId, shadowStrength);
+            targetRenderer.SetPropertyBlock(_propertyBlock);
+        }
+
+        private static void EnsureProceduralMesh(ref Mesh mesh, MeshFilter targetFilter, string meshName)
+        {
+            if (mesh == null)
+            {
+                mesh = new Mesh();
+                mesh.name = meshName;
+                mesh.MarkDynamic();
+            }
+
+            if (targetFilter != null && targetFilter.sharedMesh != mesh)
+            {
+                targetFilter.sharedMesh = mesh;
+            }
+        }
+
+        private static void DestroyProceduralMesh(ref Mesh mesh, MeshFilter targetFilter)
+        {
+            if (mesh == null)
+            {
+                return;
+            }
+
+            if (targetFilter != null && targetFilter.sharedMesh == mesh)
+            {
+                targetFilter.sharedMesh = null;
+            }
+
+            if (Application.isPlaying)
+            {
+                Destroy(mesh);
+            }
+            else
+            {
+                DestroyImmediate(mesh);
+            }
+
+            mesh = null;
+        }
+
+#if UNITY_EDITOR
+        private void OnValidate()
+        {
+            if (container == null)
+            {
+                container = transform;
+            }
+
+            if (floorPlate == null)
+            {
+                floorPlateRenderer = null;
+            }
+            else if (floorPlateRenderer == null || !floorPlateRenderer.transform.IsChildOf(floorPlate))
+            {
+                floorPlateRenderer = floorPlate.GetComponentInChildren<Renderer>(true);
+            }
+        }
+#endif
+    }
+}

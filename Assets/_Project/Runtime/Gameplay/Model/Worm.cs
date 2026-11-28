@@ -27,12 +27,20 @@ namespace GeckoGo.Features.Gameplay
     {
         internal readonly List<Cell> BodyList;
         internal readonly List<Cell> PrevBodyList;
-        internal readonly List<Cell> Path;
+        internal readonly List<WormStep> Path;
+        internal readonly List<WormStep> ReturnPath;
+        internal readonly List<Cell> TurnSides;
         internal int PathIndex;
         internal float StepAccumulator;
-        internal float WaitTimer;
-        internal float CooldownTimer;
-        internal bool WaitingForDoor;
+        internal bool HeadEnteringHole;
+        internal bool PendingEat;
+        internal bool PendingGrowth;
+        internal int FailedAtPixels = -1;
+        internal int FailedAtTraffic;
+        internal int FailedGeckoId;
+        internal int FailedColor;
+        internal float TimeAtHome;
+        internal int YieldToSlot = -1;
         internal Cell Direction;
 
         /// <summary>Chỉ số ô khay sở hữu tắc kè này (0 .. <see cref="TrayModel.MaxSlots"/> - 1).</summary>
@@ -70,20 +78,12 @@ namespace GeckoGo.Features.Gameplay
             State = WormState.Home;
             BodyList = new List<Cell>(initialSegmentCapacity);
             PrevBodyList = new List<Cell>(initialSegmentCapacity);
-            Path = new List<Cell>(initialPathCapacity);
+            Path = new List<WormStep>(initialPathCapacity);
+            ReturnPath = new List<WormStep>(initialPathCapacity);
+            TurnSides = new List<Cell>(initialSegmentCapacity);
             PathIndex = 0;
             StepProgress = 1f;
             Direction = new Cell(-1, 0);
-        }
-
-        internal Cell PeekNextPathCell()
-        {
-            return Path[PathIndex];
-        }
-
-        internal void AdvancePath()
-        {
-            PathIndex++;
         }
 
         internal void ClearPath()

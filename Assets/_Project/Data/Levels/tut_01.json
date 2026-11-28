@@ -1,0 +1,251 @@
+{
+    "id": "tut_01",
+    "pictureId": "tut_flag_21x14",
+    "hard": false,
+    "introMechanics": [],
+    "traySlots": 4,
+    "tutorial": [
+        {
+            "kind": "drag",
+            "gecko": 6,
+            "message": "Kéo đầu tắc kè xanh lá vào lỗ cùng màu",
+            "highlightColor": "",
+            "duration": 0.0
+        },
+        {
+            "kind": "info",
+            "gecko": 0,
+            "message": "Tắc kè sẽ bò lên tranh ăn các ô cùng màu với nó",
+            "highlightColor": "G",
+            "duration": 3.5
+        },
+        {
+            "kind": "drag",
+            "gecko": 5,
+            "message": "Giờ tới tắc kè xanh lá",
+            "highlightColor": "",
+            "duration": 0.0
+        },
+        {
+            "kind": "info",
+            "gecko": 0,
+            "message": "Tự đưa các con còn lại vào lỗ để ăn hết tranh nhé!",
+            "highlightColor": "",
+            "duration": 2.5
+        }
+    ],
+    "board": {
+        "rows": 7,
+        "cols": 6,
+        "walls": [],
+        "holes": [
+            {
+                "r": 2,
+                "c": 0,
+                "colors": [
+                    "Y",
+                    "Y"
+                ],
+                "kind": "normal",
+                "frozen": 0
+            },
+            {
+                "r": 2,
+                "c": 5,
+                "colors": [
+                    "G",
+                    "G",
+                    "G",
+                    "G"
+                ],
+                "kind": "normal",
+                "frozen": 0
+            },
+            {
+                "r": 6,
+                "c": 4,
+                "colors": [
+                    "Y"
+                ],
+                "kind": "normal",
+                "frozen": 0
+            }
+        ],
+        "geckos": [
+            {
+                "cells": [
+                    {
+                        "r": 2,
+                        "c": 1
+                    },
+                    {
+                        "r": 1,
+                        "c": 1
+                    }
+                ],
+                "segs": [
+                    {
+                        "color": "G",
+                        "value": 35,
+                        "len": 2
+                    }
+                ],
+                "frozen": 0,
+                "lockColor": "",
+                "keyColor": "",
+                "hidden": 0,
+                "inner": []
+            },
+            {
+                "cells": [
+                    {
+                        "r": 3,
+                        "c": 2
+                    },
+                    {
+                        "r": 3,
+                        "c": 3
+                    }
+                ],
+                "segs": [
+                    {
+                        "color": "Y",
+                        "value": 43,
+                        "len": 2
+                    }
+                ],
+                "frozen": 0,
+                "lockColor": "",
+                "keyColor": "",
+                "hidden": 0,
+                "inner": []
+            },
+            {
+                "cells": [
+                    {
+                        "r": 5,
+                        "c": 0
+                    },
+                    {
+                        "r": 4,
+                        "c": 0
+                    }
+                ],
+                "segs": [
+                    {
+                        "color": "Y",
+                        "value": 39,
+                        "len": 2
+                    }
+                ],
+                "frozen": 0,
+                "lockColor": "",
+                "keyColor": "",
+                "hidden": 0,
+                "inner": []
+            },
+            {
+                "cells": [
+                    {
+                        "r": 1,
+                        "c": 3
+                    },
+                    {
+                        "r": 1,
+                        "c": 2
+                    }
+                ],
+                "segs": [
+                    {
+                        "color": "G",
+                        "value": 42,
+                        "len": 2
+                    }
+                ],
+                "frozen": 0,
+                "lockColor": "",
+                "keyColor": "",
+                "hidden": 0,
+                "inner": []
+            },
+            {
+                "cells": [
+                    {
+                        "r": 4,
+                        "c": 2
+                    },
+                    {
+                        "r": 4,
+                        "c": 3
+                    }
+                ],
+                "segs": [
+                    {
+                        "color": "Y",
+                        "value": 58,
+                        "len": 2
+                    }
+                ],
+                "frozen": 0,
+                "lockColor": "",
+                "keyColor": "",
+                "hidden": 0,
+                "inner": []
+            },
+            {
+                "cells": [
+                    {
+                        "r": 1,
+                        "c": 5
+                    },
+                    {
+                        "r": 0,
+                        "c": 5
+                    }
+                ],
+                "segs": [
+                    {
+                        "color": "G",
+                        "value": 31,
+                        "len": 2
+                    }
+                ],
+                "frozen": 0,
+                "lockColor": "",
+                "keyColor": "",
+                "hidden": 0,
+                "inner": []
+            },
+            {
+                "cells": [
+                    {
+                        "r": 4,
+                        "c": 4
+                    },
+                    {
+                        "r": 5,
+                        "c": 4
+                    },
+                    {
+                        "r": 5,
+                        "c": 3
+                    }
+                ],
+                "segs": [
+                    {
+                        "color": "G",
+                        "value": 46,
+                        "len": 3
+                    }
+                ],
+                "frozen": 0,
+                "lockColor": "",
+                "keyColor": "",
+                "hidden": 0,
+                "inner": []
+            }
+        ],
+        "objects": [],
+        "floors": []
+    }
+}

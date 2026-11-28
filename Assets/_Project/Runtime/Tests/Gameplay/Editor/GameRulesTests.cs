@@ -56,9 +56,9 @@ namespace GeckoGo.Features.Gameplay.Tests
         }
 
         [Test]
-        public void Evaluate_KhayDay5OKhongCoMauLo_TraVeTrayFull()
+        public void Evaluate_KhayDay4OKhongCoMauLo_TraVeTrayFull()
         {
-            // Hàng đáy toàn màu A (0); cả 5 ô khay chứa màu B (1) và C (2) đều không lộ.
+            // Hàng đáy toàn màu A (0); cả 4 ô khay chứa màu B (1) và C (2) đều không lộ.
             BoardModel board = BuildBoardWithExit();
             PictureModel picture = BuildPicture(
                 "BBB",
@@ -69,7 +69,6 @@ namespace GeckoGo.Features.Gameplay.Tests
             Assert.IsTrue(tray.TryPush(1, 3, 2, out _));
             Assert.IsTrue(tray.TryPush(2, 3, 3, out _));
             Assert.IsTrue(tray.TryPush(2, 3, 4, out _));
-            Assert.IsTrue(tray.TryPush(1, 3, 5, out _));
 
             Assert.IsTrue(tray.IsFull);
             Assert.AreEqual(GameOutcome.TrayFull, GameRules.Evaluate(board, picture, tray, false));
@@ -140,7 +139,6 @@ namespace GeckoGo.Features.Gameplay.Tests
             Assert.IsTrue(tray.TryPush(2, 3, 2, out _));
             Assert.IsTrue(tray.TryPush(1, 3, 3, out _)); // Màu B (1) đang lộ ở (1,1).
             Assert.IsTrue(tray.TryPush(2, 3, 4, out _));
-            Assert.IsTrue(tray.TryPush(2, 3, 5, out _));
 
             Assert.IsTrue(tray.IsFull);
             Assert.AreEqual(GameOutcome.None, GameRules.Evaluate(blockedBoard, picture, tray, false));

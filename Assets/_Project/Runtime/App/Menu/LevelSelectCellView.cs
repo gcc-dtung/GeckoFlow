@@ -1,0 +1,244 @@
+using System;
+using GeckoGo.Core.Foundation;
+using GeckoGo.Features.Gameplay;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace GeckoGo.Game
+{
+    /// <summary>
+    /// Một ô màn chơi trong lưới <see cref="LevelSelectPopup"/>: hiển thị số màn, 0–3 sao nhỏ,
+    /// huy hiệu cơ chế giới thiệu (<see cref="MechanicInfo"/>), huy hiệu màn khó và trạng thái khóa.
+    /// Được dùng theo mẫu template ẩn + pool (không GetComponent lúc chạy).
+    /// </summary>
+    public class LevelSelectCellView : MonoBehaviour
+    {
+        private static readonly Color DefaultMechanicBadgeColor = new Color32(0x2F, 0x80, 0xED, 0xFF);
+
+        [SerializeField] private Button button;
+        [SerializeField] private Image backgroundImage;
+        [SerializeField] private CanvasGroup contentGroup;
+        [SerializeField] private TMP_Text numberText;
+
+        [Header("Sao")]
+        [SerializeField] private GameObject starsRow;
+        [SerializeField] private Image[] starImages;
+        [SerializeField] private Color starEarnedColor = new Color32(0xFF, 0xD2, 0x3F, 0xFF);
+        [SerializeField] private Color starEmptyColor = new Color32(0x16, 0x30, 0x6E, 0xB8);
+
+        [Header("Trạng thái ô")]
+        [SerializeField] private Color unlockedBgColor = Color.white;
+        [SerializeField] private Color currentBgColor = new Color32(0x88, 0xF2, 0xB0, 0xFF);
+        [SerializeField] private Color lockedBgColor = new Color32(0x78, 0x8A, 0xA8, 0xFF);
+        [SerializeField, Range(0.2f, 1f)] private float lockedContentAlpha = 0.48f;
+        [SerializeField] private GameObject lockOverlay;
+
+        [Header("Cơ chế & màn khó")]
+        [SerializeField] private GameObject mechanicBadgeRoot;
+        [SerializeField] private Image mechanicBadgeBg;
+        [SerializeField] private Image mechanicIconImage;
+        [SerializeField] private TMP_Text mechanicInitialText;
+        [SerializeField] private GameObject hardBadgeRoot;
+        [SerializeField] private Image hardIconImage;
+
+        private Action<int> _onClicked;
+        private int _levelIndex;
+        private bool _unlocked;
+        private bool _buttonBound;
+
+        private void Awake()
+        {
+            EnsureProceduralSprites();
+            BindButton();
+        }
+
+        private void OnDestroy()
+        {
+            UnbindButton();
+        }
+
+        /// <summary>Gắn dữ liệu hiển thị cho ô màn <paramref name="levelIndex"/> (0-based).</summary>
+        public void Bind(
+            int levelIndex,
+            bool unlocked,
+            bool isCurrent,
+            int earnedStars,
+            bool isHard,
+            MechanicInfo introMechanic,
+            Action<int> onClicked)
+        {
+            EnsureProceduralSprites();
+            BindButton();
+
+            _levelIndex = levelIndex;
+            _unlocked = unlocked;
+            _onClicked = onClicked;
+
+            if (numberText != null)
+            {
+                numberText.SetText((levelIndex + 1).ToString());
+            }
+
+            if (button != null)
+            {
+                button.interactable = unlocked;
+            }
+
+            if (contentGroup != null)
+            {
+                contentGroup.alpha = unlocked ? 1f : lockedContentAlpha;
+            }
+
+            if (backgroundImage != null)
+            {
+                backgroundImage.color = !unlocked
+                    ? lockedBgColor
+                    : (isCurrent ? currentBgColor : unlockedBgColor);
+            }
+
+            if (lockOverlay != null)
+            {
+                lockOverlay.SetActive(!unlocked);
+            }
+
+            ApplyStars(unlocked, earnedStars);
+            ApplyMechanicBadge(introMechanic);
+
+            if (hardBadgeRoot != null)
+            {
+                hardBadgeRoot.SetActive(isHard);
+            }
+        }
+
+        private void ApplyStars(bool unlocked, int earnedStars)
+        {
+            if (starsRow != null)
+            {
+                starsRow.SetActive(unlocked);
+            }
+
+            if (starImages == null)
+            {
+                return;
+            }
+
+            int clampedStars = Mathf.Clamp(earnedStars, 0, StarRules.MaxStars);
+            for (int i = 0; i < starImages.Length; i++)
+            {
+                Image star = starImages[i];
+                if (star == null)
+                {
+                    continue;
+                }
+
+                star.color = i < clampedStars ? starEarnedColor : starEmptyColor;
+            }
+        }
+
+        private void ApplyMechanicBadge(MechanicInfo info)
+        {
+            bool hasMechanic = info != null;
+            if (mechanicBadgeRoot != null)
+            {
+                mechanicBadgeRoot.SetActive(hasMechanic);
+            }
+
+            if (!hasMechanic)
+            {
+                return;
+            }
+
+            bool hasIcon = info.icon != null;
+            if (mechanicIconImage != null)
+            {
+                mechanicIconImage.sprite = info.icon;
+                mechanicIconImage.gameObject.SetActive(hasIcon);
+            }
+
+            if (mechanicBadgeBg != null)
+            {
+                Color badgeColor = info.badgeColor.a > 0.01f ? info.badgeColor : DefaultMechanicBadgeColor;
+                mechanicBadgeBg.color = hasIcon ? Color.white : badgeColor;
+            }
+
+            if (mechanicInitialText != null)
+            {
+                mechanicInitialText.gameObject.SetActive(!hasIcon);
+                if (!hasIcon)
+                {
+                    mechanicInitialText.SetText(ExtractInitial(info.title, info.id));
+                }
+            }
+        }
+
+        private void EnsureProceduralSprites()
+        {
+            if (starImages != null)
+            {
+                Sprite starSprite = null;
+                for (int i = 0; i < starImages.Length; i++)
+                {
+                    Image star = starImages[i];
+                    if (star != null && star.sprite == null)
+                    {
+                        if (starSprite == null)
+                        {
+                            starSprite = ProceduralSprites.Star;
+                        }
+
+                        star.sprite = starSprite;
+                    }
+                }
+            }
+
+            if (hardIconImage != null && hardIconImage.sprite == null)
+            {
+                hardIconImage.sprite = ProceduralSprites.Skull;
+            }
+        }
+
+        private void HandleClick()
+        {
+            if (!_unlocked)
+            {
+                return;
+            }
+
+            _onClicked?.Invoke(_levelIndex);
+        }
+
+        private void BindButton()
+        {
+            if (_buttonBound || button == null)
+            {
+                return;
+            }
+
+            button.onClick.AddListener(HandleClick);
+            _buttonBound = true;
+        }
+
+        private void UnbindButton()
+        {
+            if (!_buttonBound || button == null)
+            {
+                return;
+            }
+
+            button.onClick.RemoveListener(HandleClick);
+            _buttonBound = false;
+        }
+
+        private static string ExtractInitial(string title, string fallbackId)
+        {
+            string source = !string.IsNullOrWhiteSpace(title) ? title.Trim() : fallbackId;
+            if (string.IsNullOrEmpty(source))
+            {
+                return "?";
+            }
+
+            return char.ToUpperInvariant(source[0]).ToString();
+        }
+    }
+}

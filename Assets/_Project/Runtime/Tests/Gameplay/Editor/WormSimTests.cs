@@ -137,6 +137,43 @@ namespace GeckoGo.Features.Gameplay.Tests
             Assert.Greater(sim.Worms[slotIndex].Order, 0, "Order phải tăng khi rời khay và ăn pixel");
         }
 
+        [TestCase(1)]
+        [TestCase(6)]
+        public void ReturnKeepsEachJointUntilItsDiveFinishes(int capacity)
+        {
+            var tray = new TrayModel();
+            Assert.IsTrue(tray.TryPush(0, 5, 10, out int slot));
+            var config = new WormConfig { MaxVisibleSegments = capacity, Speed = 8f, ReturnSpeedMultiplier = 1f };
+            var sim = new WormSim(BuildPicture("BBBBB", "AAAAA"), tray, config);
+            var worm = sim.Worms[slot];
+            Assert.IsTrue(StepUntil(sim, 10f, () => worm.State == WormState.Back));
+            var previous = new List<Cell>();
+            int ticks = 0;
+            do
+            {
+                previous.Clear();
+                previous.AddRange(worm.Body);
+                sim.Tick(FixedDt);
+            } while (worm.State == WormState.Back && previous.Count > 0 && ++ticks < 600);
+            Assert.AreEqual(WormState.In, worm.State);
+            Assert.AreEqual(capacity, previous.Count);
+            CollectionAssert.AreEqual(previous, worm.PrevBody);
+            for (int count = capacity; count > 0; count--)
+            {
+                Assert.AreEqual(count, worm.Body.Count);
+                Assert.AreEqual(new Cell(worm.PrevBody[0].R + 1, worm.PrevBody[0].C), worm.Body[0]);
+                for (int i = 1; i < count; i++)
+                    Assert.AreEqual(worm.PrevBody[i - 1], worm.Body[i]);
+                previous.Clear();
+                for (int i = 1; i < count; i++)
+                    previous.Add(worm.Body[i]);
+                Assert.IsTrue(StepUntil(sim, 1f, () => worm.Body.Count != count));
+                CollectionAssert.AreEqual(previous, worm.PrevBody);
+            }
+            Assert.AreEqual(WormState.Home, worm.State);
+            Assert.IsTrue(tray.IsEmpty);
+        }
+
         [Test]
         public void SoHienThi_ChiGiamKhiDotChuiVeKhay_VaVe0ChinhXac()
         {
@@ -175,8 +212,8 @@ namespace GeckoGo.Features.Gameplay.Tests
 
                 if (w.State == WormState.Seek || w.State == WormState.Back)
                 {
-                    Assert.AreEqual(value, s.Shown, "Khi đang bò trên tranh, Shown không được giảm");
-                    if (s.Remaining < value)
+                    Assert.AreEqual(lastShown, s.Shown, "Khi đang bò trên tranh, Shown không được giảm");
+                    if (s.Remaining < s.Shown)
                     {
                         sawRemainingDropWhileShownUnchanged = true;
                     }
@@ -188,9 +225,9 @@ namespace GeckoGo.Features.Gameplay.Tests
                     {
                         sawInDecreasingShown = true;
                     }
-
-                    lastShown = s.Shown;
                 }
+
+                lastShown = s.Shown;
             });
 
             Assert.IsTrue(finished, "Tắc kè ăn 24 pixel phải hoàn tất và xóa ô khay");
@@ -240,6 +277,10 @@ namespace GeckoGo.Features.Gameplay.Tests
                 {
                     Assert.AreNotEqual(w0.Target, w1.Target, "Hai con cùng màu không được giữ chỗ chung một pixel");
                 }
+
+                AssertBodiesDisjoint(w0, w1);
+                AssertClearOwnBody(w0);
+                AssertClearOwnBody(w1);
             });
 
             Assert.IsTrue(finished, "Cả hai con cùng màu phải ăn xong và về khay");
@@ -254,18 +295,17 @@ namespace GeckoGo.Features.Gameplay.Tests
         public void HaiConKhacMau_CatDuongNhau_KhongBiKet()
         {
             // Hàng đáy có màu B bên trái (cột 0..2), tường màu C ở giữa, màu A bên phải (cột 7..9).
-            // Con màu A ở ô khay 0 (cửa bên trái), con màu B ở ô khay 4 (cửa bên phải) -> bắt buộc đi ngược chiều qua hành lang 1 hàng.
+            // Con màu A ở ô khay 0 (cửa bên trái), con màu B ở ô khay 3 (cửa bên phải) -> bắt buộc đi ngược chiều qua hành lang 1 hàng.
             PictureModel pic = BuildPicture(
                 "CCCCCCCCCC",
                 "BBBCCCCAAA"
             );
             TrayModel tray = new TrayModel();
-            // Ô 0 = A (cần ăn bên phải), ô 1..3 = D (chưa có trên tranh -> nằm yên), ô 4 = B (cần ăn bên trái).
+            // Ô 0 = A (cần ăn bên phải), ô 1..2 = D (chưa có trên tranh -> nằm yên), ô 3 = B (cần ăn bên trái).
             Assert.IsTrue(tray.TryPush(0, 3, 1, out int slotA));
             Assert.IsTrue(tray.TryPush(3, 1, 2, out _));
             Assert.IsTrue(tray.TryPush(3, 1, 3, out _));
-            Assert.IsTrue(tray.TryPush(3, 1, 4, out _));
-            Assert.IsTrue(tray.TryPush(1, 3, 5, out int slotB));
+            Assert.IsTrue(tray.TryPush(1, 3, 4, out int slotB));
 
             WormSim sim = new WormSim(pic, tray);
             int initialPixels = pic.PixelsLeft;
@@ -282,76 +322,124 @@ namespace GeckoGo.Features.Gameplay.Tests
         }
 
         [Test]
-        public void DauTacKe_Di4HuongLienKe_VaKhongDiLuiTruKhiQuayDauTrongKhe()
+        public void OLomBenHanhLang_ChiDaoHuongTaiOQuay()
         {
-            // Khe dọc rộng 1 ô ở cột 2: con màu A đi sâu lên (0,2), ăn hết rồi buộc phải quay đầu đè chính thân mình để ra.
+            PictureModel pic = BuildPicture("BBB", "BBA");
+            TrayModel tray = new TrayModel();
+            Assert.IsTrue(tray.TryPush(0, 1, 1, out int slot));
+            WormSim sim = new WormSim(pic, tray, new WormConfig { MaxVisibleSegments = 1 });
+            List<Cell> heads = new List<Cell>();
+
+            Assert.IsTrue(StepUntil(sim, 5f, () => tray.IsEmpty, () =>
+            {
+                Worm worm = sim.Worms[slot];
+                if (worm.Body.Count > 0 && worm.State != WormState.In
+                    && (heads.Count == 0 || worm.Body[0] != heads[heads.Count - 1]))
+                {
+                    heads.Add(worm.Body[0]);
+                }
+            }));
+
+            int turns = 0;
+            for (int i = 2; i < heads.Count; i++)
+            {
+                if (heads[i] == heads[i - 2])
+                {
+                    turns++;
+                    Assert.AreEqual(new Cell(1, 2), heads[i - 1]);
+                }
+            }
+
+            Assert.AreEqual(1, turns);
+        }
+
+        [Test]
+        public void HetCotTrai_TiepTucAnXuongCotKe()
+        {
             PictureModel pic = BuildPicture(
+                "BBBB",
+                "AAAB", "AAAB", "AAAB", "AAAB", "AAAB", "AAAB",
+                "AAAB", "AAAB", "AAAB", "AAAB", "AAAB", "AAAB");
+            TrayModel tray = new TrayModel();
+            Assert.IsTrue(tray.TryPush(0, 36, 1, out int slot));
+            WormSim sim = new WormSim(pic, tray);
+            List<Cell> eaten = new List<Cell>();
+            int returns = 0;
+            sim.WormAte += (_, cell) => eaten.Add(cell);
+            sim.WormReturned += _ => returns++;
+
+            Assert.IsTrue(StepUntil(sim, 8f, () => eaten.Count >= 14,
+                () => AssertClearOwnBody(sim.Worms[slot])));
+            int top = eaten.IndexOf(new Cell(1, 0));
+            Assert.GreaterOrEqual(top, 0);
+            Assert.Less(top + 2, eaten.Count);
+            Assert.AreEqual(new Cell(1, 1), eaten[top + 1]);
+            Assert.AreEqual(new Cell(2, 1), eaten[top + 2]);
+            Assert.AreEqual(0, returns);
+        }
+
+        [Test]
+        public void PixelTrongKhe_ChiAnKhiDauDenTamO()
+        {
+            PictureModel pic = BuildPicture("BBB", "BAB");
+            TrayModel tray = new TrayModel();
+            Assert.IsTrue(tray.TryPush(0, 1, 1, out int slot));
+            WormSim sim = new WormSim(pic, tray);
+            int meals = 0;
+            bool sawApproach = false;
+            sim.WormAte += (_, pixel) =>
+            {
+                Assert.AreEqual(new Cell(1, 1), pixel);
+                Assert.AreEqual(pixel, sim.Worms[slot].Body[0]);
+                Assert.AreEqual(1f, sim.Worms[slot].StepProgress);
+                meals++;
+            };
+
+            StepSeconds(sim, 2f);
+            Assert.AreEqual(0, meals, "Tắc kè không ăn qua cạnh khi chưa có tuyến ra khỏi ô");
+            Assert.IsTrue(pic.EatPixel(1, 0));
+            Assert.IsTrue(StepUntil(sim, 5f, () => tray.IsEmpty,
+                () =>
+                {
+                    Worm worm = sim.Worms[slot];
+                    AssertClearOwnBody(worm);
+                    if (worm.Body.Count > 0 && worm.Body[0] == new Cell(1, 1) && worm.StepProgress < 1f)
+                    {
+                        Assert.AreEqual(0, pic.ColorAt(1, 1));
+                        sawApproach = true;
+                    }
+                }));
+            Assert.IsTrue(sawApproach);
+            Assert.AreEqual(1, meals);
+        }
+
+        [Test]
+        public void NgoCutThang_KhongDaoHuong_ChiRaKhiCoLoGoc()
+        {
+            PictureModel pic = BuildPicture(
+                "BBBBB",
                 "BBABB",
                 "BBABB",
                 "BBABB",
-                "BBABB"
+                "BAABB"
             );
             TrayModel tray = new TrayModel();
-            Assert.IsTrue(tray.TryPush(0, 4, 1, out int slotIndex));
-
+            Assert.IsTrue(tray.TryPush(0, 5, 1, out int slot));
             WormSim sim = new WormSim(pic, tray);
-            bool hasPrevHead = false;
-            Cell prevHead = default;
-            bool hasPrevPrevHead = false;
-            Cell prevPrevHead = default;
-            List<Cell> prevBodySnapshot = new List<Cell>();
 
-            bool finished = StepUntil(sim, 10f, () => !tray.Slots[slotIndex].IsOccupied && !sim.IsBusy, () =>
-            {
-                Worm w = sim.Worms[slotIndex];
-                if (w.Body.Count == 0)
-                {
-                    hasPrevHead = false;
-                    hasPrevPrevHead = false;
-                    prevBodySnapshot.Clear();
-                    return;
-                }
+            Assert.IsTrue(StepUntil(sim, 5f, () => tray.Slots[slot].Shown == 3 && !sim.IsBusy));
+            Assert.IsTrue(pic.IsExposed(3, 2), "Pixel đã lộ nhưng đi vào sẽ không còn đường về");
+            Assert.IsFalse(sim.CanAnyHomeWormEat());
 
-                Cell head = w.Body[0];
-                if (hasPrevHead && head != prevHead)
-                {
-                    int manhattan = Math.Abs(head.R - prevHead.R) + Math.Abs(head.C - prevHead.C);
-                    Assert.AreEqual(1, manhattan, $"Đầu phải bước tới ô kề 4 hướng: {prevHead} -> {head}");
+            int order = sim.Worms[slot].Order;
+            StepSeconds(sim, 2f);
+            Assert.AreEqual(order, sim.Worms[slot].Order);
+            Assert.AreEqual(3, tray.Slots[slot].Shown);
 
-                    if (hasPrevPrevHead && head == prevPrevHead)
-                    {
-                        bool wasOwnBody = false;
-                        for (int k = 1; k < prevBodySnapshot.Count; k++)
-                        {
-                            if (prevBodySnapshot[k] == head)
-                            {
-                                wasOwnBody = true;
-                                break;
-                            }
-                        }
-
-                        Assert.IsTrue(wasOwnBody, "Chỉ được bước lại ô vừa rời khi quay đầu đè lên chính thân mình");
-                    }
-
-                    prevPrevHead = prevHead;
-                    hasPrevPrevHead = true;
-                }
-
-                if (!hasPrevHead || head != prevHead)
-                {
-                    prevHead = head;
-                    hasPrevHead = true;
-                }
-
-                prevBodySnapshot.Clear();
-                for (int k = 0; k < w.Body.Count; k++)
-                {
-                    prevBodySnapshot.Add(w.Body[k]);
-                }
-            });
-
-            Assert.IsTrue(finished, "Tắc kè phải ăn sâu vào khe 1 ô rồi quay đầu về khay thành công");
-            Assert.IsTrue(tray.IsEmpty);
+            Assert.IsTrue(pic.EatPixel(3, 1), "Mở lối ngang ở miệng ô lõm");
+            Assert.IsTrue(pic.EatPixel(2, 1), "Mở thêm lối ngang để về từ pixel trên cùng");
+            Assert.IsTrue(pic.EatPixel(1, 1), "Mở lối ra khỏi ô cuối khe");
+            Assert.IsTrue(StepUntil(sim, 5f, () => tray.IsEmpty && !sim.IsBusy));
         }
 
         [Test]
@@ -388,8 +476,9 @@ namespace GeckoGo.Features.Gameplay.Tests
                 Assert.AreEqual(WormState.Home, sim.Worms[slotIndex].State);
             });
 
-            // Ăn thủ công một pixel B tại (1,0) để thông đường lên hai pixel A ở hàng 0.
+            // Mở cả lối vào và nhánh ngang để tắc kè có thể lượn về từ hàng 0.
             Assert.IsTrue(pic.EatPixel(1, 0));
+            Assert.IsTrue(pic.EatPixel(1, 1));
 
             bool finished = StepUntil(sim, 10f, () => !tray.Slots[slotIndex].IsOccupied && !sim.IsBusy);
 
@@ -397,7 +486,7 @@ namespace GeckoGo.Features.Gameplay.Tests
             Assert.AreEqual(0, tray.Slots[slotIndex].Remaining);
             Assert.AreEqual(0, tray.Slots[slotIndex].Shown);
             Assert.Greater(sim.Worms[slotIndex].Order, orderAfterFirstTrip);
-            Assert.AreEqual(2, pic.PixelsLeft, "Chỉ còn lại 2 pixel B chưa bị ăn");
+            Assert.AreEqual(1, pic.PixelsLeft, "Chỉ còn lại 1 pixel B chưa bị ăn");
         }
 
         [TestCase(21)]
@@ -405,6 +494,8 @@ namespace GeckoGo.Features.Gameplay.Tests
         [TestCase(30)]
         public void DoorColumn_TrongBienHopLe_VaDoiXungChoMoiBeRong(int pictureWidth)
         {
+            Assert.AreEqual(5, TrayModel.MaxSlots);
+
             int prevCol = -1;
             for (int slot = 0; slot < TrayModel.MaxSlots; slot++)
             {
@@ -415,10 +506,211 @@ namespace GeckoGo.Features.Gameplay.Tests
                 prevCol = col;
             }
 
-            // Hai ô ngoài cùng đối xứng qua tâm tranh.
+            // Hai ô ngoài cùng (0 và 4) đối xứng qua tâm tranh (sai lệch tối đa 1 cột khi raw rơi đúng .5 như width=30).
             int first = WormSim.DoorColumn(0, pictureWidth);
             int last = WormSim.DoorColumn(TrayModel.MaxSlots - 1, pictureWidth);
-            Assert.AreEqual(pictureWidth - 1, first + last, "Cột cửa hai ô ngoài cùng phải đối xứng");
+            Assert.LessOrEqual(
+                Math.Abs((first + last) - (pictureWidth - 1)),
+                1,
+                "Cột cửa hai ô ngoài cùng phải đối xứng qua tâm tranh");
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void HanhLangBenTraiVaPhai_DiVeDuocVaKhongCoPixel(bool rightSide)
+        {
+            PictureModel pic = BuildPicture(rightSide ? "B.A" : "A.B", "B.B", "B.B");
+            int targetColumn = rightSide ? pic.Width - 1 : 0;
+            int corridorColumn = rightSide ? pic.Width : PictureModel.LeftCorridorColumn;
+            TrayModel tray = new TrayModel();
+            Assert.IsTrue(tray.TryPush(0, 1, 1, out int slot));
+            WormSim sim = new WormSim(pic, tray);
+            bool usedCorridor = false;
+            int eaten = 0;
+            sim.WormAte += (_, cell) =>
+            {
+                Assert.AreEqual(new Cell(0, targetColumn), cell);
+                eaten++;
+            };
+
+            Assert.IsTrue(StepUntil(sim, 5f, () => tray.IsEmpty, () =>
+            {
+                Worm worm = sim.Worms[slot];
+                if (worm.Body.Count > 0 && worm.Body[0].C == corridorColumn)
+                {
+                    usedCorridor = true;
+                    Assert.IsFalse(pic.InBounds(worm.Body[0].R, worm.Body[0].C));
+                    Assert.AreEqual(PictureModel.Empty, pic.ColorAt(worm.Body[0].R, worm.Body[0].C));
+                }
+            }));
+
+            Assert.IsTrue(usedCorridor);
+            Assert.AreEqual(1, eaten);
+            Assert.AreEqual(5, pic.PixelsLeft);
+        }
+
+        [Test]
+        public void HanhLangTren_VongQuaDinhKhiLoiCuBiThanChan()
+        {
+            PictureModel pic = BuildPicture("BAB", "B.B", "B.B");
+            TrayModel tray = new TrayModel();
+            Assert.IsTrue(tray.TryPush(0, 1, 1, out int slot));
+            WormSim sim = new WormSim(pic, tray);
+            bool usedTop = false;
+            sim.WormAte += (_, cell) =>
+            {
+                Assert.AreEqual(new Cell(0, 1), cell);
+                Assert.AreEqual(cell, sim.Worms[slot].Body[0]);
+            };
+
+            Assert.IsTrue(StepUntil(sim, 5f, () => tray.IsEmpty, () =>
+            {
+                Worm worm = sim.Worms[slot];
+                AssertClearOwnBody(worm);
+                if (worm.Body.Count > 0 && worm.Body[0].R == PictureModel.TopCorridorRow)
+                {
+                    usedTop = true;
+                    Assert.IsFalse(pic.InBounds(worm.Body[0].R, worm.Body[0].C));
+                }
+            }));
+            Assert.IsTrue(usedTop);
+        }
+
+        [Test]
+        public void HanhLangPhai_DiLenVaAnPixelTrenCao()
+        {
+            PictureModel pic = BuildPicture(
+                "BBBBBBB",
+                "......A",
+                ".BBBBBB",
+                ".BBBBBB",
+                ".BBBBBB",
+                ".BBBBBB");
+            TrayModel tray = new TrayModel();
+            Assert.IsTrue(tray.TryPush(2, 1, 1, out _));
+            Assert.IsTrue(tray.TryPush(2, 1, 2, out _));
+            Assert.IsTrue(tray.TryPush(2, 1, 3, out _));
+            Assert.IsTrue(tray.TryPush(0, 1, 4, out int slot));
+            WormSim sim = new WormSim(pic, tray);
+            bool wentUpOutside = false;
+
+            Assert.IsTrue(StepUntil(sim, 5f, () => !tray.Slots[slot].IsOccupied, () =>
+            {
+                Worm worm = sim.Worms[slot];
+                AssertClearOwnBody(worm);
+                if (worm.State == WormState.Seek && worm.Body.Count > 0)
+                {
+                    Cell head = worm.Body[0];
+                    Cell previous = worm.PrevBody[0];
+                    wentUpOutside |= head.C == pic.Width && previous.C == head.C && head.R < previous.R;
+                }
+            }));
+
+            Assert.IsTrue(wentUpOutside, "Tắc kè phải bò lên hành lang phải để tới pixel phía trên");
+            Assert.AreEqual(PictureModel.Empty, pic.ColorAt(1, 6));
+        }
+
+        [Test]
+        public void HanhLangChung_ChoOKhayDenKhiConTruocVeHet()
+        {
+            PictureModel pic = BuildPicture(
+                "CCCCCCCCCC",
+                "BCCCCCCA.C"
+            );
+            TrayModel tray = new TrayModel();
+            Assert.IsTrue(tray.TryPush(0, 1, 1, out int slotA));
+            Assert.IsTrue(tray.TryPush(3, 1, 2, out _));
+            Assert.IsTrue(tray.TryPush(3, 1, 3, out _));
+            Assert.IsTrue(tray.TryPush(1, 1, 4, out int slotB));
+            WormSim sim = new WormSim(pic, tray);
+
+            int returns = 0;
+            sim.WormReturned += _ => returns++;
+            sim.Tick(FixedDt);
+            Assert.AreEqual(WormState.Seek, sim.Worms[slotA].State);
+            Assert.AreEqual(WormState.Home, sim.Worms[slotB].State);
+            Assert.AreEqual(0, sim.Worms[slotB].Order);
+
+            bool finished = StepUntil(sim, 10f,
+                () => !tray.Slots[slotA].IsOccupied && !tray.Slots[slotB].IsOccupied,
+                () => AssertBodiesDisjoint(sim.Worms[slotA], sim.Worms[slotB]));
+
+            Assert.IsTrue(finished);
+            Assert.AreEqual(2, returns, "Mỗi con chỉ ra khay đúng một chuyến có pixel để ăn");
+        }
+
+        [Test]
+        public void ConAnNhieuPixel_NhuongTuyenChoConDaChoLau()
+        {
+            PictureModel pic = BuildPicture(
+                "CCCCCCCCCCCCCCCCCCCC",
+                "BAAAAAAAAAAAAAAAAAAA"
+            );
+            TrayModel tray = new TrayModel();
+            Assert.IsTrue(tray.TryPush(0, 19, 1, out int slotA));
+            Assert.IsTrue(tray.TryPush(1, 1, 2, out int slotB));
+            WormSim sim = new WormSim(pic, tray, new WormConfig { Speed = 3f });
+
+            sim.Tick(FixedDt);
+            Assert.AreEqual(WormState.Seek, sim.Worms[slotA].State);
+            Assert.AreEqual(WormState.Home, sim.Worms[slotB].State);
+
+            Assert.IsTrue(StepUntil(sim, 20f, () => sim.Worms[slotB].State == WormState.Seek,
+                () => AssertBodiesDisjoint(sim.Worms[slotA], sim.Worms[slotB])));
+            Assert.Greater(tray.Slots[slotA].Remaining, 0, "Con A phải nhường trước khi ăn hết");
+            Assert.Less(tray.Slots[slotA].Remaining, 19, "Con A vẫn ăn trong lúc con B chờ");
+            Assert.IsTrue(StepUntil(sim, 40f, () => tray.IsEmpty));
+        }
+
+        [Test]
+        public void VungRong_HaiConCungBoVaKhongCatThan()
+        {
+            PictureModel pic = BuildPicture(
+                "A...........B",
+                "............."
+            );
+            TrayModel tray = new TrayModel();
+            Assert.IsTrue(tray.TryPush(0, 1, 1, out int slotA));
+            Assert.IsTrue(tray.TryPush(3, 1, 2, out _));
+            Assert.IsTrue(tray.TryPush(3, 1, 3, out _));
+            Assert.IsTrue(tray.TryPush(1, 1, 4, out int slotB));
+            WormSim sim = new WormSim(pic, tray);
+
+            bool bothOut = false;
+            bool finished = StepUntil(sim, 10f,
+                () => !tray.Slots[slotA].IsOccupied && !tray.Slots[slotB].IsOccupied,
+                () =>
+                {
+                    Worm a = sim.Worms[slotA];
+                    Worm b = sim.Worms[slotB];
+                    bothOut |= a.Body.Count > 0 && b.Body.Count > 0;
+                    AssertBodiesDisjoint(a, b);
+                });
+
+            Assert.IsTrue(finished);
+            Assert.IsTrue(bothOut, "Hai tuyến rời nhau được chạy đồng thời");
+        }
+
+        private static void AssertClearOwnBody(Worm worm)
+        {
+            Assert.AreEqual(worm.Body.Count, new HashSet<Cell>(worm.Body).Count);
+            if (worm.State != WormState.Seek && worm.State != WormState.Back || worm.Body.Count == 0)
+            {
+                return;
+            }
+
+            for (int i = 1; i < worm.PrevBody.Count; i++)
+            {
+                Assert.AreNotEqual(worm.PrevBody[i], worm.Body[0], "Đầu không được đi qua ô thân vừa chiếm");
+            }
+        }
+
+        private static void AssertBodiesDisjoint(Worm a, Worm b)
+        {
+            // Kiểm cả điểm đầu và điểm cuối của đoạn nội suy.
+            HashSet<Cell> used = new HashSet<Cell>(a.Body);
+            used.UnionWith(a.PrevBody);
+            Assert.IsFalse(used.Overlaps(b.Body) || used.Overlaps(b.PrevBody));
         }
     }
 }

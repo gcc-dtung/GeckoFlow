@@ -1,0 +1,190 @@
+using System;
+using UnityEngine;
+
+namespace GeckoGo.Features.Gameplay
+{
+    /// <summary>
+    /// Quản lý bố cục màn chơi và camera orthographic nhìn thẳng từ trên xuống trên gốc gameplay.
+    /// Tự động tính lại khi kích thước màn hình hoặc vùng an toàn (<see cref="Screen.safeArea"/>) thay đổi.
+    /// </summary>
+    public class GameplayLayout : MonoBehaviour
+    {
+        private const float CameraHeight = 30f;
+        private const float CameraNearClip = 0.1f;
+        private const float CameraFarClip = 100f;
+
+        [SerializeField] private Camera gameplayCamera;
+
+        private LayoutMath.LayoutResult _current;
+        private int _lastScreenWidth;
+        private int _lastScreenHeight;
+        private Rect _lastSafeArea;
+        private bool _hasCalculated;
+
+        /// <summary>Kết quả bố cục hiện tại trên mặt phẳng thế giới XZ.</summary>
+        public LayoutMath.LayoutResult Current => _current;
+
+        /// <summary>Camera gameplay đang được điều khiển.</summary>
+        public Camera GameplayCamera => gameplayCamera;
+
+        /// <summary>Phát ra sau mỗi lần <see cref="Recalculate"/> cập nhật bố cục và camera.</summary>
+        public event Action Changed;
+
+        /// <summary>
+        /// Gán camera gameplay từ ngoài (ví dụ từ GameBootstrap) và tính lại bố cục ngay.
+        /// </summary>
+        public void Init(Camera targetCamera)
+        {
+            if (targetCamera != null)
+            {
+                gameplayCamera = targetCamera;
+            }
+
+            Recalculate();
+        }
+
+        /// <summary>
+        /// Đọc kích thước màn hình và safe area hiện tại, tính lại bố cục, cập nhật thông số camera
+        /// và phát sự kiện <see cref="Changed"/>.
+        /// </summary>
+        public void Recalculate()
+        {
+            int screenWidth = Screen.width;
+            int screenHeight = Screen.height;
+            Rect safeArea = Screen.safeArea;
+
+            _lastScreenWidth = screenWidth;
+            _lastScreenHeight = screenHeight;
+            _lastSafeArea = safeArea;
+            _hasCalculated = true;
+
+            float aspect;
+            float safeTopFraction;
+            float safeBottomFraction;
+
+            if (screenWidth > 0 && screenHeight > 0)
+            {
+                aspect = (float)screenWidth / screenHeight;
+
+                if (safeArea.width > 0f && safeArea.height > 0f)
+                {
+                    safeBottomFraction = Mathf.Clamp01(safeArea.yMin / screenHeight);
+                    safeTopFraction = Mathf.Clamp01((screenHeight - safeArea.yMax) / screenHeight);
+                }
+                else
+                {
+                    safeTopFraction = 0f;
+                    safeBottomFraction = 0f;
+                }
+            }
+            else
+            {
+                aspect = LayoutMath.DesignWidth / LayoutMath.DesignHeight;
+                safeTopFraction = 0f;
+                safeBottomFraction = 0f;
+            }
+
+            _current = LayoutMath.Compute(aspect, safeTopFraction, safeBottomFraction);
+            ApplyCamera(_current.OrthoSize);
+            Changed?.Invoke();
+        }
+
+        private void Awake()
+        {
+            Recalculate();
+        }
+
+        private void LateUpdate()
+        {
+            int screenWidth = Screen.width;
+            int screenHeight = Screen.height;
+            Rect safeArea = Screen.safeArea;
+
+            if (!_hasCalculated
+                || screenWidth != _lastScreenWidth
+                || screenHeight != _lastScreenHeight
+                || safeArea != _lastSafeArea)
+            {
+                Recalculate();
+            }
+        }
+
+        private void ApplyCamera(float orthoSize)
+        {
+            if (gameplayCamera == null)
+            {
+                return;
+            }
+
+            gameplayCamera.orthographic = true;
+            gameplayCamera.orthographicSize = orthoSize;
+            gameplayCamera.nearClipPlane = CameraNearClip;
+            gameplayCamera.farClipPlane = CameraFarClip;
+
+            Transform camTransform = gameplayCamera.transform;
+            camTransform.position = new Vector3(0f, CameraHeight, 0f);
+            camTransform.rotation = Quaternion.Euler(90f, 0f, 0f);
+        }
+
+#if UNITY_EDITOR
+        private static readonly Color HudGizmoColor = new Color(0.2f, 0.85f, 1f, 1f);
+        private static readonly Color PictureGizmoColor = new Color(1f, 0.82f, 0.2f, 1f);
+        private static readonly Color TrayGizmoColor = new Color(1f, 0.5f, 0.15f, 1f);
+        private static readonly Color BoardGizmoColor = new Color(0.25f, 0.9f, 0.45f, 1f);
+        private static readonly Color BoosterGizmoColor = new Color(0.9f, 0.35f, 0.95f, 1f);
+        private const float GizmoFillAlpha = 0.12f;
+
+        private void OnValidate()
+        {
+            if (gameplayCamera == null)
+            {
+                gameplayCamera = GetComponent<Camera>();
+            }
+        }
+
+        private void OnDrawGizmos()
+        {
+            LayoutMath.LayoutResult layout;
+            if (Application.isPlaying && _hasCalculated)
+            {
+                layout = _current;
+            }
+            else
+            {
+                float previewAspect = gameplayCamera != null && gameplayCamera.aspect > 0.01f
+                    ? gameplayCamera.aspect
+                    : (LayoutMath.DesignWidth / LayoutMath.DesignHeight);
+                layout = LayoutMath.Compute(previewAspect, 0f, 0f);
+            }
+
+            Color previousColor = Gizmos.color;
+
+            DrawLayoutRect(layout.Hud, HudGizmoColor);
+            DrawLayoutRect(layout.Picture, PictureGizmoColor);
+            DrawLayoutRect(layout.Tray, TrayGizmoColor);
+            DrawLayoutRect(layout.Board, BoardGizmoColor);
+            DrawLayoutRect(layout.Booster, BoosterGizmoColor);
+
+            Gizmos.color = previousColor;
+        }
+
+        private static void DrawLayoutRect(Rect rect, Color color)
+        {
+            Vector3 bottomLeft = LayoutMath.ToWorld(new Vector2(rect.xMin, rect.yMin));
+            Vector3 bottomRight = LayoutMath.ToWorld(new Vector2(rect.xMax, rect.yMin));
+            Vector3 topRight = LayoutMath.ToWorld(new Vector2(rect.xMax, rect.yMax));
+            Vector3 topLeft = LayoutMath.ToWorld(new Vector2(rect.xMin, rect.yMax));
+
+            Gizmos.color = new Color(color.r, color.g, color.b, GizmoFillAlpha);
+            Vector3 center = LayoutMath.ToWorld(rect.center);
+            Gizmos.DrawCube(center, new Vector3(rect.width, 0.01f, rect.height));
+
+            Gizmos.color = color;
+            Gizmos.DrawLine(bottomLeft, bottomRight);
+            Gizmos.DrawLine(bottomRight, topRight);
+            Gizmos.DrawLine(topRight, topLeft);
+            Gizmos.DrawLine(topLeft, bottomLeft);
+        }
+#endif
+    }
+}

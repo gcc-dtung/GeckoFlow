@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 
 namespace GeckoGo.Features.Gameplay
 {
@@ -29,7 +28,7 @@ namespace GeckoGo.Features.Gameplay
         /// đang bận (<paramref name="simBusy"/>) → <see cref="GameOutcome.Won"/> → còn tắc kè trên khay ăn được →
         /// <see cref="GameOutcome.TrayFull"/> → <see cref="GameOutcome.NoMoves"/> → <see cref="GameOutcome.None"/>.
         /// </summary>
-        public static GameOutcome Evaluate(BoardModel board, PictureModel picture, TrayModel tray, bool simBusy)
+        public static GameOutcome Evaluate(BoardModel board, PictureModel picture, TrayModel tray, bool simBusy, WormSim sim = null)
         {
             if (board == null)
             {
@@ -56,14 +55,10 @@ namespace GeckoGo.Features.Gameplay
                 return GameOutcome.Won;
             }
 
-            IReadOnlyList<TraySlot> slots = tray.Slots;
-            for (int i = 0; i < slots.Count; i++)
+            bool canEat = sim != null ? sim.CanAnyHomeWormEat() : HasExposedMatch(picture, tray);
+            if (canEat)
             {
-                TraySlot slot = slots[i];
-                if (slot.IsOccupied && slot.Remaining > 0 && picture.CountExposed(slot.Color) > 0)
-                {
-                    return GameOutcome.None;
-                }
+                return GameOutcome.None;
             }
 
             if (tray.IsFull)
@@ -77,6 +72,19 @@ namespace GeckoGo.Features.Gameplay
             }
 
             return GameOutcome.None;
+        }
+
+        private static bool HasExposedMatch(PictureModel picture, TrayModel tray)
+        {
+            foreach (TraySlot slot in tray.Slots)
+            {
+                if (slot.IsOccupied && slot.Remaining > 0 && picture.CountExposed(slot.Color) > 0)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
     }
 }

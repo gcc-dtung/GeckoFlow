@@ -25,6 +25,24 @@ namespace GeckoGo.Game
 
             // Cheat của từng feature (tab theo thứ tự gọi), vd:
             // LevelCheats.Register(menu, services, levelManager);
+            if (bootstrap != null && bootstrap.Gameplay != null)
+            {
+                GameplayCheats.Register(menu, bootstrap.Gameplay, bootstrap.MainMenu);
+                if (services != null && services.Save != null)
+                {
+                    TutorialCheats.Register(menu, services.Save, bootstrap.Gameplay, bootstrap.ScreenFlow, bootstrap.MainMenu);
+                }
+            }
+
+            if (services != null && services.Coins != null)
+            {
+                EconomyCheats.Register(menu, services.Coins);
+            }
+
+            if (services != null && services.Shop != null)
+            {
+                ShopCheats.Register(menu, services.Shop);
+            }
 
             CoreCheats.Register(menu, services);
             CheatMenu.Current = menu;

@@ -124,7 +124,7 @@ namespace GeckoGo.Features.Gameplay.Tests
 
                 for (int iteration = 0; iteration < MaxIterations && totalTicks < MaxSimulatedTicks; iteration++)
                 {
-                    GameOutcome outcome = GameRules.Evaluate(board, picture, tray, sim.IsBusy);
+                    GameOutcome outcome = GameRules.Evaluate(board, picture, tray, sim.IsBusy, sim);
                     if (outcome == GameOutcome.Won)
                     {
                         finalOutcome = outcome;
@@ -182,7 +182,7 @@ namespace GeckoGo.Features.Gameplay.Tests
 
                 if (finalOutcome == GameOutcome.None)
                 {
-                    finalOutcome = GameRules.Evaluate(board, picture, tray, sim.IsBusy);
+                    finalOutcome = GameRules.Evaluate(board, picture, tray, sim.IsBusy, sim);
                 }
 
                 Assert.AreEqual(

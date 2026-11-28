@@ -1,0 +1,58 @@
+{
+    "id": "placeholder_2_27x18",
+    "name": "Cầu vồng",
+    "theme": "Placeholder",
+    "source": "",
+    "width": 27,
+    "height": 18,
+    "palette": [
+        {
+            "key": "R",
+            "color": "#f23a46"
+        },
+        {
+            "key": "O",
+            "color": "#ff8c1a"
+        },
+        {
+            "key": "Y",
+            "color": "#ffd629"
+        },
+        {
+            "key": "G",
+            "color": "#5cd63c"
+        },
+        {
+            "key": "B",
+            "color": "#2fc4f2"
+        },
+        {
+            "key": "U",
+            "color": "#a660f2"
+        },
+        {
+            "key": "W",
+            "color": "#f4f4ef"
+        }
+    ],
+    "rows": [
+        "BBBBBBBBBBBBBBBBBBBBBBBBBBB",
+        "BBBBBBBBBBBBBBBBBBBBBBBBBBB",
+        "BBBBBBBBBBBBBBBBBBBBBBBBBBB",
+        "BBBBBBBBBBBBBBBBBBBBBBBBBBB",
+        "BBBBBBBBBBBBBBBBBBBBBBBBBBB",
+        "BBBBBBBBBBBBRRRBBBBBBBBBBBB",
+        "BBBBBBBBBRRRRRRRRRBBBBBBBBB",
+        "BBBBBBBRRROOOOOOORRRBBBBBBB",
+        "BBBBBBRROOOOOOOOOOORRBBBBBB",
+        "BBBBBRROOOYYYYYYYOOORRBBBBB",
+        "BBBBRROOOYYYGGGYYYOOORRBBBB",
+        "BBBBRROOYYGGGGGGGYYOORRBBBB",
+        "BBBBROOYYGGUUUUUGGYYOORBBBB",
+        "BBWWWWWYGGUUUBUUUGGYWWWWWBB",
+        "BBWWWWWWGGUUBBBUUGGWWWWWWBB",
+        "BBWWWWWWGGUBBBBBUGGWWWWWWBB",
+        "BBBBBBBBBBBBBBBBBBBBBBBBBBB",
+        "GGGGGGGGGGGGGGGGGGGGGGGGGGG"
+    ]
+}

@@ -1,0 +1,50 @@
+{
+    "id": "placeholder_4_27x18",
+    "name": "Mặt trời",
+    "theme": "Placeholder",
+    "source": "",
+    "width": 27,
+    "height": 18,
+    "palette": [
+        {
+            "key": "O",
+            "color": "#ff8c1a"
+        },
+        {
+            "key": "Y",
+            "color": "#ffd629"
+        },
+        {
+            "key": "B",
+            "color": "#2fc4f2"
+        },
+        {
+            "key": "W",
+            "color": "#f4f4ef"
+        },
+        {
+            "key": "N",
+            "color": "#9a5630"
+        }
+    ],
+    "rows": [
+        "BBBBBBBBBBBBBBBBBBBBBBBBBBB",
+        "BBBBBBBBBBBBOOOBBBBBWWWWWBB",
+        "BBBBBBBBOBBBBOBBBBOBWWWWWBB",
+        "BBBBBBBOOBBBBOBBBBOOBBBBBBB",
+        "BBBBBBBBOOBBYYYBBOOBBBBBBBB",
+        "BBBBBBBBBOYYYYYYYOBBBBBBBBB",
+        "BBBBBBBBBBYYYYYYYBBBBBBBBBB",
+        "BBBBBBBBBYYNYYYNYYBBBBBBBBB",
+        "BBBBBOOOOYYNYYYNYYOOOOBBBBB",
+        "BBBBBOOOOYYYYYYYYYOOOOBBBBB",
+        "BBBBBBBBBYYNNYNNYYBBBBBBBBB",
+        "BBBBBBBBBBYYNNNYYBBBBBBBBBB",
+        "BBBBBBBBBOYYYYYYYOBBBBBBBBB",
+        "BBBBBBBBOOBBYYYBBOOBBBBBBBB",
+        "BBBWWBBOOBBBBOBBBBOOBBBBBBB",
+        "BWWWWWWBOBBBBOBBBBOBBBBBBBB",
+        "BBWWWWBBBBBBOOOBBBBBBBBBBBB",
+        "BBBBBBBBBBBBBBBBBBBBBBBBBBB"
+    ]
+}

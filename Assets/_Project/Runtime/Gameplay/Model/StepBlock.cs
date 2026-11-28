@@ -41,6 +41,21 @@ namespace GeckoGo.Features.Gameplay
 
         /// <summary>Bị chặn bởi một luật cơ chế riêng khi đi vào ô.</summary>
         Mechanic,
+
+        /// <summary>Tắc kè đang bị đóng băng nên không kéo được.</summary>
+        GeckoFrozen,
+
+        /// <summary>Tắc kè đang bị khóa bằng ổ khóa màu nên không kéo được.</summary>
+        GeckoLocked,
+
+        /// <summary>Lỗ đang bị đóng băng nên chưa vào được.</summary>
+        HoleFrozen,
+
+        /// <summary>Tắc kè đang bị giấu màu nên chưa được vào lỗ.</summary>
+        GeckoHidden,
+
+        /// <summary>Ô đích là sàn màu khác màu với đoạn đầu mút đang kéo.</summary>
+        ColorFloor,
     }
 
     /// <summary>
