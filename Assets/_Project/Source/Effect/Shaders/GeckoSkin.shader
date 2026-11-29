@@ -11,6 +11,7 @@ Shader "GeckoGo/GeckoSkin"
         [MainTexture] _BaseMap ("Pattern (R)", 2D) = "black" {}
         [Toggle] _UseVertexColor ("Use Vertex Color", Float) = 0
         [HideInInspector] _NestedColor ("Nested Color", Color) = (0, 0, 0, 0)
+        [HideInInspector] _NestedColor2 ("Nested Color 2", Color) = (0, 0, 0, 0)
         [HideInInspector] _Reveal ("Reveal", Range(0, 1)) = 1
         _SpotDark ("Spot Rim Darken", Range(0, 1)) = 0.2
         _SpotLight ("Spot Center Lighten", Range(0, 1)) = 0.2
@@ -57,6 +58,7 @@ Shader "GeckoGo/GeckoSkin"
                 half4 _BaseColor;
                 half _UseVertexColor;
                 half4 _NestedColor;
+                half4 _NestedColor2;
                 half _Reveal;
                 half _SpotDark;
                 half _SpotLight;
@@ -104,6 +106,19 @@ Shader "GeckoGo/GeckoSkin"
                 return stripLength < 0.2 ? 2.0 : length(float2(width, max(0.0, end) / capLength));
             }
 
+            // Tắc kè ≥ 3 màu: dải nhỏ của lớp sau nữa nằm trong dải lưng, ở phía đuôi (từ ~78% chiều dài, tối thiểu dài 0,4 ô, tới gần mép đuôi dải),
+            // hẹp hơn dải lưng – theo video Gecko Out (dải xanh có đốm hồng ở đuôi).
+            float InnerDorsalDistance(float around, float along, float stripLength)
+            {
+                float tailMargin = min(0.33, stripLength * 0.3) + 0.06;
+                float start = max(0.3, min(stripLength * 0.78, stripLength - tailMargin - 0.4));
+                float capLength = max(min(0.3, (stripLength - tailMargin - start) * 0.5), 0.08);
+                float end = max(start - along, along - (stripLength - tailMargin));
+                float width = abs(sin((around - 0.25) * 6.283185));
+                width += step(0.25, abs(around - 0.25));
+                return stripLength < 0.9 ? 2.0 : length(float2(width * 1.3, max(0.0, end) / capLength));
+            }
+
             Varyings Vert(Attributes input)
             {
                 Varyings output;
@@ -133,6 +148,10 @@ Shader "GeckoGo/GeckoSkin"
                 float aa = max(fwidth(strip), 0.018);
                 half dorsal = (1.0 - smoothstep(0.56 - aa, 0.56 + aa, strip)) * _NestedColor.a;
                 baseCol = lerp(baseCol, _NestedColor.rgb, dorsal);
+                float strip2 = InnerDorsalDistance(input.across, input.arc.y, input.arc.z);
+                float aa2 = max(fwidth(strip2), 0.018);
+                half dorsal2 = (1.0 - smoothstep(0.56 - aa2, 0.56 + aa2, strip2)) * _NestedColor2.a * _NestedColor.a;
+                baseCol = lerp(baseCol, _NestedColor2.rgb, dorsal2);
                 float lateral = sin((input.across - 0.25) * 6.283185);
                 float revealEdge = input.arc.x - (1.0 - _Reveal) - lateral * lateral * 0.055;
                 if (_Reveal < 0.999h)

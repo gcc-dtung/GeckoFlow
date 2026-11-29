@@ -889,10 +889,17 @@ namespace GeckoGo.Features.Gameplay
             IReadOnlyList<Gecko> geckos = _board.Geckos;
             _activeGeckoCount = geckos.Count;
 
+            GeckoSkin skinTemplate = geckoTemplate.Skin;
             for (int i = 0; i < geckos.Count; i++)
             {
                 GeckoView view = GetOrCreateGecko(i, parent);
-                view.Init(geckos[i], _palette, this);
+                Gecko gecko = geckos[i];
+                if (gecko != null && gecko.Segments.Count > 1 && skinTemplate != null)
+                {
+                    view.PrewarmExtraSkins(gecko.Segments.Count - 1, skinTemplate);
+                }
+
+                view.Init(gecko, _palette, this);
             }
 
             for (int i = geckos.Count; i < _geckoPool.Count; i++)
@@ -1208,6 +1215,7 @@ namespace GeckoGo.Features.Gameplay
 
             int nestedCount = 0;
             int maxSegments = 0;
+            int maxExtraSkins = 0;
             IReadOnlyList<Gecko> geckos = _board.Geckos;
             for (int i = 0; i < geckos.Count; i++)
             {
@@ -1222,6 +1230,12 @@ namespace GeckoGo.Features.Gameplay
                 if (segs > maxSegments)
                 {
                     maxSegments = segs;
+                }
+
+                int extraSkins = gecko.Segments.Count - 1;
+                if (extraSkins > maxExtraSkins)
+                {
+                    maxExtraSkins = extraSkins;
                 }
             }
 
@@ -1239,13 +1253,22 @@ namespace GeckoGo.Features.Gameplay
                 _idleNestedUnderlays.Push(underlay);
             }
 
-            if (maxSegments > 0)
+            GeckoSkin skinTemplate = geckoTemplate.Skin;
+            if (maxSegments > 0 || (maxExtraSkins > 0 && skinTemplate != null))
             {
                 for (int i = 0; i < _nestedUnderlayPool.Count; i++)
                 {
                     if (_nestedUnderlayPool[i] != null)
                     {
-                        _nestedUnderlayPool[i].PrewarmSegments(maxSegments);
+                        if (maxSegments > 0)
+                        {
+                            _nestedUnderlayPool[i].PrewarmSegments(maxSegments);
+                        }
+
+                        if (maxExtraSkins > 0 && skinTemplate != null)
+                        {
+                            _nestedUnderlayPool[i].PrewarmExtraSkins(maxExtraSkins, skinTemplate);
+                        }
                     }
                 }
             }

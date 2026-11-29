@@ -1,0 +1,134 @@
+{
+  "id": "test_linked",
+  "pictureId": "placeholder_1_21x14",
+  "hard": false,
+  "introMechanics": [],
+  "traySlots": 4,
+  "tutorial": [],
+  "board": {
+    "rows": 7,
+    "cols": 6,
+    "walls": [],
+    "objects": [],
+    "floors": [],
+    "holes": [
+      {
+        "r": 6,
+        "c": 5,
+        "colors": [
+          "W"
+        ],
+        "kind": "normal",
+        "frozen": 0
+      },
+      {
+        "r": 0,
+        "c": 0,
+        "colors": [
+          "B"
+        ],
+        "kind": "normal",
+        "frozen": 0
+      },
+      {
+        "r": 0,
+        "c": 1,
+        "colors": [
+          "R"
+        ],
+        "kind": "normal",
+        "frozen": 0
+      },
+      {
+        "r": 0,
+        "c": 5,
+        "colors": [
+          "P"
+        ],
+        "kind": "normal",
+        "frozen": 0
+      }
+    ],
+    "geckos": [
+      {
+        "cells": [
+          {
+            "r": 3,
+            "c": 5
+          },
+          {
+            "r": 2,
+            "c": 5
+          },
+          {
+            "r": 1,
+            "c": 5
+          },
+          {
+            "r": 1,
+            "c": 4
+          },
+          {
+            "r": 2,
+            "c": 4
+          },
+          {
+            "r": 3,
+            "c": 4
+          },
+          {
+            "r": 4,
+            "c": 4
+          },
+          {
+            "r": 4,
+            "c": 3
+          },
+          {
+            "r": 3,
+            "c": 3
+          },
+          {
+            "r": 2,
+            "c": 3
+          },
+          {
+            "r": 1,
+            "c": 3
+          },
+          {
+            "r": 1,
+            "c": 2
+          }
+        ],
+        "segs": [
+          {
+            "color": "W",
+            "value": 11,
+            "len": 3
+          },
+          {
+            "color": "P",
+            "value": 34,
+            "len": 3
+          },
+          {
+            "color": "R",
+            "value": 77,
+            "len": 3
+          },
+          {
+            "color": "B",
+            "value": 172,
+            "len": 3
+          }
+        ],
+        "frozen": 0,
+        "lockColor": "",
+        "keyColor": "",
+        "hidden": 0,
+        "inner": []
+      }
+    ]
+  }
+}

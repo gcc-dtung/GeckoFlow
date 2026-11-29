@@ -951,7 +951,7 @@ namespace GeckoGo.Features.Gameplay
             {
                 if (!gecko.IsGone && _nested.TryPeekNext(gecko.Id, out InnerLayer next))
                 {
-                    _boardView.GetGeckoView(gecko.Id)?.SetNestedColor(ResolvePaletteColor(next.Color));
+                    _boardView.GetGeckoView(gecko.Id)?.SetNestedColor(ResolvePaletteColor(next.Color), PeekSecondNestedColor(gecko.Id));
                 }
             }
         }
@@ -2083,7 +2083,14 @@ namespace GeckoGo.Features.Gameplay
         private void HandleNestedLayerRevealed(int geckoId, int newColor)
         {
             Color? next = _nested.TryPeekNext(geckoId, out InnerLayer layer) ? ResolvePaletteColor(layer.Color) : (Color?)null;
-            _boardView.GetGeckoView(geckoId)?.RevealNested(next);
+            _boardView.GetGeckoView(geckoId)?.RevealNested(next, PeekSecondNestedColor(geckoId));
+        }
+
+        /// <summary>Màu lớp thứ hai từ ngoài vào (sau lớp kế tiếp) – tắc kè ≥ 3 màu vẽ thêm dải nhỏ phía đuôi trong dải lưng.</summary>
+        private Color? PeekSecondNestedColor(int geckoId)
+        {
+            IReadOnlyList<InnerLayer> layers = _nested.GetLayers(geckoId);
+            return layers.Count >= 2 ? ResolvePaletteColor(layers[1].Color) : (Color?)null;
         }
 
         private void RevealHiddenGeckoVisual(int geckoId)
