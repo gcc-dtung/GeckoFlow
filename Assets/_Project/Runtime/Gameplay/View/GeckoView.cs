@@ -69,6 +69,8 @@ namespace GeckoGo.Features.Gameplay
         private const float ExitLipApproach = 0.36f;
         private const float ExitDepthTravel = 0.4f;
         private const float ExitDipDepth = 0.95f;
+        private const float NestedOuterLiftCells = 0.22f;
+        private const float NestedRevealThreshold = 0.02f;
 
         private const float SettleEpsilon = 0.002f;
 
@@ -113,13 +115,21 @@ namespace GeckoGo.Features.Gameplay
         private bool _exiting;
         private GeckoEnd _exitEnd;
         private int _exitHoleIndex;
+        private float _exitFrom;
         private float _exitTo;
         private float _exitProgress;
+        private readonly List<Vector3> _exitVisualStart = new List<Vector3>();
 
         private Tween _exitTween;
         private Tween _shakeTween;
         private Tween _liftTween;
         private Tween _spawnTween;
+        private bool _isFrozen;
+        private Color? _nestedColor;
+        private Color? _pendingNestedColor;
+        private bool _hasNestedReveal;
+        private GeckoView _nestedUnderlay;
+        private bool _nestedUnderlayVisible;
         private Tween _colorTween;
         private Sequence _punchSequence;
         private float _spawnScale = 1f;
@@ -150,6 +160,9 @@ namespace GeckoGo.Features.Gameplay
 
         /// <summary>Đúng nếu tắc kè đang chạy hoạt ảnh chui vào lỗ.</summary>
         public bool IsExiting => _exiting;
+
+        /// <summary>Skin hiển thị thân tắc kè của view này (dùng để đồng bộ tư thế khi bàn giao từ skin phụ).</summary>
+        internal GeckoSkin Skin => skin;
 
         /// <summary>Lấy vị trí thế giới hiện tại của khớp thứ <paramref name="index"/> (0 là đầu).</summary>
         public Vector3 GetJointPosition(int index)
@@ -190,6 +203,10 @@ namespace GeckoGo.Features.Gameplay
             _dragging = false;
             _settling = false;
             _hasColorOverride = false;
+            _isFrozen = false;
+            skin?.SetFrozenPose(false);
+            skin?.SetEyesClosed(false, 0f);
+            SetNestedColor(null);
             _colorBlend = 1f;
             _punchScale = 1f;
             _pendingRespawnAfterExit = false;
@@ -297,11 +314,75 @@ namespace GeckoGo.Features.Gameplay
         }
 
         /// <summary>
-        /// Cập nhật lại vị trí và tỷ lệ khi bố cục màn hình thay đổi (bỏ qua nếu đang chạy hoạt ảnh chui vào lỗ).
+        /// Dựng sẵn pool đốt thân từ lúc nạp bảng (<see cref="BoardView.Init"/>) cho view phụ để không gọi <c>Instantiate</c> lúc chơi.
+        /// </summary>
+        internal void PrewarmSegments(int needed)
+        {
+            if (segmentTemplate != null && segmentTemplate.transform.IsChildOf(transform))
+            {
+                segmentTemplate.gameObject.SetActive(false);
+            }
+
+            EnsureSegmentPool(needed);
+        }
+
+        /// <summary>
+        /// Bật view phụ hiển thị lớp trong đứng yên tại đúng các ô trước khi chui lỗ, đầy đủ đầu / mắt / chân / mũi tên
+        /// và dải lưng màu lớp kế tiếp nếu còn.
+        /// </summary>
+        internal void ShowAsNestedUnderlay(Gecko gecko, Color[] palette, BoardView board, Color? nextStripeColor, bool frozen)
+        {
+            KillAllTweens();
+
+            _gecko = gecko;
+            _palette = palette;
+            _board = board;
+            _isLifted = false;
+            _exiting = false;
+            _dragging = false;
+            _settling = false;
+            _hasColorOverride = false;
+            _isFrozen = frozen;
+            _colorBlend = 1f;
+            _spawnScale = 1f;
+            _punchScale = 1f;
+            _pendingRespawnAfterExit = false;
+
+            if (segmentTemplate != null && segmentTemplate.transform.IsChildOf(transform))
+            {
+                segmentTemplate.gameObject.SetActive(false);
+            }
+
+            transform.localPosition = Vector3.zero;
+            transform.localRotation = Quaternion.identity;
+            transform.localScale = Vector3.one;
+
+            if (_gecko == null || _gecko.IsGone || _gecko.Cells.Count == 0)
+            {
+                HideAllParts();
+                gameObject.SetActive(false);
+                return;
+            }
+
+            gameObject.SetActive(true);
+            Refresh();
+            skin?.SetFrozenPose(frozen);
+            skin?.SetEyesClosed(false, 0f);
+            SetNestedColor(nextStripeColor);
+        }
+
+        /// <summary>
+        /// Cập nhật lại vị trí và tỷ lệ khi bố cục màn hình thay đổi (bỏ qua phần thân đang chui lỗ, vẫn cập nhật skin phụ nếu có).
         /// </summary>
         public void RefreshLayout()
         {
-            if (_gecko == null || _gecko.IsGone || _exiting)
+            if (_exiting)
+            {
+                _nestedUnderlay?.RefreshLayout();
+                return;
+            }
+
+            if (_gecko == null || _gecko.IsGone)
             {
                 return;
             }
@@ -477,6 +558,10 @@ namespace GeckoGo.Features.Gameplay
             KillTween(ref _liftTween);
             KillTween(ref _exitTween);
             KillTween(ref _spawnTween);
+            ReleaseNestedUnderlay();
+            _hasNestedReveal = false;
+            _pendingNestedColor = null;
+            _nestedUnderlayVisible = false;
             _spawnScale = 1f;
 
             int exitCount = info.Cells != null ? Mathf.Min(info.Cells.Length, _jointCount) : 0;
@@ -490,6 +575,8 @@ namespace GeckoGo.Features.Gameplay
 
             // Đường đi = vị trí thật hiện tại của các khớp (đầu → đuôi), lỗ nối vào phía chui.
             CaptureJointPositions(_settleFrom);
+            _exitVisualStart.Clear();
+            _exitVisualStart.AddRange(_settleFrom);
             _path.Clear();
             _path.AddRange(_settleFrom);
             _dragging = false;
@@ -511,6 +598,7 @@ namespace GeckoGo.Features.Gameplay
                 _exitTo = exitCount;
             }
 
+            _exitFrom = 0f;
             _offset = 0f;
             _exiting = true;
             _exitEnd = info.End;
@@ -518,44 +606,12 @@ namespace GeckoGo.Features.Gameplay
             {
                 _exitTo += Mathf.Sign(_exitTo) * ExitDepthTravel;
             }
+
             _exitProgress = 0f;
             _pendingExitInfo = info;
             _pendingExitCallback = onComplete;
 
-            float duration = Mathf.Abs(_exitTo) / ExitCrawlSpeed;
-            Tween tween = DOTween
-                .To(() => _exitProgress, v => _exitProgress = v, 1f, duration)
-                .SetEase(Ease.Linear)
-                .SetLink(gameObject);
-
-            _exitTween = tween;
-            tween.OnComplete(() =>
-            {
-                Action<Gecko, ExitInfo> callback = _pendingExitCallback;
-                ExitInfo completedInfo = _pendingExitInfo;
-                _pendingExitCallback = null;
-
-                if (_exitTween == tween)
-                {
-                    _exitTween = null;
-                }
-
-                _exiting = false;
-                FinishExitVisual(completedInfo, callback);
-            });
-            tween.OnKill(() =>
-            {
-                if (_exitTween == tween)
-                {
-                    _exitTween = null;
-                    _pendingExitCallback = null;
-                    _exiting = false;
-                    if (skin != null)
-                    {
-                        skin.SetJointHeightReference(null);
-                    }
-                }
-            });
+            StartExitTween();
         }
 
         /// <summary>Rung ngang nhẹ khi bước kéo bị chặn bởi lỗ / khay / cơ chế.</summary>
@@ -735,6 +791,53 @@ namespace GeckoGo.Features.Gameplay
             _colorTween = tween;
         }
 
+        /// <summary>Pha màu lạnh của da và dải lưng khi còn băng.</summary>
+        public void SetFrozen(bool frozen)
+        {
+            _isFrozen = frozen;
+            skin?.SetFrozenPose(frozen);
+            SetNestedColor(_nestedColor);
+            ApplyCurrentColors();
+        }
+
+        /// <summary>Nhắm hoặc mở mắt tắc kè (tắc kè bị khóa nhắm mắt, mở khóa thì mở lại).</summary>
+        public void SetEyesClosed(bool closed, float duration = 0f)
+        {
+            skin?.SetEyesClosed(closed, duration);
+        }
+
+        /// <summary>Đổi hoặc ẩn màu dải lưng.</summary>
+        public void SetNestedColor(Color? color)
+        {
+            _nestedColor = color;
+            if (skin != null)
+            {
+                skin.SetNestedColor(color.HasValue ? TintFrozen(color.Value) : (Color?)null);
+            }
+        }
+
+        /// <summary>
+        /// Hiện ngay lớp trong bên dưới khi con ngoài bắt đầu chui lỗ (đứng yên tại các ô trước khi chui,
+        /// có sẵn đầu / mắt / chân / mũi tên và dải lưng màu <paramref name="next"/> nếu còn lớp nữa);
+        /// con ngoài trượt đè lên trên rồi bàn giao cho view chính khi chui xong.
+        /// </summary>
+        public void RevealNested(Color? next)
+        {
+            if (!_exiting)
+            {
+                SetNestedColor(next);
+                Refresh();
+                return;
+            }
+
+            _hasNestedReveal = true;
+            _pendingNestedColor = next;
+            _nestedUnderlayVisible = false;
+
+            AlignExitPathForNested();
+            SetupNestedUnderlay(next);
+        }
+
         /// <summary>Áp lại màu hiển thị hiện tại theo dữ liệu đoạn màu của model (và màu ghi đè nếu có).</summary>
         public void RefreshColors()
         {
@@ -807,11 +910,17 @@ namespace GeckoGo.Features.Gameplay
             _pendingExitCallback = null;
             _exiting = false;
             _pendingRespawnAfterExit = false;
+            _hasNestedReveal = false;
+            _pendingNestedColor = null;
+            _nestedUnderlayVisible = false;
+            _exitFrom = 0f;
             _spawnScale = 1f;
             _punchScale = 1f;
+            ReleaseNestedUnderlay();
             if (skin != null)
             {
                 skin.SetJointHeightReference(null);
+                skin.SetReveal(1f);
             }
             KillTween(ref _exitTween);
             KillTween(ref _shakeTween);
@@ -835,7 +944,14 @@ namespace GeckoGo.Features.Gameplay
                 {
                     skin.SetJointHeightReference(transform.TransformPoint(_path[_exitHoleIndex]).y);
                 }
-                _offset = _exitTo * _exitProgress;
+
+                _offset = Mathf.Lerp(_exitFrom, _exitTo, _exitProgress);
+                if (_hasNestedReveal && !_nestedUnderlayVisible && _nestedUnderlay != null && IsReadyToShowNestedUnderlay())
+                {
+                    _nestedUnderlayVisible = true;
+                    _nestedUnderlay.gameObject.SetActive(true);
+                }
+
                 ApplyPathJoints();
             }
             else if (_dragging)
@@ -995,6 +1111,13 @@ namespace GeckoGo.Features.Gameplay
                     float descent = 1f - GeckoPathMath.HoleShrink(dist, ExitLipApproach);
                     dip = descent * ExitDipDepth * spacing;
                     scaleFactor = GeckoPathMath.HoleShrink(dist + ExitDepthTravel, ExitDepthTravel);
+                    if (_hasNestedReveal)
+                    {
+                        // Nâng vỏ ngoài dọc +Y (camera ortho nhìn thẳng xuống nên không lệch màn hình) để vẽ đè lên lớp trong
+                        // không bị z-fighting; độ nâng hạ mượt về 0 khi đốt bắt đầu chìm vào miệng lỗ.
+                        dip -= NestedOuterLiftCells * spacing * (1f - descent);
+                    }
+
                     u = dist < 0f ? _exitHoleIndex : u;
                 }
 
@@ -1119,12 +1242,21 @@ namespace GeckoGo.Features.Gameplay
         private void FinishExitVisual(ExitInfo info, Action<Gecko, ExitInfo> callback)
         {
             bool respawn = _pendingRespawnAfterExit;
+            bool hadNestedReveal = _hasNestedReveal;
+            Color? nextNestedColor = _pendingNestedColor;
+            GeckoView underlay = _nestedUnderlay;
+
             _pendingRespawnAfterExit = false;
+            _hasNestedReveal = false;
+            _pendingNestedColor = null;
+            _nestedUnderlay = null;
+            _nestedUnderlayVisible = false;
             _isLifted = false;
             _exiting = false;
             // Độ trượt lúc chui lỗ không còn ý nghĩa sau khi xong; để lại thì IsAnimating đúng mãi
             // (|_offset| > SettleEpsilon) và GameplayController không bao giờ xét thắng / thua.
             _offset = 0f;
+            _exitFrom = 0f;
             if (skin != null)
             {
                 skin.SetJointHeightReference(null);
@@ -1133,19 +1265,264 @@ namespace GeckoGo.Features.Gameplay
 
             if (_gecko == null || _gecko.IsGone || _gecko.Cells.Count == 0)
             {
+                ReturnUnderlayToBoard(underlay);
                 HideAllParts();
                 gameObject.SetActive(false);
             }
             else
             {
-                Refresh();
-                if (respawn)
+                if (hadNestedReveal)
                 {
-                    PlaySpawn();
+                    _nestedColor = nextNestedColor;
+                }
+
+                Refresh();
+
+                if (hadNestedReveal)
+                {
+                    SetNestedColor(nextNestedColor);
+                    if (skin != null && underlay != null && underlay.Skin != null)
+                    {
+                        skin.SyncPoseFrom(underlay.Skin);
+                    }
+
+                    ReturnUnderlayToBoard(underlay);
+                }
+                else
+                {
+                    ReturnUnderlayToBoard(underlay);
+                    if (respawn)
+                    {
+                        PlaySpawn();
+                    }
                 }
             }
 
             callback?.Invoke(_gecko, info);
+        }
+
+        private void StartExitTween()
+        {
+            KillTween(ref _exitTween);
+
+            float travel = Mathf.Abs(_exitTo - _exitFrom);
+            float duration = Mathf.Max(0.01f, travel / ExitCrawlSpeed);
+            _exitProgress = 0f;
+            _offset = _exitFrom;
+
+            Tween tween = DOTween
+                .To(() => _exitProgress, v => _exitProgress = v, 1f, duration)
+                .SetEase(Ease.Linear)
+                .SetLink(gameObject);
+
+            _exitTween = tween;
+            tween.OnComplete(() =>
+            {
+                Action<Gecko, ExitInfo> callback = _pendingExitCallback;
+                ExitInfo completedInfo = _pendingExitInfo;
+                _pendingExitCallback = null;
+
+                if (_exitTween == tween)
+                {
+                    _exitTween = null;
+                }
+
+                _exiting = false;
+                FinishExitVisual(completedInfo, callback);
+            });
+            tween.OnKill(() =>
+            {
+                if (_exitTween == tween)
+                {
+                    _exitTween = null;
+                    _pendingExitCallback = null;
+                    _exiting = false;
+                    _hasNestedReveal = false;
+                    _pendingNestedColor = null;
+                    _nestedUnderlayVisible = false;
+                    _exitFrom = 0f;
+                    ReleaseNestedUnderlay();
+                    if (skin != null)
+                    {
+                        skin.SetJointHeightReference(null);
+                    }
+                }
+            });
+        }
+
+        /// <summary>
+        /// Dựng lại đường chui lỗ của vỏ ngoài đi qua đúng chuỗi ô của lớp trong (<c>_gecko.Cells</c>) tới ô lỗ,
+        /// để vỏ ngoài ôm đúng thân lớp trong (kể cả góc cua chữ L) và chỉ để lộ lớp trong khi vỏ ngoài đã tới đúng các ô đó.
+        /// </summary>
+        private void AlignExitPathForNested()
+        {
+            if (_board == null || _gecko == null || _gecko.IsGone || _gecko.Cells.Count != _jointCount || _jointCount <= 0)
+            {
+                return;
+            }
+
+            List<Cell> cells = _gecko.Cells;
+            int n = cells.Count;
+            float cellSize = _board.CellSize;
+            float minAnchorSqr = (0.05f * cellSize) * (0.05f * cellSize);
+            Vector3 holeLocal = CellToLocal(_pendingExitInfo.HoleCell);
+
+            _path.Clear();
+            if (_exitEnd == GeckoEnd.Head)
+            {
+                _path.Add(holeLocal);
+                for (int i = 0; i < n; i++)
+                {
+                    _path.Add(CellToLocal(cells[i]));
+                }
+
+                _headIndex = 1;
+                _exitHoleIndex = 0;
+
+                float uHead = _exitVisualStart.Count == n
+                    ? ProjectOntoPathRange(_path, _exitVisualStart[0], 0, Mathf.Min(3, _path.Count - 2))
+                    : _headIndex;
+                _exitFrom = Mathf.Clamp(uHead - _headIndex, -0.5f, Mathf.Max(0f, n - 1f));
+
+                if (_exitFrom > 0.05f && _exitVisualStart.Count == n)
+                {
+                    Vector3 farDelta = _exitVisualStart[n - 1] - _path[_path.Count - 1];
+                    farDelta.y = 0f;
+                    if (farDelta.sqrMagnitude > minAnchorSqr)
+                    {
+                        _path.Add(_path[_path.Count - 1] + (farDelta.normalized * cellSize));
+                    }
+                }
+
+                _exitTo = -n - ExitDepthTravel;
+            }
+            else
+            {
+                for (int i = 0; i < n; i++)
+                {
+                    _path.Add(CellToLocal(cells[i]));
+                }
+
+                _path.Add(holeLocal);
+                _headIndex = 0;
+                _exitHoleIndex = n;
+
+                int tailGridIndex = n - 1;
+                float uTail = _exitVisualStart.Count == n
+                    ? ProjectOntoPathRange(_path, _exitVisualStart[n - 1], Mathf.Max(0, _path.Count - 5), _path.Count - 2)
+                    : tailGridIndex;
+                _exitFrom = Mathf.Clamp(uTail - tailGridIndex, Mathf.Min(0f, -(n - 1f)), 0.5f);
+
+                if (_exitFrom < -0.05f && _exitVisualStart.Count == n)
+                {
+                    Vector3 farDelta = _exitVisualStart[0] - _path[0];
+                    farDelta.y = 0f;
+                    if (farDelta.sqrMagnitude > minAnchorSqr)
+                    {
+                        _path.Insert(0, _path[0] + (farDelta.normalized * cellSize));
+                        _headIndex += 1;
+                        _exitHoleIndex += 1;
+                    }
+                }
+
+                _exitTo = n + ExitDepthTravel;
+            }
+
+            StartExitTween();
+        }
+
+        private void SetupNestedUnderlay(Color? nextStripeColor)
+        {
+            ReleaseNestedUnderlay();
+            if (_board == null || _gecko == null || _gecko.IsGone || _gecko.Cells.Count == 0)
+            {
+                return;
+            }
+
+            _nestedUnderlay = _board.RentNestedUnderlay();
+            if (_nestedUnderlay == null)
+            {
+                return;
+            }
+
+            _nestedUnderlay.ShowAsNestedUnderlay(_gecko, _palette, _board, nextStripeColor, _isFrozen);
+            bool readyNow = IsReadyToShowNestedUnderlay();
+            _nestedUnderlayVisible = readyNow;
+            if (!readyNow)
+            {
+                _nestedUnderlay.gameObject.SetActive(false);
+            }
+        }
+
+        private bool IsReadyToShowNestedUnderlay()
+        {
+            return _exitEnd == GeckoEnd.Head
+                ? _offset <= NestedRevealThreshold
+                : _offset >= -NestedRevealThreshold;
+        }
+
+        private void ReleaseNestedUnderlay()
+        {
+            if (_nestedUnderlay == null)
+            {
+                return;
+            }
+
+            GeckoView underlay = _nestedUnderlay;
+            _nestedUnderlay = null;
+            _nestedUnderlayVisible = false;
+            ReturnUnderlayToBoard(underlay);
+        }
+
+        private void ReturnUnderlayToBoard(GeckoView underlay)
+        {
+            if (underlay == null)
+            {
+                return;
+            }
+
+            if (_board != null)
+            {
+                _board.ReturnNestedUnderlay(underlay);
+            }
+            else
+            {
+                underlay.gameObject.SetActive(false);
+            }
+        }
+
+        /// <summary>Chiếu điểm <paramref name="point"/> trên mặt phẳng XZ lên đoạn đường gấp khúc từ chỉ số <paramref name="firstSeg"/> tới <paramref name="lastSeg"/>.</summary>
+        private static float ProjectOntoPathRange(IReadOnlyList<Vector3> path, Vector3 point, int firstSeg, int lastSeg)
+        {
+            if (path == null || path.Count < 2)
+            {
+                return 0f;
+            }
+
+            int start = Mathf.Clamp(firstSeg, 0, path.Count - 2);
+            int end = Mathf.Clamp(lastSeg, start, path.Count - 2);
+
+            float bestU = start;
+            float bestDistSqr = float.PositiveInfinity;
+            Vector2 p = new Vector2(point.x, point.z);
+
+            for (int i = start; i <= end; i++)
+            {
+                Vector2 a = new Vector2(path[i].x, path[i].z);
+                Vector2 b = new Vector2(path[i + 1].x, path[i + 1].z);
+                Vector2 ab = b - a;
+                float abSqr = ab.sqrMagnitude;
+                float t = abSqr > 1e-6f ? Mathf.Clamp01(Vector2.Dot(p - a, ab) / abSqr) : 0f;
+                Vector2 proj = a + (ab * t);
+                float distSqr = (p - proj).sqrMagnitude;
+                if (distSqr < bestDistSqr)
+                {
+                    bestDistSqr = distSqr;
+                    bestU = i + t;
+                }
+            }
+
+            return bestU;
         }
 
         private void EnsureSegmentPool(int needed)
@@ -1248,7 +1625,7 @@ namespace GeckoGo.Features.Gameplay
             _displayColors.Clear();
             for (int i = 0; i < count; i++)
             {
-                _displayColors.Add(ResolveDisplayCellColor(i));
+                _displayColors.Add(TintFrozen(ResolveDisplayCellColor(i)));
             }
 
             if (skin != null)
@@ -1267,6 +1644,18 @@ namespace GeckoGo.Features.Gameplay
                 int cellIndex = i + 1 < count ? i + 1 : count - 1;
                 ApplyColor(_segmentPool[i], _displayColors[cellIndex]);
             }
+        }
+
+        private Color TintFrozen(Color color)
+        {
+            if (!_isFrozen)
+            {
+                return color;
+            }
+
+            float luminance = color.grayscale;
+            Color frost = new Color(luminance * 0.55f + 0.36f, luminance * 0.55f + 0.41f, luminance * 0.55f + 0.45f, color.a);
+            return Color.Lerp(color, frost, 0.53f);
         }
 
         private Color ResolveDisplayCellColor(int cellIndex)

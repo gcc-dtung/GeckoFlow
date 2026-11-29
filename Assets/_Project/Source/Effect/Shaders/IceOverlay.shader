@@ -9,7 +9,7 @@ Shader "GeckoGo/IceOverlay"
         [MainColor] _BaseColor ("Base Color", Color) = (0.72, 0.90, 1.0, 0.55)
         _RimColor ("Fresnel Rim Color", Color) = (0.90, 0.98, 1.0, 0.85)
         _RimPower ("Fresnel Power", Range(0.5, 8.0)) = 2.5
-        _EdgeFrost ("UV Edge Frost", Range(0.0, 1.0)) = 0.35
+        [HideInInspector] _BreakProgress ("Break Progress", Range(0, 1)) = 0
         _SheenColor ("Diagonal Sheen Color", Color) = (1.0, 1.0, 1.0, 0.45)
         _SheenWidth ("Sheen Width", Range(0.02, 0.5)) = 0.14
         _SheenSpeed ("Sheen Speed", Range(0.0, 2.0)) = 0.18
@@ -60,7 +60,7 @@ Shader "GeckoGo/IceOverlay"
                 half4 _SheenColor;
                 half4 _CrackColor;
                 half _RimPower;
-                half _EdgeFrost;
+                half _BreakProgress;
                 half _SheenWidth;
                 half _SheenSpeed;
                 half _CrackAmount;
@@ -75,6 +75,7 @@ Shader "GeckoGo/IceOverlay"
                 float4 positionOS : POSITION;
                 float3 normalOS : NORMAL;
                 float2 uv : TEXCOORD0;
+                float2 outward : TEXCOORD1;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -84,6 +85,8 @@ Shader "GeckoGo/IceOverlay"
                 float3 positionWS : TEXCOORD0;
                 half3 normalWS : TEXCOORD1;
                 float2 uv : TEXCOORD2;
+                half rim : TEXCOORD3;
+                half2 edge : TEXCOORD4;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -150,7 +153,7 @@ Shader "GeckoGo/IceOverlay"
 
                 float edgeDist = sqrt(max(d2, 0.0)) - sqrt(max(d1, 0.0));
                 // Tổng id1 + id2 giống hệt nhau ở hai bên đường biên nên ngưỡng hiện nứt không bị gãy giữa hai ô.
-                float edgeThreshold = IceHash1(id1 + id2) * 0.80;
+                float edgeThreshold = IceHash1(id1 + id2) * 1.16;
                 float fadeIn = saturate(amount * 18.0h);
                 float branchMask = smoothstep(edgeThreshold, edgeThreshold + 0.16, (float)amount) * fadeIn;
 
@@ -167,13 +170,19 @@ Shader "GeckoGo/IceOverlay"
                 UNITY_SETUP_INSTANCE_ID(IN);
                 UNITY_TRANSFER_INSTANCE_ID(IN, OUT);
 
-                VertexPositionInputs posInputs = GetVertexPositionInputs(IN.positionOS.xyz);
+                float3 position = IN.positionOS.xyz;
+                float expansion = saturate(_BreakProgress * 4.0) * 0.23;
+                position.xz += IN.outward * expansion;
+                position.y += expansion * 0.5;
+                VertexPositionInputs posInputs = GetVertexPositionInputs(position);
                 VertexNormalInputs normInputs = GetVertexNormalInputs(IN.normalOS);
 
                 OUT.positionCS = posInputs.positionCS;
                 OUT.positionWS = posInputs.positionWS;
                 OUT.normalWS = half3(normInputs.normalWS);
                 OUT.uv = IN.uv;
+                OUT.rim = 1.0h - abs(IN.normalOS.y);
+                OUT.edge = IN.outward;
                 return OUT;
             }
 
@@ -190,26 +199,37 @@ Shader "GeckoGo/IceOverlay"
                 half wrapDiffuse = saturate((dot(N, L) + 0.65h) / 1.65h);
                 half3 iceBody = _BaseColor.rgb * lerp(0.84h, 1.08h, wrapDiffuse);
 
-                // Viền sáng Fresnel theo pháp tuyến + bổ sung sương mờ theo mép UV (hữu ích cho đĩa phẳng và camera ortho nhìn thẳng xuống).
-                half oneMinusNdotV = 1.0h - saturate(dot(N, V));
-                half fresnel = oneMinusNdotV > 0.0h ? pow(oneMinusNdotV, _RimPower) : 0.0h;
-
-                float2 centeredUv = IN.uv - 0.5;
-                float radialEdge = smoothstep(0.30, 0.50, length(centeredUv));
-                float boxEdge = smoothstep(0.34, 0.50, max(abs(centeredUv.x), abs(centeredUv.y)));
-                half uvFrost = (half)(max(radialEdge, boxEdge) * _EdgeFrost);
-                half rimFactor = saturate(fresnel + uvFrost);
+                // Viền theo thành vỏ và vạch rất nhẹ tại lưới ô đi qua mái băng.
+                half fresnel = pow(saturate(1.0h - dot(N, V)), _RimPower);
+                half edgeWeight = max(abs(IN.edge.x), abs(IN.edge.y));
+                half innerRim = smoothstep(0.82h, 1.0h, edgeWeight) * (1.0h - IN.rim);
+                half rimFactor = saturate(smoothstep(0.02h, 0.7h, IN.rim) * 0.74h + innerRim * 0.36h + fresnel * 0.40h);
                 half3 rim = rimFactor * _RimColor.rgb * _RimColor.a;
+                float2 gridDistance = abs(frac(IN.uv) - 0.5);
+                float seam = 1.0 - smoothstep(0.008, 0.047, min(gridDistance.x, gridDistance.y));
 
-                // Dải sáng chéo (specular giả) gồm 2 vệt tĩnh + 1 vệt lướt nhẹ nếu _SheenSpeed > 0.
-                float diag = IN.uv.x * 0.72 + IN.uv.y * 0.69;
+                // Vệt trắng chéo và các tia sương nhỏ dùng tọa độ liên tục theo bàn.
+                float diag = frac(dot(IN.uv, float2(0.62, 0.43)) + _Time.y * _SheenSpeed * 0.13);
                 float sheenWidth = max((float)_SheenWidth, 0.01);
-                float bandMain = smoothstep(sheenWidth, 0.0, abs(diag - 0.46));
-                float bandSub = 0.60 * smoothstep(sheenWidth * 0.45, 0.0, abs(diag - 0.65));
-                float glintSweep = frac(_Time.y * (float)_SheenSpeed) * 2.4 - 0.4;
-                float glint = smoothstep(sheenWidth * 0.9, 0.0, abs(diag - glintSweep)) * step(0.001, (float)_SheenSpeed);
-                half sheenFactor = saturate((half)(bandMain + bandSub + glint * 0.50));
+                float band = 1.0 - smoothstep(0.0, sheenWidth * 0.48, abs(diag - 0.45));
+                float reflection = 1.0 - smoothstep(0.0, sheenWidth * 0.18, abs(diag - 0.56));
+                float2 frostGrid = IN.uv * 5.0;
+                float2 frostId = floor(frostGrid);
+                float2 frostPos = abs(frac(frostGrid) - (0.18 + 0.64 * IceHash2(frostId)));
+                float glint = (1.0 - smoothstep(0.025, 0.15, frostPos.x + frostPos.y))
+                    * smoothstep(0.51, 0.97, IceHash1(frostId))
+                    * (0.7 + 0.3 * sin(_Time.y * 2.6 + IceHash1(frostId + 7.0) * 18.0));
+                half sheenFactor = saturate(band * 0.50 + reflection * 0.29 + glint);
                 half3 sheen = sheenFactor * _SheenColor.rgb * _SheenColor.a;
+
+                if (_BreakProgress > 0.0h)
+                {
+                    float2 center = frac(IN.uv + 0.5) - 0.5;
+                    float envelope = smoothstep(0.01, 0.20, _BreakProgress)
+                        * (1.0 - smoothstep(0.22, 1.0, _BreakProgress));
+                    float halo = 1.0 - smoothstep(0.13, 0.49, length(center));
+                    return half4(half3(1.38h, 1.49h, 1.58h), envelope * halo);
+                }
 
                 // Vết nứt: tính độ rộng khử răng cưa ngoài nhánh, rồi dùng Voronoi hàm thuần hoặc texture _CrackTex tùy chọn.
                 float2 crackUvScaled = IN.uv * _CrackScale;
@@ -228,11 +248,11 @@ Shader "GeckoGo/IceOverlay"
                 }
 
                 // Viền tối khúc xạ rất nhẹ quanh đường nứt giúp đường nứt trắng nổi rõ trên nền băng sáng.
-                half3 col = iceBody * (1.0h - crackShadow * 0.28h) + rim + sheen;
+                half3 col = iceBody * (1.0h - crackShadow * 0.28h) + rim + sheen + seam * (1.0h - IN.rim) * half3(0.018h, 0.09h, 0.14h);
                 col = lerp(col, _CrackColor.rgb, saturate(crackMask * _CrackColor.a));
 
                 // Độ đục tăng nhẹ ở viền, vệt bóng và đường nứt để băng nổi bật trên cả nền sáng lẫn lỗ tối.
-                half alpha = saturate(_BaseColor.a + rimFactor * 0.30h + sheenFactor * 0.20h + crackMask * 0.45h);
+                half alpha = saturate(_BaseColor.a + rimFactor * 0.50h + sheenFactor * 0.17h + crackMask * 0.22h + seam * 0.06h);
                 return half4(col, alpha);
             }
             ENDHLSL

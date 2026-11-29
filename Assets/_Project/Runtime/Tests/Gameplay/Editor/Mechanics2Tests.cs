@@ -639,5 +639,38 @@ namespace GeckoGo.Features.Gameplay.Tests
             Assert.AreEqual(1, origFloor.Floors.Count);
             Assert.AreEqual(-1, origFloor.GetColor(new Cell(3, 3)));
         }
+
+        [Test]
+        public void Validator_TacKeNamSanTrenSanKhacMau_BaoLoi()
+        {
+            // Màn 9 cũ: con đỏ nằm sẵn trên sàn trắng lúc vào màn -> sai luật sàn màu.
+            LevelData level = new LevelData
+            {
+                id = "floor_under_gecko",
+                board = new BoardData
+                {
+                    rows = 3,
+                    cols = 3,
+                    geckos = new List<GeckoData>
+                    {
+                        new GeckoData
+                        {
+                            cells = new List<CellData> { new CellData { r = 1, c = 0 }, new CellData { r = 1, c = 1 } },
+                            segs = new List<SegmentData> { new SegmentData { color = "R", value = 1, len = 2 } },
+                        },
+                    },
+                    floors = new List<FloorData>
+                    {
+                        new FloorData { r = 1, c = 0, color = "R" }, // cùng màu: hợp lệ
+                        new FloorData { r = 1, c = 1, color = "W" }, // khác màu: lỗi
+                    },
+                },
+            };
+
+            List<string> errors = new List<string>();
+            LevelValidator.CheckStructure(level, null, errors);
+            Assert.AreEqual(1, errors.FindAll(e => e.Contains("nằm sẵn trên sàn màu")).Count, string.Join("; ", errors));
+            Assert.IsTrue(errors.Exists(e => e.Contains("'W' tại (1,1)")), string.Join("; ", errors));
+        }
     }
 }

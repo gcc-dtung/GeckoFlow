@@ -88,6 +88,9 @@ namespace GeckoGo.Features.Gameplay
         private Mesh _plinthMesh;
         private readonly List<HoleView> _holePool = new List<HoleView>();
         private readonly List<GeckoView> _geckoPool = new List<GeckoView>();
+        private readonly List<GeckoView> _nestedUnderlayPool = new List<GeckoView>();
+        private readonly Stack<GeckoView> _idleNestedUnderlays = new Stack<GeckoView>();
+        private readonly HashSet<GeckoView> _activeNestedUnderlays = new HashSet<GeckoView>();
 
         private MaterialPropertyBlock _propertyBlock;
         private BoardModel _board;
@@ -187,6 +190,7 @@ namespace GeckoGo.Features.Gameplay
             UpdatePlinthAndShadow();
             BuildHoles();
             BuildGeckos();
+            PrewarmNestedUnderlays();
         }
 
         /// <summary>Chuyển tọa độ ô lưới sang tọa độ thế giới tâm ô ở độ cao <paramref name="y"/>.</summary>
@@ -234,6 +238,35 @@ namespace GeckoGo.Features.Gameplay
         {
             Transform target = GetContainer();
             return target.InverseTransformPoint(worldPos);
+        }
+
+        /// <summary>Mượn một <see cref="GeckoView"/> phụ từ pool đã dựng sẵn lúc <see cref="Init"/> để vẽ lớp bên trong khi con ngoài đang chui lỗ.</summary>
+        internal GeckoView RentNestedUnderlay()
+        {
+            while (_idleNestedUnderlays.Count > 0)
+            {
+                GeckoView underlay = _idleNestedUnderlays.Pop();
+                if (underlay != null)
+                {
+                    _activeNestedUnderlays.Add(underlay);
+                    return underlay;
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>Trả <see cref="GeckoView"/> phụ về pool sau khi con ngoài chui xong hoặc bị hủy hoạt ảnh.</summary>
+        internal void ReturnNestedUnderlay(GeckoView underlay)
+        {
+            if (underlay == null || !_activeNestedUnderlays.Remove(underlay))
+            {
+                return;
+            }
+
+            underlay.KillAllTweens();
+            underlay.gameObject.SetActive(false);
+            _idleNestedUnderlays.Push(underlay);
         }
 
         private void OnDestroy()
@@ -307,6 +340,8 @@ namespace GeckoGo.Features.Gameplay
                     view.gameObject.SetActive(false);
                 }
             }
+
+            ReleaseAllNestedUnderlays();
 
             _activeHoleCount = 0;
             _activeGeckoCount = 0;
@@ -1033,13 +1068,14 @@ namespace GeckoGo.Features.Gameplay
                 }
             }
 
-            // Chui hết: bung hạt màu lỗ; lỗ dùng 1 lần thì co lại rồi biến mất, lỗ còn dùng thì lòng thu về rồi cập nhật trạng thái.
+            // Chui hết: bung hạt màu con ngoài; lỗ dùng 1 lần thì co lại rồi biến mất kèm bụi sao, lỗ còn dùng thì lòng thu về rồi cập nhật trạng thái.
             HoleView holeView = GetHoleView(info.HoleId);
             Hole hole = _board != null && info.HoleId >= 0 && info.HoleId < _board.Holes.Count ? _board.Holes[info.HoleId] : null;
             if (holeView != null && hole != null && lastReceiver)
             {
                 int holeId = info.HoleId;
-                holeView.PlayConsume(hole.IsGone, () => RefreshHoleById(holeId));
+                Color outerColor = ResolvePaletteColor(info.Color);
+                holeView.PlayConsume(hole.IsGone, () => RefreshHoleById(holeId), outerColor);
             }
             else
             {
@@ -1157,6 +1193,81 @@ namespace GeckoGo.Features.Gameplay
             }
 
             return _geckoPool[index];
+        }
+
+        /// <summary>
+        /// Dựng sẵn pool <see cref="GeckoView"/> phụ (và đủ số đốt thân) ngay lúc <see cref="Init"/> theo số tắc kè lồng nhau của màn,
+        /// để trong lúc chơi không gọi <c>Instantiate</c>.
+        /// </summary>
+        private void PrewarmNestedUnderlays()
+        {
+            if (geckoTemplate == null || _board == null || !_board.TryGetMechanic(out NestedMechanic nested))
+            {
+                return;
+            }
+
+            int nestedCount = 0;
+            int maxSegments = 0;
+            IReadOnlyList<Gecko> geckos = _board.Geckos;
+            for (int i = 0; i < geckos.Count; i++)
+            {
+                Gecko gecko = geckos[i];
+                if (gecko == null || gecko.IsGone || !nested.HasInner(gecko.Id))
+                {
+                    continue;
+                }
+
+                nestedCount++;
+                int segs = gecko.Cells.Count - 1;
+                if (segs > maxSegments)
+                {
+                    maxSegments = segs;
+                }
+            }
+
+            if (nestedCount <= 0)
+            {
+                return;
+            }
+
+            Transform parent = GetContainer();
+            while (_nestedUnderlayPool.Count < nestedCount)
+            {
+                GeckoView underlay = Instantiate(geckoTemplate, parent);
+                underlay.gameObject.SetActive(false);
+                _nestedUnderlayPool.Add(underlay);
+                _idleNestedUnderlays.Push(underlay);
+            }
+
+            if (maxSegments > 0)
+            {
+                for (int i = 0; i < _nestedUnderlayPool.Count; i++)
+                {
+                    if (_nestedUnderlayPool[i] != null)
+                    {
+                        _nestedUnderlayPool[i].PrewarmSegments(maxSegments);
+                    }
+                }
+            }
+        }
+
+        private void ReleaseAllNestedUnderlays()
+        {
+            _activeNestedUnderlays.Clear();
+            _idleNestedUnderlays.Clear();
+
+            for (int i = 0; i < _nestedUnderlayPool.Count; i++)
+            {
+                GeckoView underlay = _nestedUnderlayPool[i];
+                if (underlay == null)
+                {
+                    continue;
+                }
+
+                underlay.KillAllTweens();
+                underlay.gameObject.SetActive(false);
+                _idleNestedUnderlays.Push(underlay);
+            }
         }
 
         private Transform GetContainer()

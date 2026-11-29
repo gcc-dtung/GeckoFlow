@@ -22,9 +22,11 @@ namespace GeckoGo.Features.Gameplay
         private const float ReceiveCoreScale = 1.32f;
         private const float ReceiveRingScale = 1.06f;
         private const float ReceiveDuration = 0.12f;
-        private const float ConsumeDelay = 0.06f;
+        private const float ConsumeDelay = 0.14f;
         private const float ConsumePunch = 0.18f;
         private const float ConsumeShrinkDuration = 0.26f;
+        private const float ConsumeVanishAfterglow = 0.52f;
+        private const int VanishDustCount = 16;
 
         [SerializeField] private Renderer ring;
         [SerializeField] private Renderer core;
@@ -56,6 +58,7 @@ namespace GeckoGo.Features.Gameplay
         public void ResetView()
         {
             KillSequence();
+            ClearBurst();
             CaptureScales();
             RestoreScales();
             _isUsed = false;
@@ -75,6 +78,11 @@ namespace GeckoGo.Features.Gameplay
         public void SetGone(bool gone)
         {
             KillSequence();
+            if (gone)
+            {
+                ClearBurst();
+            }
+
             CaptureScales();
             RestoreScales();
             _isGone = gone;
@@ -115,10 +123,11 @@ namespace GeckoGo.Features.Gameplay
         }
 
         /// <summary>
-        /// Tắc kè đã chui hết: bung hạt màu lỗ; lỗ dùng 1 lần (<paramref name="disappear"/>) thì phình nhẹ rồi co về 0 và ẩn,
-        /// lỗ còn dùng tiếp thì lòng thu về cỡ cũ. Xong thì gọi <paramref name="onComplete"/>.
+        /// Tắc kè đã chui hết: lấp lánh màu <paramref name="effectColor"/> (mặc định màu vòng lỗ) ở miệng lỗ;
+        /// lỗ hết lượt (<paramref name="disappear"/>) thì co nhỏ rồi biến mất, sau đó bung bụi sao cùng màu nở ra rồi mờ.
+        /// Lỗ còn dùng tiếp thì lòng thu về cỡ cũ. Xong thì gọi <paramref name="onComplete"/>.
         /// </summary>
-        public void PlayConsume(bool disappear, Action onComplete)
+        public void PlayConsume(bool disappear, Action onComplete, Color? effectColor = null)
         {
             if (!gameObject.activeInHierarchy)
             {
@@ -133,7 +142,9 @@ namespace GeckoGo.Features.Gameplay
 
             KillSequence();
             CaptureScales();
-            PlayBurst();
+
+            Color burstColor = effectColor ?? (_isUsed ? usedColor : _ringColor);
+            PlayBurst(burstColor);
 
             Sequence seq = DOTween.Sequence().SetLink(gameObject);
             if (disappear)
@@ -149,6 +160,9 @@ namespace GeckoGo.Features.Gameplay
                 {
                     seq.Insert(ConsumeDelay, core.transform.DOScale(Vector3.zero, ConsumeShrinkDuration + 0.08f).SetEase(Ease.InQuad));
                 }
+
+                seq.AppendCallback(() => PlayVanishDust(burstColor));
+                seq.AppendInterval(ConsumeVanishAfterglow);
 
                 seq.OnComplete(() =>
                 {
@@ -180,7 +194,7 @@ namespace GeckoGo.Features.Gameplay
             TrackSequence(seq);
         }
 
-        private void PlayBurst()
+        private void PlayBurst(Color color)
         {
             if (burst == null)
             {
@@ -188,9 +202,49 @@ namespace GeckoGo.Features.Gameplay
             }
 
             ParticleSystem.MainModule main = burst.main;
-            main.startColor = _isUsed ? usedColor : _ringColor;
+            main.startColor = color;
             burst.Clear(true);
             burst.Play(true);
+        }
+
+        private void PlayVanishDust(Color color)
+        {
+            if (burst == null)
+            {
+                return;
+            }
+
+            // Bụi sao / mảnh màu con ngoài nở tỏa quanh vị trí lỗ vừa biến mất rồi nhỏ dần và mờ đi.
+            float angleStep = (Mathf.PI * 2f) / VanishDustCount;
+            float baseAngle = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
+            ParticleSystem.EmitParams emitParams = default;
+            emitParams.applyShapeToPosition = false;
+
+            for (int i = 0; i < VanishDustCount; i++)
+            {
+                float angle = baseAngle + (i * angleStep) + UnityEngine.Random.Range(-angleStep * 0.35f, angleStep * 0.35f);
+                float cosA = Mathf.Cos(angle);
+                float sinA = Mathf.Sin(angle);
+                float radius = UnityEngine.Random.Range(0.06f, 0.24f);
+                float speed = UnityEngine.Random.Range(0.75f, 1.55f);
+
+                emitParams.position = new Vector3(cosA * radius, 0f, sinA * radius);
+                emitParams.velocity = new Vector3(cosA * speed, UnityEngine.Random.Range(0.05f, 0.22f), sinA * speed);
+                emitParams.startSize = UnityEngine.Random.Range(0.14f, 0.28f);
+                emitParams.startLifetime = UnityEngine.Random.Range(0.36f, 0.50f);
+                emitParams.startColor = Color.Lerp(color, Color.white, UnityEngine.Random.Range(0.08f, 0.38f));
+                emitParams.rotation = UnityEngine.Random.Range(0f, 360f);
+                emitParams.angularVelocity = UnityEngine.Random.Range(-220f, 220f);
+                burst.Emit(emitParams, 1);
+            }
+        }
+
+        private void ClearBurst()
+        {
+            if (burst != null)
+            {
+                burst.Clear(true);
+            }
         }
 
         private void OnDisable()

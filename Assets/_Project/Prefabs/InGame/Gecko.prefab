@@ -349,7 +349,7 @@ MonoBehaviour:
   headModelRenderers:
   - {fileID: 8770356270197517496}
   - {fileID: 8301068924793091408}
-  headModelScale: 1
+  headModelScale: 1.09
   headModelLift: 0.03
   bodyStartOffset: 0.4
   legModels:
@@ -368,7 +368,7 @@ MonoBehaviour:
   - {fileID: 2337546991320139689}
   - {fileID: 2259497122909806867}
   legModelScale: 0.68
-  legSideOffset: 0.16
+  legSideOffset: 0.227
   legModelLift: 0.3
   legSplayDeg: 42
   legPositionsT:
@@ -427,14 +427,14 @@ MonoBehaviour:
     m_PostInfinity: 2
     m_RotationOrder: 4
   headRadius: 0.35
-  bodyRadius: 0.35
+  bodyRadius: 0.417
   tailRadius: 0.33
   tailExtend: 0
   cornerRadius: 0.4
   ringSegments: 12
   uvTiling: 1.515
   bodyHeight: 0.33
-  flatten: 0.95
+  flatten: 0.8
 --- !u!1 &3387367754702612921
 GameObject:
   m_ObjectHideFlags: 0

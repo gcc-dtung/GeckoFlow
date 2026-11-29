@@ -14,4 +14,22 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   music: {fileID: 0}
   musicVolume: 0.5
-  sounds: []
+  sounds:
+  - id: 14
+    clips:
+    - {fileID: 8300000, guid: 8a349dbd5960713458ee505be2e7d363, type: 3}
+    volume: 0.9
+    pitch: {x: 0.98, y: 1.04}
+    cooldown: 0.05
+  - id: 15
+    clips:
+    - {fileID: 8300000, guid: 2547374eaed120f499773c9ce61bb069, type: 3}
+    volume: 1
+    pitch: {x: 0.98, y: 1.03}
+    cooldown: 0.05
+  - id: 16
+    clips:
+    - {fileID: 8300000, guid: 498f5c4fe3138424da930b7badea2814, type: 3}
+    volume: 0.85
+    pitch: {x: 0.94, y: 1.08}
+    cooldown: 0.06

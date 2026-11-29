@@ -1,0 +1,42 @@
+{
+  "id": "test_lockkey",
+  "pictureId": "placeholder_1_21x14",
+  "hard": false,
+  "introMechanics": [],
+  "traySlots": 4,
+  "tutorial": [],
+  "board": {
+    "rows": 7,
+    "cols": 6,
+    "walls": [],
+    "objects": [],
+    "holes": [
+      { "r": 0, "c": 0, "colors": ["B"], "kind": "normal", "frozen": 0 },
+      { "r": 0, "c": 5, "colors": ["R"], "kind": "normal", "frozen": 0 },
+      { "r": 6, "c": 0, "colors": ["W"], "kind": "normal", "frozen": 0 },
+      { "r": 6, "c": 5, "colors": ["P"], "kind": "normal", "frozen": 0 }
+    ],
+    "geckos": [
+      {
+        "cells": [{ "r": 3, "c": 4 }, { "r": 3, "c": 3 }, { "r": 3, "c": 2 }, { "r": 4, "c": 2 }, { "r": 5, "c": 2 }],
+        "segs": [{ "color": "R", "value": 77, "len": 5 }],
+        "frozen": 0, "lockColor": "silver", "keyColor": "", "hidden": 0, "inner": []
+      },
+      {
+        "cells": [{ "r": 1, "c": 0 }, { "r": 1, "c": 1 }, { "r": 1, "c": 2 }],
+        "segs": [{ "color": "B", "value": 172, "len": 3 }],
+        "frozen": 0, "lockColor": "", "keyColor": "silver", "hidden": 0, "inner": []
+      },
+      {
+        "cells": [{ "r": 5, "c": 0 }, { "r": 4, "c": 0 }],
+        "segs": [{ "color": "W", "value": 11, "len": 2 }],
+        "frozen": 0, "lockColor": "", "keyColor": "", "hidden": 0, "inner": []
+      },
+      {
+        "cells": [{ "r": 5, "c": 5 }, { "r": 4, "c": 5 }],
+        "segs": [{ "color": "P", "value": 34, "len": 2 }],
+        "frozen": 0, "lockColor": "", "keyColor": "", "hidden": 0, "inner": []
+      }
+    ]
+  }
+}

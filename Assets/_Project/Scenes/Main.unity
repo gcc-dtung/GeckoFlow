@@ -3294,10 +3294,16 @@ MonoBehaviour:
   spawnerTemplate: {fileID: 8509026503088768729, guid: a2d0609d87010774e8e1ae9987c4eae2, type: 3}
   holeIceTemplate: {fileID: 6491505671041366685, guid: baf6f31ce67bff84da23dd05821712af, type: 3}
   hiddenTemplate: {fileID: 4442488157988462940, guid: 0ca3210e7d782e2459f9c80f7672a046, type: 3}
-  nestedTemplate: {fileID: 4442488157988462940, guid: fa31d49a5a8bd3449b09ebc13d8bde6f, type: 3}
   floorTemplate: {fileID: 3352829789987104524, guid: 1b68010aa996d244780ab031336ff1df, type: 3}
   container: {fileID: 1328993408}
-  iceColor: {r: 0.75, g: 0.9, b: 1, a: 0.55}
+  lockRigSilverTemplate: {fileID: 7400000000000001001, guid: abb80c542fb384647af2b33b91f3c8c9, type: 3}
+  lockRigGoldTemplate: {fileID: 7400000000000002001, guid: ef3fa9178e70edf42922ec03f547f507, type: 3}
+  keyRigSilverTemplate: {fileID: 7400000000000003001, guid: 6d561d4983584004c80022a266ccfb38, type: 3}
+  keyRigGoldTemplate: {fileID: 7400000000000004001, guid: 63e0fb9f5aae97e4ca103b0549df5359, type: 3}
+  chainRingSilverTemplate: {fileID: 7400000000000005001, guid: 3ba251e73b1cec344806f14465a40da5, type: 3}
+  chainRingGoldTemplate: {fileID: 7400000000000006001, guid: 094434db6d2c6714e8cd08fa2cc3dbf0, type: 3}
+  lockKeyFxTemplate: {fileID: 7400000000000007001, guid: e86d30cd8103f4d41a7786db53b6a97d, type: 3}
+  iceColor: {r: 0.08, g: 0.64, b: 0.91, a: 0.39}
   rockColor: {r: 0.55, g: 0.57, b: 0.62, a: 1}
   lockGold: {r: 1, g: 0.7882353, b: 0.15686275, a: 1}
   lockSilver: {r: 0.83137256, g: 0.8666667, b: 0.9098039, a: 1}
@@ -3305,7 +3311,7 @@ MonoBehaviour:
   hiddenColor: {r: 0.9490196, g: 0.9411765, b: 0.91764706, a: 1}
   iceShatter: {fileID: 952537944}
   rockShatter: {fileID: 0}
-  iceShatterColor: {r: 0.84, g: 0.95, b: 1, a: 0.95}
+  iceShatterColor: {r: 0.06, g: 0.79, b: 1, a: 0.95}
   rockShatterColor: {r: 0.6, g: 0.62, b: 0.68, a: 1}
   shatterMinParticles: 8
   shatterMaxParticles: 12
@@ -9902,7 +9908,7 @@ ParticleSystemRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 7e287e4eca7be0645b7b001b5e59bf0c, type: 2}
+  - {fileID: 2100000, guid: 3db0821678fa3ce57d5779cf17cffc4a, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -9923,7 +9929,7 @@ ParticleSystemRenderer:
   m_SortingLayerID: 0
   m_SortingLayer: 0
   m_SortingOrder: 0
-  m_RenderMode: 0
+  m_RenderMode: 4
   m_MeshDistribution: 0
   m_SortMode: 0
   m_MinParticleSize: 0
@@ -9937,7 +9943,7 @@ ParticleSystemRenderer:
   m_RenderAlignment: 0
   m_Pivot: {x: 0, y: 0, z: 0}
   m_Flip: {x: 0, y: 0, z: 0}
-  m_EnableGPUInstancing: 1
+  m_EnableGPUInstancing: 0
   m_ApplyActiveColorSpace: 1
   m_AllowRoll: 1
   m_FreeformStretching: 0
@@ -9946,7 +9952,7 @@ ParticleSystemRenderer:
   m_VertexStreams: 00010304
   m_UseCustomTrailVertexStreams: 0
   m_TrailVertexStreams: 00010304
-  m_Mesh: {fileID: 0}
+  m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
   m_Mesh1: {fileID: 0}
   m_Mesh2: {fileID: 0}
   m_Mesh3: {fileID: 0}

@@ -10,6 +10,8 @@ Shader "GeckoGo/GeckoSkin"
         [MainColor] _BaseColor ("Base Color", Color) = (1, 1, 1, 1)
         [MainTexture] _BaseMap ("Pattern (R)", 2D) = "black" {}
         [Toggle] _UseVertexColor ("Use Vertex Color", Float) = 0
+        [HideInInspector] _NestedColor ("Nested Color", Color) = (0, 0, 0, 0)
+        [HideInInspector] _Reveal ("Reveal", Range(0, 1)) = 1
         _SpotDark ("Spot Rim Darken", Range(0, 1)) = 0.2
         _SpotLight ("Spot Center Lighten", Range(0, 1)) = 0.2
         _BellyDarken ("Belly Darken", Range(0, 1)) = 0.06
@@ -54,6 +56,8 @@ Shader "GeckoGo/GeckoSkin"
                 float4 _BaseMap_ST;
                 half4 _BaseColor;
                 half _UseVertexColor;
+                half4 _NestedColor;
+                half _Reveal;
                 half _SpotDark;
                 half _SpotLight;
                 half _BellyDarken;
@@ -70,6 +74,7 @@ Shader "GeckoGo/GeckoSkin"
                 float4 positionOS : POSITION;
                 float3 normalOS : NORMAL;
                 float2 uv : TEXCOORD0;
+                float3 arc : TEXCOORD1;
                 half4 color : COLOR;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
@@ -80,20 +85,40 @@ Shader "GeckoGo/GeckoSkin"
                 float2 uv : TEXCOORD0;
                 half3 normalWS : TEXCOORD1;
                 float3 positionWS : TEXCOORD2;
+                float3 arc : TEXCOORD3;
+                float across : TEXCOORD4;
                 half4 color : COLOR;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
+
+            // 0,25 trên vòng UV là đỉnh lưng. Thu hai đầu để dải kết thúc bằng cung tròn.
+            float DorsalDistance(float around, float along, float stripLength)
+            {
+                // Thân ngắn (2 ô): thu lề hai đầu theo chiều dài để dải vẫn hiện, không tắt hẳn.
+                float headMargin = min(0.28, stripLength * 0.3);
+                float tailMargin = min(0.33, stripLength * 0.3);
+                float capLength = max(tailMargin, 0.12);
+                float end = max(headMargin - along, along - (stripLength - tailMargin));
+                float width = abs(sin((around - 0.25) * 6.283185));
+                width += step(0.25, abs(around - 0.25));
+                return stripLength < 0.2 ? 2.0 : length(float2(width, max(0.0, end) / capLength));
+            }
 
             Varyings Vert(Attributes input)
             {
                 Varyings output;
                 UNITY_SETUP_INSTANCE_ID(input);
                 UNITY_TRANSFER_INSTANCE_ID(input, output);
-                VertexPositionInputs pos = GetVertexPositionInputs(input.positionOS.xyz);
+                float strip = DorsalDistance(input.uv.x, input.arc.y, input.arc.z);
+                float3 positionOS = input.positionOS.xyz;
+                positionOS.y += _NestedColor.a * 0.009 * saturate(1.0 - strip * 1.65);
+                VertexPositionInputs pos = GetVertexPositionInputs(positionOS);
                 output.positionHCS = pos.positionCS;
                 output.positionWS = pos.positionWS;
                 output.normalWS = half3(TransformObjectToWorldNormal(input.normalOS));
                 output.uv = TRANSFORM_TEX(input.uv, _BaseMap);
+                output.arc = input.arc;
+                output.across = input.uv.x;
                 output.color = input.color;
                 return output;
             }
@@ -104,6 +129,14 @@ Shader "GeckoGo/GeckoSkin"
                 half r = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv).r;
                 half3 vertexMul = lerp(half3(1.0h, 1.0h, 1.0h), input.color.rgb, saturate(_UseVertexColor));
                 half3 baseCol = _BaseColor.rgb * vertexMul;
+                float strip = DorsalDistance(input.across, input.arc.y, input.arc.z);
+                float aa = max(fwidth(strip), 0.018);
+                half dorsal = (1.0 - smoothstep(0.56 - aa, 0.56 + aa, strip)) * _NestedColor.a;
+                baseCol = lerp(baseCol, _NestedColor.rgb, dorsal);
+                float lateral = sin((input.across - 0.25) * 6.283185);
+                float revealEdge = input.arc.x - (1.0 - _Reveal) - lateral * lateral * 0.055;
+                if (_Reveal < 0.999h)
+                    clip(revealEdge - 0.0001);
 
                 // Vùng đốm (0 < r ≤ 0.75): viền tối → giữa sáng hơn màu da; vùng bụng (r ≈ 1) hơi tối.
                 half spotMask = smoothstep(0.03h, 0.1h, r) * (1.0h - smoothstep(0.85h, 0.95h, r));
@@ -119,6 +152,9 @@ Shader "GeckoGo/GeckoSkin"
 
                 half3 col = GeckoToonShade(albedo, normalize(input.normalWS), input.positionWS,
                     _StepPosition, _StepSoftness, _ShadowDarken, _ShadowSaturate, _EdgeDarken, _TopHighlight);
+                col += dorsal * 0.08h * (1.0h - saturate(strip / 0.56h));
+                if (_Reveal < 0.999h)
+                    col += half3(0.22h, 0.21h, 0.12h) * (1.0h - smoothstep(0.0h, 0.055h, revealEdge));
                 return half4(col, 1.0h);
             }
             ENDHLSL

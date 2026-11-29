@@ -681,7 +681,7 @@ MonoBehaviour:
   headModelRenderers:
   - {fileID: 2282052574931754564}
   - {fileID: 1526359644325267372}
-  headModelScale: 1
+  headModelScale: 1.09
   headModelLift: 0.03
   bodyStartOffset: 0.4
   legModels:
@@ -700,7 +700,7 @@ MonoBehaviour:
   - {fileID: 6181488017877489631}
   - {fileID: 6027107637004562964}
   legModelScale: 0.68
-  legSideOffset: 0.16
+  legSideOffset: 0.227
   legModelLift: 0.3
   legSplayDeg: 42
   legPositionsT:
@@ -759,14 +759,14 @@ MonoBehaviour:
     m_PostInfinity: 2
     m_RotationOrder: 4
   headRadius: 0.35
-  bodyRadius: 0.35
+  bodyRadius: 0.417
   tailRadius: 0.33
   tailExtend: 0
   cornerRadius: 0.4
   ringSegments: 12
   uvTiling: 1.515
   bodyHeight: 0.33
-  flatten: 0.95
+  flatten: 0.8
 --- !u!1001 &623373094874988019
 PrefabInstance:
   m_ObjectHideFlags: 0

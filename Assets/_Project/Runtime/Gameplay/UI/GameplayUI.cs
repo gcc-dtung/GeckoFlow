@@ -168,11 +168,8 @@ namespace GeckoGo.Features.Gameplay
 
         private void OnMoveBlocked(StepBlock reason)
         {
-            string message = MessageFor(reason);
-            if (!string.IsNullOrEmpty(message) && toast != null)
-            {
-                toast.Show(message);
-            }
+            // Chủ dự án (2026-11-29): bỏ toast chữ khi kéo bị chặn; tắc kè vẫn rung (DragController).
+            // Phản hồi riêng cho từng lý do chặn làm sau – KH-006 trong .docs/KeHoach.md. MessageFor giữ lại để dùng khi đó.
         }
 
         private void OpenResultPopup(GameOutcome outcome)

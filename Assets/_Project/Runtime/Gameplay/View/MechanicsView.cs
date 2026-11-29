@@ -1,5 +1,10 @@
+using System;
 using System.Collections.Generic;
+using DG.Tweening;
+using GeckoGo.Core.Contracts;
+using GeckoGo.Core.Foundation;
 using UnityEngine;
+using Random = UnityEngine.Random;
 
 namespace GeckoGo.Features.Gameplay
 {
@@ -12,32 +17,40 @@ namespace GeckoGo.Features.Gameplay
     [DefaultExecutionOrder(20)]
     public class MechanicsView : MonoBehaviour
     {
-        private const float IceScaleRatio = 0.92f;
-        private const float HoleIceScaleRatio = 0.92f;
+        private static readonly Cell[] SingleIceCell = { new Cell(0, 0) };
+        private readonly Cell[] _holeShatterCells = new Cell[1];
         private const float RockScaleRatio = 0.92f;
         private const float LockScaleRatio = 0.72f;
         private const float KeyScaleRatio = 0.45f;
         private const float SpawnerScaleRatio = 0.92f;
         private const float HiddenScaleRatio = 0.55f;
-        private const float NestedScaleRatio = 0.48f;
         private const float FloorScaleRatio = 0.90f;
 
-        private const float IceGeckoYOffset = 0.35f;
-        private const float HoleIceYOffset = 0.25f;
-        private const float RockYOffset = 0.35f;
+        private const float RockYOffset = 0.08f;
         private const float LockYOffset = 0.45f;
         private const float KeyYOffset = 0.48f;
         private const float SpawnerYOffset = 0.35f;
         private const float HiddenYOffset = 0.50f;
-        private const float NestedYOffset = 0.46f;
         private const float FloorYOffset = 0.065f;
 
-        private const float FloorTintStrength = 0.55f;
+        // Video tham chiếu (Gecko Out level 59): ô sàn tô kín đúng màu tắc kè, không pha trắng, không icon.
+        private const float FloorTintStrength = 1f;
         private const float HiddenRevealDuration = 0.35f;
         private const float ShatterYOffset = 0.35f;
         private const float ShatterFallbackSpeed = 2.6f;
         private const float ShatterUpwardBias = 0.35f;
         private const float ShatterSpawnRadiusRatio = 0.22f;
+
+        private const float KeyNeckLerp = 0.42f;
+        private const float CornerDotThreshold = 0.2f;
+        private const float CornerInsetRatio = 0.165f;
+        private const float HeadModelLiftCells = 0.03f;
+        private const float KeyDetachRadiusCells = 0.52f;
+        private const float ChainWaveTotalDuration = 0.56f;
+        private const float ChainWaveMinStep = 0.045f;
+        private const float ChainWaveMaxStep = 0.12f;
+        private const float KeyHoleMouthLiftRatio = 0.32f;
+        private const float EyesOpenDuration = 0.15f;
 
         [Header("Templates")]
         [SerializeField] private MechanicMarker iceTemplate;
@@ -47,12 +60,27 @@ namespace GeckoGo.Features.Gameplay
         [SerializeField] private MechanicMarker spawnerTemplate;
         [SerializeField] private MechanicMarker holeIceTemplate;
         [SerializeField] private MechanicMarker hiddenTemplate;
-        [SerializeField] private MechanicMarker nestedTemplate;
         [SerializeField] private MechanicMarker floorTemplate;
         [SerializeField] private Transform container;
 
+        [Header("Lock & Key Rigs")]
+        [Tooltip("Prefab LockRig_Silver (khóa & vòng xích cổ bạc; cũng dùng để nhuộm màu đồng cho khóa bronze).")]
+        [SerializeField] private LockRigView lockRigSilverTemplate;
+        [Tooltip("Prefab LockRig_Gold (khóa & vòng xích cổ vàng). Để trống sẽ dùng bản Silver nhuộm vàng.")]
+        [SerializeField] private LockRigView lockRigGoldTemplate;
+        [Tooltip("Prefab KeyRig_Silver (dây thừng vàng + chìa bạc; cũng dùng để nhuộm màu đồng cho chìa bronze).")]
+        [SerializeField] private KeyRigView keyRigSilverTemplate;
+        [Tooltip("Prefab KeyRig_Gold (dây thừng vàng + chìa vàng). Để trống sẽ dùng bản Silver nhuộm vàng.")]
+        [SerializeField] private KeyRigView keyRigGoldTemplate;
+        [Tooltip("Prefab ChainRing_Silver (vòng xích thân bạc; cũng dùng để nhuộm màu đồng cho xích bronze).")]
+        [SerializeField] private ChainRingView chainRingSilverTemplate;
+        [Tooltip("Prefab ChainRing_Gold (vòng xích thân vàng). Để trống sẽ dùng bản Silver nhuộm vàng.")]
+        [SerializeField] private ChainRingView chainRingGoldTemplate;
+        [Tooltip("Prefab ChainBreakFx_Silver (chứa LockKeyFxView + 3 ParticleSystem mảnh xích / chớp sáng / tia sáng).")]
+        [SerializeField] private LockKeyFxView lockKeyFxTemplate;
+
         [Header("Colors")]
-        [SerializeField] private Color iceColor = new Color(0.75f, 0.9f, 1f, 0.55f);
+        [SerializeField] private Color iceColor = new Color(0.08f, 0.64f, 0.91f, 0.39f);
         [SerializeField] private Color rockColor = new Color(0.55f, 0.57f, 0.62f, 1f);
         [SerializeField] private Color lockGold = new Color(255f / 255f, 201f / 255f, 40f / 255f, 1f);
         [SerializeField] private Color lockSilver = new Color(212f / 255f, 221f / 255f, 232f / 255f, 1f);
@@ -64,7 +92,7 @@ namespace GeckoGo.Features.Gameplay
         [SerializeField] private ParticleSystem iceShatter;
         [Tooltip("Tùy chọn: ParticleSystem riêng cho mảnh đá vỡ. Để trống sẽ dùng chung iceShatter với màu rockShatterColor.")]
         [SerializeField] private ParticleSystem rockShatter;
-        [SerializeField] private Color iceShatterColor = new Color(0.84f, 0.95f, 1f, 0.95f);
+        [SerializeField] private Color iceShatterColor = new Color(0.06f, 0.79f, 1f, 0.95f);
         [SerializeField] private Color rockShatterColor = new Color(0.60f, 0.62f, 0.68f, 1f);
         [SerializeField, Min(1)] private int shatterMinParticles = 8;
         [SerializeField, Min(1)] private int shatterMaxParticles = 12;
@@ -132,10 +160,79 @@ namespace GeckoGo.Features.Gameplay
             }
         }
 
+        private sealed class ComponentPool<T> where T : Component
+        {
+            private readonly List<T> _all = new List<T>();
+            private readonly Stack<T> _idle = new Stack<T>();
+            private readonly HashSet<T> _active = new HashSet<T>();
+            private readonly Action<T> _reset;
+
+            public ComponentPool(Action<T> reset)
+            {
+                _reset = reset;
+            }
+
+            public T Rent(T template, Transform parent)
+            {
+                if (template == null)
+                {
+                    return null;
+                }
+
+                T item = null;
+                while (_idle.Count > 0 && item == null)
+                {
+                    item = _idle.Pop();
+                }
+
+                if (item == null)
+                {
+                    item = Instantiate(template, parent);
+                    _all.Add(item);
+                }
+
+                _active.Add(item);
+                _reset?.Invoke(item);
+                item.gameObject.SetActive(true);
+                return item;
+            }
+
+            public void Return(T item)
+            {
+                if (item == null || !_active.Remove(item))
+                {
+                    return;
+                }
+
+                _reset?.Invoke(item);
+                item.gameObject.SetActive(false);
+                _idle.Push(item);
+            }
+
+            public void ReleaseAll()
+            {
+                _active.Clear();
+                _idle.Clear();
+
+                for (int i = 0; i < _all.Count; i++)
+                {
+                    T item = _all[i];
+                    if (item == null)
+                    {
+                        continue;
+                    }
+
+                    _reset?.Invoke(item);
+                    item.gameObject.SetActive(false);
+                    _idle.Push(item);
+                }
+            }
+        }
+
         private struct FrozenGeckoEntry
         {
             public int GeckoId;
-            public int CellIndex;
+            public IReadOnlyList<Cell> Cells;
             public int MaxCount;
             public int LastCount;
             public MechanicMarker Marker;
@@ -188,19 +285,39 @@ namespace GeckoGo.Features.Gameplay
             public MechanicMarker Marker;
         }
 
-        private struct NestedEntry
-        {
-            public int GeckoId;
-            public int LastNextColor;
-            public int LastLayerCount;
-            public MechanicMarker Marker;
-        }
-
         private struct FloorEntry
         {
             public Cell Cell;
             public int ColorIndex;
             public MechanicMarker Marker;
+        }
+
+        private sealed class LockRigEntry
+        {
+            public int GeckoId;
+            public string LockColor;
+            public int LastMissing;
+            public bool IsGoldVariant;
+            public bool IsGoldRingVariant;
+            public LockRigView LockRig;
+            public readonly List<ChainRingView> ChainRings = new List<ChainRingView>();
+            public bool IsUnlocking;
+            public Vector3 LastLockBodyPos;
+        }
+
+        private sealed class KeyRigEntry
+        {
+            public int GeckoId;
+            public string KeyColor;
+            public bool IsGoldVariant;
+            public KeyRigView KeyRig;
+            public bool IsConsumed;
+            public bool PendingLaunch;
+            public Vector3 ExitHoleWorldPos;
+            public LockRigEntry PrimaryLock;
+            public List<LockRigEntry> AffectedLocks;
+            public bool UnlocksColor;
+            public int NextMissing;
         }
 
         private readonly MarkerPool _icePool = new MarkerPool();
@@ -210,18 +327,30 @@ namespace GeckoGo.Features.Gameplay
         private readonly MarkerPool _keyPool = new MarkerPool();
         private readonly MarkerPool _spawnerPool = new MarkerPool();
         private readonly MarkerPool _hiddenPool = new MarkerPool();
-        private readonly MarkerPool _nestedPool = new MarkerPool();
         private readonly MarkerPool _floorPool = new MarkerPool();
+
+        private readonly ComponentPool<LockRigView> _lockRigSilverPool = new ComponentPool<LockRigView>(x => x.ResetVisual());
+        private readonly ComponentPool<LockRigView> _lockRigGoldPool = new ComponentPool<LockRigView>(x => x.ResetVisual());
+        private readonly ComponentPool<KeyRigView> _keyRigSilverPool = new ComponentPool<KeyRigView>(x => x.ResetVisual());
+        private readonly ComponentPool<KeyRigView> _keyRigGoldPool = new ComponentPool<KeyRigView>(x => x.ResetVisual());
+        private readonly ComponentPool<ChainRingView> _chainRingSilverPool = new ComponentPool<ChainRingView>(x => x.ResetVisual());
+        private readonly ComponentPool<ChainRingView> _chainRingGoldPool = new ComponentPool<ChainRingView>(x => x.ResetVisual());
 
         private readonly List<FrozenGeckoEntry> _frozenGeckoEntries = new List<FrozenGeckoEntry>();
         private readonly List<FrozenHoleEntry> _frozenHoleEntries = new List<FrozenHoleEntry>();
         private readonly List<RockEntry> _rockEntries = new List<RockEntry>();
         private readonly List<LockEntry> _lockEntries = new List<LockEntry>();
         private readonly List<KeyEntry> _keyEntries = new List<KeyEntry>();
+        private readonly List<LockRigEntry> _lockRigEntries = new List<LockRigEntry>();
+        private readonly List<KeyRigEntry> _keyRigEntries = new List<KeyRigEntry>();
+        private readonly List<Sequence> _activeLockSequences = new List<Sequence>();
         private readonly List<SpawnerEntry> _spawnerEntries = new List<SpawnerEntry>();
         private readonly List<HiddenGeckoEntry> _hiddenEntries = new List<HiddenGeckoEntry>();
-        private readonly List<NestedEntry> _nestedEntries = new List<NestedEntry>();
         private readonly List<FloorEntry> _floorEntries = new List<FloorEntry>();
+
+        private LockKeyFxView _lockKeyFx;
+        private bool _hasLastExit;
+        private ExitInfo _lastExitInfo;
 
         private BoardModel _board;
         private BoardView _boardView;
@@ -236,8 +365,12 @@ namespace GeckoGo.Features.Gameplay
         private NestedMechanic _nested;
         private ColorFloorMechanic _colorFloors;
 
+        private int _particleFrame = -1;
+        private int _iceParticlesThisFrame;
         private float _lastCellSize = -1f;
         private Rect _lastGridRect;
+
+        private bool UseLockKeyRigs => lockRigSilverTemplate != null && keyRigSilverTemplate != null;
 
         /// <summary>
         /// Dọn hiển thị màn cũ (trả pool), hủy đăng ký sự kiện cũ, tìm các cơ chế trong <paramref name="board"/> và dựng dấu hiệu mới.
@@ -251,8 +384,14 @@ namespace GeckoGo.Features.Gameplay
             DeactivateChildTemplate(spawnerTemplate);
             DeactivateChildTemplate(holeIceTemplate);
             DeactivateChildTemplate(hiddenTemplate);
-            DeactivateChildTemplate(nestedTemplate);
             DeactivateChildTemplate(floorTemplate);
+            DeactivateChildTemplate(lockRigSilverTemplate);
+            DeactivateChildTemplate(lockRigGoldTemplate);
+            DeactivateChildTemplate(keyRigSilverTemplate);
+            DeactivateChildTemplate(keyRigGoldTemplate);
+            DeactivateChildTemplate(chainRingSilverTemplate);
+            DeactivateChildTemplate(chainRingGoldTemplate);
+            DeactivateChildTemplate(lockKeyFxTemplate);
 
             Unsubscribe();
             ClearAllMarkers();
@@ -263,12 +402,14 @@ namespace GeckoGo.Features.Gameplay
             _palette = palette;
             _lastCellSize = -1f;
             _lastGridRect = default;
+            _hasLastExit = false;
 
             if (_board == null || _boardView == null)
             {
                 return;
             }
 
+            _board.GeckoExited += HandleBoardGeckoExited;
             _board.TurnAdvanced += HandleTurnAdvanced;
 
             _frozenGeckos = LevelBuilder.FindMechanic<FrozenGeckoMechanic>(_board);
@@ -280,6 +421,7 @@ namespace GeckoGo.Features.Gameplay
             _nested = LevelBuilder.FindMechanic<NestedMechanic>(_board);
             _colorFloors = LevelBuilder.FindMechanic<ColorFloorMechanic>(_board);
 
+            EnsureLockKeyFx();
             SubscribeMechanics();
             BuildAllMarkers();
             PlaceFixedMarkers();
@@ -300,6 +442,11 @@ namespace GeckoGo.Features.Gameplay
             }
 
             UpdateGeckoMarkers();
+        }
+
+        private void OnDisable()
+        {
+            KillActiveLockSequences();
         }
 
         private void OnDestroy()
@@ -352,6 +499,7 @@ namespace GeckoGo.Features.Gameplay
         {
             if (_board != null)
             {
+                _board.GeckoExited -= HandleBoardGeckoExited;
                 _board.TurnAdvanced -= HandleTurnAdvanced;
             }
 
@@ -403,14 +551,18 @@ namespace GeckoGo.Features.Gameplay
 
         private void ClearAllMarkers()
         {
+            KillActiveLockSequences();
+            _hasLastExit = false;
+
             _frozenGeckoEntries.Clear();
             _frozenHoleEntries.Clear();
             _rockEntries.Clear();
             _lockEntries.Clear();
             _keyEntries.Clear();
+            _lockRigEntries.Clear();
+            _keyRigEntries.Clear();
             _spawnerEntries.Clear();
             _hiddenEntries.Clear();
-            _nestedEntries.Clear();
             _floorEntries.Clear();
 
             _icePool.ReleaseAll();
@@ -418,9 +570,14 @@ namespace GeckoGo.Features.Gameplay
             _rockPool.ReleaseAll();
             _lockPool.ReleaseAll();
             _keyPool.ReleaseAll();
+            _lockRigSilverPool.ReleaseAll();
+            _lockRigGoldPool.ReleaseAll();
+            _keyRigSilverPool.ReleaseAll();
+            _keyRigGoldPool.ReleaseAll();
+            _chainRingSilverPool.ReleaseAll();
+            _chainRingGoldPool.ReleaseAll();
             _spawnerPool.ReleaseAll();
             _hiddenPool.ReleaseAll();
-            _nestedPool.ReleaseAll();
             _floorPool.ReleaseAll();
         }
 
@@ -434,7 +591,7 @@ namespace GeckoGo.Features.Gameplay
             BuildLocksAndKeys(parent);
             BuildSpawners(parent);
             BuildHiddenGeckos(parent);
-            BuildNested(parent);
+            BuildNested();
             BuildColorFloors(parent);
         }
 
@@ -460,27 +617,21 @@ namespace GeckoGo.Features.Gameplay
                     continue;
                 }
 
-                for (int j = 0; j < gecko.Cells.Count; j++)
+                MechanicMarker marker = _icePool.Rent(iceTemplate, parent);
+                marker.SetColor(iceColor);
+                marker.SetCrackSeed(IceVisual.CrackSeed(gecko.Id));
+                marker.SetCrackAmount(IceVisual.CrackFor(count, count));
+                marker.SetIceShell(gecko.Cells, -0.13f, 0.72f, 0f);
+                marker.SetCount(count);
+                _boardView.GetGeckoView(gecko.Id)?.SetFrozen(true);
+                _frozenGeckoEntries.Add(new FrozenGeckoEntry
                 {
-                    MechanicMarker marker = _icePool.Rent(iceTemplate, parent);
-                    if (marker == null)
-                    {
-                        break;
-                    }
-
-                    marker.SetColor(iceColor);
-                    marker.SetCrackSeed(IceVisual.CrackSeed(gecko.Id, j));
-                    marker.SetCrackAmount(IceVisual.CrackFor(count, count));
-                    marker.SetCount(j == 0 ? count : 0);
-                    _frozenGeckoEntries.Add(new FrozenGeckoEntry
-                    {
-                        GeckoId = gecko.Id,
-                        CellIndex = j,
-                        MaxCount = count,
-                        LastCount = count,
-                        Marker = marker,
-                    });
-                }
+                    GeckoId = gecko.Id,
+                    Cells = new List<Cell>(gecko.Cells),
+                    MaxCount = count,
+                    LastCount = count,
+                    Marker = marker,
+                });
             }
         }
 
@@ -512,8 +663,9 @@ namespace GeckoGo.Features.Gameplay
                     break;
                 }
 
-                marker.SetColor(iceColor);
-                marker.SetCrackSeed(IceVisual.CrackSeed(hole.Id + 100, 0));
+                marker.SetColor(new Color(iceColor.r, iceColor.g, iceColor.b, iceColor.a * 0.82f));
+                marker.SetCrackSeed(IceVisual.CrackSeed(hole.Id + 100));
+                marker.SetIceShell(SingleIceCell, 0.06f, 0.36f, -0.19f);
                 marker.SetCrackAmount(IceVisual.CrackFor(count, count));
                 marker.SetCount(count);
                 _frozenHoleEntries.Add(new FrozenHoleEntry
@@ -549,7 +701,16 @@ namespace GeckoGo.Features.Gameplay
                     break;
                 }
 
-                marker.SetColor(rockColor);
+                // Giữ nguyên 2 tông xám chuẩn của M_RockBody / M_RockOutline, chỉ đổi hạt giống vân đá theo tọa độ ô.
+                if (marker.HasRockDebris)
+                {
+                    marker.SetRockNoiseSeed(((rock.Cell.R * 13) + (rock.Cell.C * 7) + i) * 1.13f);
+                }
+                else
+                {
+                    marker.SetColor(rockColor);
+                }
+
                 marker.SetCount(rock.Count);
                 _rockEntries.Add(new RockEntry
                 {
@@ -565,6 +726,12 @@ namespace GeckoGo.Features.Gameplay
         {
             if (_lockKeys == null)
             {
+                return;
+            }
+
+            if (UseLockKeyRigs)
+            {
+                BuildLockKeyRigs(parent);
                 return;
             }
 
@@ -588,6 +755,7 @@ namespace GeckoGo.Features.Gameplay
                         marker.SetIconColor(color);
                         marker.SetIconVisible(true);
                         marker.SetCount(missing);
+                        _boardView.GetGeckoView(gecko.Id)?.SetEyesClosed(true, 0f);
                         _lockEntries.Add(new LockEntry
                         {
                             GeckoId = gecko.Id,
@@ -613,6 +781,78 @@ namespace GeckoGo.Features.Gameplay
                             GeckoId = gecko.Id,
                             KeyColor = keyColor,
                             Marker = marker,
+                        });
+                    }
+                }
+            }
+        }
+
+        private void BuildLockKeyRigs(Transform parent)
+        {
+            IReadOnlyList<Gecko> geckos = _board.Geckos;
+            for (int i = 0; i < geckos.Count; i++)
+            {
+                Gecko gecko = geckos[i];
+                if (gecko == null || gecko.IsGone || gecko.Cells.Count == 0)
+                {
+                    continue;
+                }
+
+                if (_lockKeys.IsLocked(gecko.Id, out string lockColor))
+                {
+                    bool useGold = ShouldUseGoldVariant(lockColor, lockRigGoldTemplate != null);
+                    LockRigView lockRig = RentLockRig(useGold, parent);
+                    if (lockRig != null)
+                    {
+                        Color? tint = ResolveRigTint(lockColor, useGold);
+                        int missing = _lockKeys.GetMissingKeys(lockColor);
+                        lockRig.SetTint(tint);
+                        lockRig.SetMissingKeys(missing);
+                        _boardView.GetGeckoView(gecko.Id)?.SetEyesClosed(true, 0f);
+
+                        LockRigEntry entry = new LockRigEntry
+                        {
+                            GeckoId = gecko.Id,
+                            LockColor = lockColor,
+                            LastMissing = missing,
+                            IsGoldVariant = useGold,
+                            LockRig = lockRig,
+                        };
+
+                        int ringCount = ComputeBodyChainRingCount(gecko.Cells.Count);
+                        bool useGoldRing = ShouldUseGoldVariant(lockColor, chainRingGoldTemplate != null);
+                        entry.IsGoldRingVariant = useGoldRing;
+                        Color? ringTint = ResolveRigTint(lockColor, useGoldRing);
+                        if (chainRingSilverTemplate != null || chainRingGoldTemplate != null)
+                        {
+                            for (int r = 0; r < ringCount; r++)
+                            {
+                                ChainRingView ring = RentChainRing(useGoldRing, parent);
+                                if (ring != null)
+                                {
+                                    ring.SetTint(ringTint);
+                                    entry.ChainRings.Add(ring);
+                                }
+                            }
+                        }
+
+                        _lockRigEntries.Add(entry);
+                    }
+                }
+
+                if (_lockKeys.HasKey(gecko.Id, out string keyColor))
+                {
+                    bool useGold = ShouldUseGoldVariant(keyColor, keyRigGoldTemplate != null);
+                    KeyRigView keyRig = RentKeyRig(useGold, parent);
+                    if (keyRig != null)
+                    {
+                        keyRig.SetTint(ResolveRigTint(keyColor, useGold));
+                        _keyRigEntries.Add(new KeyRigEntry
+                        {
+                            GeckoId = gecko.Id,
+                            KeyColor = keyColor,
+                            IsGoldVariant = useGold,
+                            KeyRig = keyRig,
                         });
                     }
                 }
@@ -700,47 +940,19 @@ namespace GeckoGo.Features.Gameplay
             }
         }
 
-        private void BuildNested(Transform parent)
+        private void BuildNested()
         {
-            if (_nested == null || nestedTemplate == null)
+            if (_nested == null)
             {
                 return;
             }
 
-            IReadOnlyList<Gecko> geckos = _board.Geckos;
-            for (int i = 0; i < geckos.Count; i++)
+            foreach (Gecko gecko in _board.Geckos)
             {
-                Gecko gecko = geckos[i];
-                if (gecko == null || gecko.IsGone || gecko.Cells.Count == 0)
+                if (!gecko.IsGone && _nested.TryPeekNext(gecko.Id, out InnerLayer next))
                 {
-                    continue;
+                    _boardView.GetGeckoView(gecko.Id)?.SetNestedColor(ResolvePaletteColor(next.Color));
                 }
-
-                if (!_nested.TryPeekNext(gecko.Id, out InnerLayer next))
-                {
-                    continue;
-                }
-
-                MechanicMarker marker = _nestedPool.Rent(nestedTemplate, parent);
-                if (marker == null)
-                {
-                    break;
-                }
-
-                int layerCount = _nested.GetLayerCount(gecko.Id);
-                Color nextColor = ResolvePaletteColor(next.Color);
-                marker.SetColor(nextColor);
-                marker.SetIconColor(nextColor);
-                marker.SetIconVisible(true);
-                marker.SetCount(layerCount > 1 ? layerCount : 0);
-
-                _nestedEntries.Add(new NestedEntry
-                {
-                    GeckoId = gecko.Id,
-                    LastNextColor = next.Color,
-                    LastLayerCount = layerCount,
-                    Marker = marker,
-                });
             }
         }
 
@@ -765,7 +977,7 @@ namespace GeckoGo.Features.Gameplay
                 Color softFill = Color.Lerp(Color.white, baseColor, FloorTintStrength);
                 marker.SetColor(softFill);
                 marker.SetIconColor(baseColor);
-                marker.SetIconVisible(true);
+                marker.SetIconVisible(false);
                 marker.SetCount(0);
 
                 _floorEntries.Add(new FloorEntry
@@ -794,18 +1006,17 @@ namespace GeckoGo.Features.Gameplay
                 return;
             }
 
-            float holeIceY = BoardView.HoleY + (cellSize * HoleIceYOffset);
-            float holeIceSize = cellSize * HoleIceScaleRatio;
-            for (int i = 0; i < _frozenHoleEntries.Count; i++)
+            foreach (FrozenGeckoEntry entry in _frozenGeckoEntries)
             {
-                FrozenHoleEntry entry = _frozenHoleEntries[i];
-                if (entry.Marker != null)
-                {
-                    entry.Marker.Place(_boardView.CellToWorld(entry.Cell, holeIceY), holeIceSize);
-                }
+                entry.Marker.Place(_boardView.CellToWorld(entry.Cells[0], BoardView.GeckoY), cellSize);
             }
 
-            float rockY = BoardView.TileY + (cellSize * RockYOffset);
+            foreach (FrozenHoleEntry entry in _frozenHoleEntries)
+            {
+                entry.Marker.Place(_boardView.CellToWorld(entry.Cell, BoardView.HoleY), cellSize);
+            }
+
+            float rockY = Mathf.Max(BoardView.HoleY, BoardView.TileY + (cellSize * RockYOffset));
             float rockSize = cellSize * RockScaleRatio;
             for (int i = 0; i < _rockEntries.Count; i++)
             {
@@ -848,36 +1059,9 @@ namespace GeckoGo.Features.Gameplay
                 return;
             }
 
-            float iceSize = cellSize * IceScaleRatio;
-            float iceYOffset = cellSize * IceGeckoYOffset;
-            for (int i = 0; i < _frozenGeckoEntries.Count; i++)
+            if (_lockRigEntries.Count > 0 || _keyRigEntries.Count > 0)
             {
-                FrozenGeckoEntry entry = _frozenGeckoEntries[i];
-                MechanicMarker marker = entry.Marker;
-                if (marker == null)
-                {
-                    continue;
-                }
-
-                GeckoView gv = _boardView.GetGeckoView(entry.GeckoId);
-                if (!IsGeckoViewTrackable(gv))
-                {
-                    if (marker.gameObject.activeSelf)
-                    {
-                        marker.gameObject.SetActive(false);
-                    }
-
-                    continue;
-                }
-
-                if (!marker.gameObject.activeSelf)
-                {
-                    marker.gameObject.SetActive(true);
-                }
-
-                Vector3 pos = gv.GetJointPosition(entry.CellIndex);
-                pos.y += iceYOffset;
-                marker.Place(pos, iceSize);
+                UpdateLockKeyRigs(cellSize);
             }
 
             float lockSize = cellSize * LockScaleRatio;
@@ -976,39 +1160,6 @@ namespace GeckoGo.Features.Gameplay
                 pos.y += hiddenYOffset;
                 marker.Place(pos, hiddenSize);
             }
-
-            float nestedSize = cellSize * NestedScaleRatio;
-            float nestedYOffset = cellSize * NestedYOffset;
-            for (int i = 0; i < _nestedEntries.Count; i++)
-            {
-                NestedEntry entry = _nestedEntries[i];
-                MechanicMarker marker = entry.Marker;
-                if (marker == null)
-                {
-                    continue;
-                }
-
-                GeckoView gv = _boardView.GetGeckoView(entry.GeckoId);
-                if (!IsGeckoViewTrackable(gv))
-                {
-                    if (marker.gameObject.activeSelf)
-                    {
-                        marker.gameObject.SetActive(false);
-                    }
-
-                    continue;
-                }
-
-                if (!marker.gameObject.activeSelf)
-                {
-                    marker.gameObject.SetActive(true);
-                }
-
-                int midIndex = gv.JointCount > 0 ? gv.JointCount / 2 : 0;
-                Vector3 pos = gv.GetJointPosition(midIndex);
-                pos.y += nestedYOffset;
-                marker.Place(pos, nestedSize);
-            }
         }
 
         private void HandleFrozenGeckoCountChanged(int geckoId, int nextCount)
@@ -1016,37 +1167,23 @@ namespace GeckoGo.Features.Gameplay
             for (int i = _frozenGeckoEntries.Count - 1; i >= 0; i--)
             {
                 FrozenGeckoEntry entry = _frozenGeckoEntries[i];
-                if (entry.GeckoId != geckoId)
+                if (entry.GeckoId != geckoId || nextCount == entry.LastCount)
                 {
                     continue;
                 }
 
-                MechanicMarker marker = entry.Marker;
                 if (nextCount <= 0)
                 {
                     _frozenGeckoEntries.RemoveAt(i);
-                    if (marker != null)
-                    {
-                        EmitIceShatter(marker.transform.position);
-                        marker.SetCrackAmount(1f);
-                    }
-
-                    BreakMarker(marker, _icePool);
+                    _boardView.GetGeckoView(geckoId)?.SetFrozen(false);
+                    EmitIceShatter(entry.Cells, BoardView.GeckoY, false);
+                    entry.Marker.PlayIceBreak(() => _icePool.Return(entry.Marker));
                 }
                 else
                 {
                     entry.LastCount = nextCount;
                     _frozenGeckoEntries[i] = entry;
-                    if (marker != null)
-                    {
-                        if (entry.CellIndex == 0)
-                        {
-                            marker.SetCount(nextCount);
-                        }
-
-                        marker.TweenCrackAmount(IceVisual.CrackFor(nextCount, entry.MaxCount));
-                        marker.PlayPunch();
-                    }
+                    UpdateIceCount(entry.Marker, nextCount, entry.MaxCount);
                 }
             }
         }
@@ -1056,35 +1193,32 @@ namespace GeckoGo.Features.Gameplay
             for (int i = _frozenHoleEntries.Count - 1; i >= 0; i--)
             {
                 FrozenHoleEntry entry = _frozenHoleEntries[i];
-                if (entry.HoleId != holeId)
+                if (entry.HoleId != holeId || nextCount == entry.LastCount)
                 {
                     continue;
                 }
 
-                MechanicMarker marker = entry.Marker;
                 if (nextCount <= 0)
                 {
                     _frozenHoleEntries.RemoveAt(i);
-                    if (marker != null)
-                    {
-                        EmitIceShatter(marker.transform.position);
-                        marker.SetCrackAmount(1f);
-                    }
-
-                    BreakMarker(marker, _holeIcePool);
+                    _holeShatterCells[0] = entry.Cell;
+                    EmitIceShatter(_holeShatterCells, BoardView.HoleY, true);
+                    entry.Marker.PlayIceBreak(() => _holeIcePool.Return(entry.Marker));
                 }
                 else
                 {
                     entry.LastCount = nextCount;
                     _frozenHoleEntries[i] = entry;
-                    if (marker != null)
-                    {
-                        marker.SetCount(nextCount);
-                        marker.TweenCrackAmount(IceVisual.CrackFor(nextCount, entry.MaxCount));
-                        marker.PlayPunch();
-                    }
+                    UpdateIceCount(entry.Marker, nextCount, entry.MaxCount);
                 }
             }
+        }
+
+        private static void UpdateIceCount(MechanicMarker marker, int current, int maximum)
+        {
+            marker.SetCount(current);
+            marker.TweenCrackAmount(IceVisual.CrackFor(current, maximum));
+            marker.PunchIceCount();
         }
 
         private void HandleRockChanged(int rockIndex)
@@ -1107,30 +1241,45 @@ namespace GeckoGo.Features.Gameplay
                 if (rock.IsBroken)
                 {
                     _rockEntries.RemoveAt(i);
-                    if (marker != null)
-                    {
-                        EmitRockShatter(marker.transform.position);
-                    }
-
-                    BreakMarker(marker, _rockPool);
+                    BreakRockMarker(marker);
                 }
                 else
                 {
+                    bool decreased = rock.Count < entry.LastCount;
                     entry.LastCount = rock.Count;
                     _rockEntries[i] = entry;
                     if (marker != null)
                     {
                         marker.SetCount(rock.Count);
-                        marker.PlayPunch();
+                        if (decreased)
+                        {
+                            marker.PlayRockChip();
+                        }
+                        else
+                        {
+                            marker.PlayPunch();
+                        }
                     }
                 }
             }
+        }
+
+        private void HandleBoardGeckoExited(ExitInfo info)
+        {
+            _lastExitInfo = info;
+            _hasLastExit = true;
         }
 
         private void HandleLockKeyChanged()
         {
             if (_lockKeys == null)
             {
+                return;
+            }
+
+            if (UseLockKeyRigs)
+            {
+                HandleLockKeyRigChanged();
                 return;
             }
 
@@ -1142,6 +1291,7 @@ namespace GeckoGo.Features.Gameplay
                 if (!_lockKeys.IsLocked(entry.GeckoId, out string color))
                 {
                     _lockEntries.RemoveAt(i);
+                    _boardView.GetGeckoView(entry.GeckoId)?.SetEyesClosed(false, EyesOpenDuration);
                     BreakMarker(marker, _lockPool);
                     continue;
                 }
@@ -1168,6 +1318,696 @@ namespace GeckoGo.Features.Gameplay
                     BreakMarker(entry.Marker, _keyPool);
                 }
             }
+        }
+
+        private void UpdateLockKeyRigs(float cellSize)
+        {
+            for (int i = 0; i < _lockRigEntries.Count; i++)
+            {
+                LockRigEntry entry = _lockRigEntries[i];
+                GeckoView gv = _boardView.GetGeckoView(entry.GeckoId);
+                bool alive = IsGeckoViewAliveForRig(gv);
+
+                if (!alive)
+                {
+                    if (!entry.IsUnlocking)
+                    {
+                        SetLockRigEntryVisible(entry, false);
+                    }
+
+                    continue;
+                }
+
+                ResolveHeadPose(gv, cellSize, out Vector3 headFloor, out Vector3 headForward);
+
+                if (entry.LockRig != null)
+                {
+                    if (!entry.IsUnlocking && !entry.LockRig.gameObject.activeSelf)
+                    {
+                        entry.LockRig.gameObject.SetActive(true);
+                    }
+
+                    if (entry.LockRig.gameObject.activeSelf && !entry.LockRig.IsOpening)
+                    {
+                        entry.LockRig.Place(headFloor, headForward, cellSize);
+                        entry.LastLockBodyPos = entry.LockRig.LockBodyWorldPosition;
+                    }
+                }
+
+                for (int r = 0; r < entry.ChainRings.Count; r++)
+                {
+                    ChainRingView ring = entry.ChainRings[r];
+                    if (ring == null)
+                    {
+                        continue;
+                    }
+
+                    int jointIdx = r + 1;
+                    if (jointIdx >= gv.JointCount)
+                    {
+                        continue;
+                    }
+
+                    if (!entry.IsUnlocking && !ring.gameObject.activeSelf)
+                    {
+                        ring.gameObject.SetActive(true);
+                    }
+
+                    if (!ring.gameObject.activeSelf)
+                    {
+                        continue;
+                    }
+
+                    PlaceChainRingAtJoint(ring, gv, jointIdx, cellSize);
+                }
+            }
+
+            float detachRadiusSqr = (cellSize * KeyDetachRadiusCells) * (cellSize * KeyDetachRadiusCells);
+            for (int i = _keyRigEntries.Count - 1; i >= 0; i--)
+            {
+                KeyRigEntry entry = _keyRigEntries[i];
+                KeyRigView keyRig = entry.KeyRig;
+                if (keyRig == null || keyRig.IsFlying)
+                {
+                    continue;
+                }
+
+                GeckoView gv = _boardView.GetGeckoView(entry.GeckoId);
+                if (entry.PendingLaunch)
+                {
+                    bool headHidden = gv != null && gv.Skin != null && gv.Skin.HeadModel != null
+                        && !gv.Skin.HeadModel.gameObject.activeInHierarchy;
+                    if (!IsGeckoViewAliveForRig(gv) || !gv.IsExiting || headHidden)
+                    {
+                        entry.PendingLaunch = false;
+                        LaunchKeyFlight(entry, entry.ExitHoleWorldPos, entry.PrimaryLock, entry.AffectedLocks, entry.UnlocksColor, entry.NextMissing, cellSize);
+                        continue;
+                    }
+
+                    Vector3 neckPos = ResolveNeckPose(gv, cellSize, out Vector3 headForward);
+                    float dx = neckPos.x - entry.ExitHoleWorldPos.x;
+                    float dz = neckPos.z - entry.ExitHoleWorldPos.z;
+                    if ((dx * dx) + (dz * dz) <= detachRadiusSqr)
+                    {
+                        entry.PendingLaunch = false;
+                        LaunchKeyFlight(entry, entry.ExitHoleWorldPos, entry.PrimaryLock, entry.AffectedLocks, entry.UnlocksColor, entry.NextMissing, cellSize);
+                        continue;
+                    }
+
+                    if (!keyRig.gameObject.activeSelf)
+                    {
+                        keyRig.gameObject.SetActive(true);
+                    }
+
+                    keyRig.PlaceOnNeck(neckPos, headForward, cellSize);
+                    continue;
+                }
+
+                if (!IsGeckoViewTrackable(gv))
+                {
+                    if (keyRig.gameObject.activeSelf)
+                    {
+                        keyRig.gameObject.SetActive(false);
+                    }
+
+                    continue;
+                }
+
+                if (!keyRig.gameObject.activeSelf)
+                {
+                    keyRig.gameObject.SetActive(true);
+                }
+
+                Vector3 carryNeckPos = ResolveNeckPose(gv, cellSize, out Vector3 carryForward);
+                keyRig.PlaceOnNeck(carryNeckPos, carryForward, cellSize);
+            }
+        }
+
+        private static void ResolveHeadPose(GeckoView gv, float cellSize, out Vector3 headFloorPos, out Vector3 headForward)
+        {
+            Transform headModel = gv.Skin != null ? gv.Skin.HeadModel : null;
+            if (headModel != null && headModel.gameObject.activeInHierarchy)
+            {
+                Vector3 pos = headModel.position;
+                headFloorPos = new Vector3(pos.x, pos.y - (cellSize * HeadModelLiftCells), pos.z);
+                headForward = headModel.forward;
+                return;
+            }
+
+            Vector3 headPos = gv.GetJointPosition(0);
+            headFloorPos = new Vector3(headPos.x, headPos.y - BoardView.GeckoY, headPos.z);
+            headForward = gv.JointCount >= 2 ? headPos - gv.GetJointPosition(1) : Vector3.back;
+        }
+
+        private static Vector3 ResolveNeckPose(GeckoView gv, float cellSize, out Vector3 headForward)
+        {
+            ResolveHeadPose(gv, cellSize, out Vector3 headFloor, out headForward);
+            Vector3 flatForward = headForward;
+            flatForward.y = 0f;
+            if (flatForward.sqrMagnitude > 1e-6f)
+            {
+                flatForward.Normalize();
+                return headFloor - (flatForward * (cellSize * KeyNeckLerp));
+            }
+
+            if (gv.JointCount >= 2)
+            {
+                Vector3 headPos = gv.GetJointPosition(0);
+                Vector3 bodyPos = gv.GetJointPosition(1);
+                Vector3 neck = Vector3.Lerp(headPos, bodyPos, KeyNeckLerp);
+                neck.y = headFloor.y;
+                return neck;
+            }
+
+            return headFloor;
+        }
+
+        private static void PlaceChainRingAtJoint(ChainRingView ring, GeckoView gv, int jointIdx, float cellSize)
+        {
+            Vector3 cur = gv.GetJointPosition(jointIdx);
+            Vector3 prev = gv.GetJointPosition(jointIdx - 1);
+            Vector3 dIn = cur - prev;
+            dIn.y = 0f;
+            if (dIn.sqrMagnitude > 1e-6f)
+            {
+                dIn.Normalize();
+            }
+            else
+            {
+                dIn = Vector3.forward;
+            }
+
+            Vector3 ringPos = new Vector3(cur.x, cur.y - BoardView.GeckoY, cur.z);
+            Vector3 tangent = dIn;
+
+            if (jointIdx + 1 < gv.JointCount)
+            {
+                Vector3 next = gv.GetJointPosition(jointIdx + 1);
+                Vector3 dOut = next - cur;
+                dOut.y = 0f;
+                if (dOut.sqrMagnitude > 1e-6f)
+                {
+                    dOut.Normalize();
+                    Vector3 sum = dIn + dOut;
+                    if (sum.sqrMagnitude > 1e-6f)
+                    {
+                        tangent = sum.normalized;
+                    }
+
+                    // Tại góc rẽ 90°: dIn và dOut vuông góc nên vòng xích tự nghiêng 45° theo tangent,
+                    // dịch nhẹ vào lòng góc để ôm khít đoạn ống thân bo cong của GeckoSkin.
+                    if (Vector3.Dot(dIn, dOut) < CornerDotThreshold)
+                    {
+                        Vector3 inward = dOut - dIn;
+                        if (inward.sqrMagnitude > 1e-6f)
+                        {
+                            ringPos += inward.normalized * (cellSize * CornerInsetRatio);
+                        }
+                    }
+                }
+            }
+
+            ring.Place(ringPos, tangent, cellSize);
+        }
+
+        private void HandleLockKeyRigChanged()
+        {
+            float cellSize = _boardView != null && _boardView.CellSize > 0f ? _boardView.CellSize : 1f;
+
+            // 1. Xử lý các chìa vừa được dùng khi tắc kè mang chìa chui vào lỗ.
+            for (int i = _keyRigEntries.Count - 1; i >= 0; i--)
+            {
+                KeyRigEntry keyEntry = _keyRigEntries[i];
+                if (keyEntry.IsConsumed || _lockKeys.HasKey(keyEntry.GeckoId, out _))
+                {
+                    continue;
+                }
+
+                keyEntry.IsConsumed = true;
+
+                Vector3 holeMouthPos;
+                bool waitForHoleMouth = false;
+                if (_hasLastExit && _lastExitInfo.GeckoId == keyEntry.GeckoId)
+                {
+                    holeMouthPos = _boardView.CellToWorld(_lastExitInfo.HoleCell, BoardView.HoleY + (cellSize * KeyHoleMouthLiftRatio));
+                    GeckoView exitingGv = _boardView.GetGeckoView(keyEntry.GeckoId);
+                    waitForHoleMouth = exitingGv != null && exitingGv.IsExiting && IsGeckoViewAliveForRig(exitingGv);
+                    _hasLastExit = false;
+                }
+                else
+                {
+                    holeMouthPos = keyEntry.KeyRig != null ? keyEntry.KeyRig.KeyWorldPosition : Vector3.zero;
+                }
+
+                int nextMissing = _lockKeys.GetMissingKeys(keyEntry.KeyColor);
+                bool unlocksColor = nextMissing <= 0;
+
+                List<LockRigEntry> affectedLocks = new List<LockRigEntry>(2);
+                for (int l = 0; l < _lockRigEntries.Count; l++)
+                {
+                    LockRigEntry lockEntry = _lockRigEntries[l];
+                    if (lockEntry.LockColor != keyEntry.KeyColor || lockEntry.IsUnlocking)
+                    {
+                        continue;
+                    }
+
+                    if (unlocksColor)
+                    {
+                        lockEntry.IsUnlocking = true;
+                        lockEntry.LastMissing = 0;
+                    }
+                    else
+                    {
+                        lockEntry.LastMissing = nextMissing;
+                    }
+
+                    affectedLocks.Add(lockEntry);
+                }
+
+                if (affectedLocks.Count == 0)
+                {
+                    _keyRigEntries.RemoveAt(i);
+                    ReturnKeyRig(keyEntry.KeyRig, keyEntry.IsGoldVariant);
+                    continue;
+                }
+
+                LockRigEntry primaryLock = FindNearestLockEntry(affectedLocks, holeMouthPos);
+                if (waitForHoleMouth)
+                {
+                    // Chờ cổ tắc kè (mang dây + chìa) trượt tới đúng miệng lỗ rồi mới tách chìa bay (khớp cả khi chui đầu lẫn chui đuôi).
+                    keyEntry.PendingLaunch = true;
+                    keyEntry.ExitHoleWorldPos = holeMouthPos;
+                    keyEntry.PrimaryLock = primaryLock;
+                    keyEntry.AffectedLocks = affectedLocks;
+                    keyEntry.UnlocksColor = unlocksColor;
+                    keyEntry.NextMissing = nextMissing;
+                }
+                else
+                {
+                    LaunchKeyFlight(keyEntry, holeMouthPos, primaryLock, affectedLocks, unlocksColor, nextMissing, cellSize);
+                }
+            }
+
+            // 2. Phòng hờ trường hợp ổ khóa mở không qua chìa (ví dụ cheat / gọi trực tiếp model).
+            for (int i = _lockRigEntries.Count - 1; i >= 0; i--)
+            {
+                LockRigEntry lockEntry = _lockRigEntries[i];
+                if (lockEntry.IsUnlocking)
+                {
+                    continue;
+                }
+
+                if (!_lockKeys.IsLocked(lockEntry.GeckoId, out string lockColor))
+                {
+                    lockEntry.IsUnlocking = true;
+                    lockEntry.LastMissing = 0;
+                    TriggerLockOpenAndChainBreak(lockEntry, cellSize);
+                    continue;
+                }
+
+                int missing = _lockKeys.GetMissingKeys(lockColor);
+                if (missing != lockEntry.LastMissing)
+                {
+                    lockEntry.LastMissing = missing;
+                    lockEntry.LockRig?.PlayPartialKeyHit(missing);
+                }
+            }
+        }
+
+        private void LaunchKeyFlight(
+            KeyRigEntry keyEntry,
+            Vector3 holeMouthPos,
+            LockRigEntry primaryLock,
+            List<LockRigEntry> affectedLocks,
+            bool unlocksLock,
+            int nextMissing,
+            float cellSize)
+        {
+            _keyRigEntries.Remove(keyEntry);
+
+            KeyRigView keyRig = keyEntry.KeyRig;
+            Color metalColor = ResolveLockColor(keyEntry.KeyColor);
+
+            Action handleInserted = () =>
+            {
+                AudioManager.Play(SoundId.KeyInsert);
+
+                if (unlocksLock)
+                {
+                    for (int i = 0; i < affectedLocks.Count; i++)
+                    {
+                        TriggerLockOpenAndChainBreak(affectedLocks[i], cellSize);
+                    }
+                }
+                else
+                {
+                    for (int i = 0; i < affectedLocks.Count; i++)
+                    {
+                        LockRigEntry lockEntry = affectedLocks[i];
+                        if (lockEntry.LockRig != null
+                            && !lockEntry.LockRig.IsOpening
+                            && lockEntry.LockRig.gameObject.activeInHierarchy)
+                        {
+                            lockEntry.LockRig.PlayPartialKeyHit(nextMissing);
+                            _lockKeyFx?.EmitKeyPartialHit(lockEntry.LockRig.LockBodyWorldPosition, metalColor, cellSize);
+                        }
+                    }
+                }
+            };
+
+            if (keyRig == null)
+            {
+                handleInserted();
+                return;
+            }
+
+            if (!keyRig.gameObject.activeSelf)
+            {
+                keyRig.gameObject.SetActive(true);
+            }
+
+            bool isGoldKey = keyEntry.IsGoldVariant;
+            keyRig.PlayFlyAndInsert(
+                holeMouthPos,
+                () => primaryLock.LockRig != null && primaryLock.LockRig.gameObject.activeInHierarchy
+                    ? primaryLock.LockRig.LockBodyWorldPosition
+                    : primaryLock.LastLockBodyPos,
+                cellSize,
+                pos => _lockKeyFx?.EmitKeySparkle(pos, metalColor, cellSize),
+                handleInserted,
+                () => ReturnKeyRig(keyRig, isGoldKey));
+        }
+
+        private void TriggerLockOpenAndChainBreak(LockRigEntry entry, float cellSize)
+        {
+            Color metalColor = ResolveLockColor(entry.LockColor);
+            LockRigView lockRig = entry.LockRig;
+            bool isGoldLock = entry.IsGoldVariant;
+
+            Action onLockPopped = () =>
+            {
+                AudioManager.Play(SoundId.LockOpen);
+                AudioManager.Play(SoundId.ChainBreak);
+                _boardView?.GetGeckoView(entry.GeckoId)?.SetEyesClosed(false, EyesOpenDuration);
+
+                if (_lockKeyFx != null)
+                {
+                    Vector3 lockPos = lockRig != null ? lockRig.LockBodyWorldPosition : entry.LastLockBodyPos;
+                    Vector3 neckPos = lockRig != null ? lockRig.NeckWorldPosition : entry.LastLockBodyPos;
+                    _lockKeyFx.EmitLockOpenFlash(lockPos, neckPos, metalColor, cellSize);
+                }
+
+                StartChainWaveSequence(entry, metalColor, cellSize);
+            };
+
+            if (lockRig != null && lockRig.gameObject.activeInHierarchy)
+            {
+                lockRig.PlayOpenAndBreak(
+                    onLockPopped,
+                    () =>
+                    {
+                        ReturnLockRig(lockRig, isGoldLock);
+                        if (entry.LockRig == lockRig)
+                        {
+                            entry.LockRig = null;
+                        }
+                    });
+            }
+            else
+            {
+                if (lockRig != null)
+                {
+                    ReturnLockRig(lockRig, isGoldLock);
+                    entry.LockRig = null;
+                }
+
+                onLockPopped();
+            }
+        }
+
+        private void StartChainWaveSequence(LockRigEntry entry, Color metalColor, float cellSize)
+        {
+            int ringCount = entry.ChainRings.Count;
+            if (ringCount == 0)
+            {
+                FinalizeLockRigEntry(entry);
+                return;
+            }
+
+            float stepDelay = ringCount > 1
+                ? Mathf.Clamp(ChainWaveTotalDuration / ringCount, ChainWaveMinStep, ChainWaveMaxStep)
+                : 0.08f;
+            float halfStep = stepDelay * 0.45f;
+            bool isGoldRing = entry.IsGoldRingVariant;
+            Vector3 prevWavePos = entry.LockRig != null
+                ? entry.LockRig.NeckWorldPosition + (Vector3.up * (cellSize * 0.35f))
+                : entry.LastLockBodyPos;
+
+            Sequence seq = DOTween.Sequence().SetLink(gameObject);
+            _activeLockSequences.Add(seq);
+
+            for (int r = 0; r < ringCount; r++)
+            {
+                ChainRingView ring = entry.ChainRings[r];
+                int ringIndex = r;
+                seq.AppendInterval(halfStep);
+                seq.AppendCallback(() =>
+                {
+                    if (ring != null && ring.gameObject.activeInHierarchy)
+                    {
+                        Vector3 center = ring.GetCenterWorldPosition(cellSize);
+                        _lockKeyFx?.EmitWaveGlow(Vector3.Lerp(prevWavePos, center, 0.5f), cellSize);
+                    }
+                });
+
+                seq.AppendInterval(stepDelay - halfStep);
+                seq.AppendCallback(() =>
+                {
+                    if (ring != null && ring.gameObject.activeInHierarchy)
+                    {
+                        Vector3 center = ring.GetCenterWorldPosition(cellSize);
+                        prevWavePos = center;
+                        _lockKeyFx?.EmitWaveGlow(center, cellSize);
+                        _lockKeyFx?.EmitChainRingBreak(center, ring.LastTangent, metalColor, cellSize);
+                        AudioManager.PlayPitched(SoundId.ChainBreak, Mathf.Min(1.28f, 0.94f + (ringIndex * 0.045f)));
+                        ring.PlaySnap(() => ReturnChainRing(ring, isGoldRing));
+                    }
+                    else if (ring != null)
+                    {
+                        ReturnChainRing(ring, isGoldRing);
+                    }
+                });
+            }
+
+            seq.AppendInterval(0.06f);
+            seq.OnComplete(() => FinalizeLockRigEntry(entry));
+            seq.OnKill(() => _activeLockSequences.Remove(seq));
+        }
+
+        private void FinalizeLockRigEntry(LockRigEntry entry)
+        {
+            for (int i = 0; i < entry.ChainRings.Count; i++)
+            {
+                ChainRingView ring = entry.ChainRings[i];
+                if (ring != null)
+                {
+                    ReturnChainRing(ring, entry.IsGoldRingVariant);
+                }
+            }
+
+            entry.ChainRings.Clear();
+            _lockRigEntries.Remove(entry);
+        }
+
+        private void EnsureLockKeyFx()
+        {
+            if (_lockKeyFx != null || lockKeyFxTemplate == null)
+            {
+                return;
+            }
+
+            // Nếu đã đặt sẵn làm object con trong scene thì tái dùng trực tiếp; nếu gán prefab asset thì dựng 1 bản duy nhất lúc Init màn.
+            _lockKeyFx = lockKeyFxTemplate.gameObject.scene.IsValid()
+                ? lockKeyFxTemplate
+                : Instantiate(lockKeyFxTemplate, GetContainer());
+            _lockKeyFx.transform.position = Vector3.zero;
+            _lockKeyFx.transform.rotation = Quaternion.identity;
+            _lockKeyFx.transform.localScale = Vector3.one;
+            _lockKeyFx.gameObject.SetActive(true);
+        }
+
+        private void KillActiveLockSequences()
+        {
+            for (int i = _activeLockSequences.Count - 1; i >= 0; i--)
+            {
+                Sequence seq = _activeLockSequences[i];
+                _activeLockSequences.RemoveAt(i);
+                if (seq != null && seq.IsActive())
+                {
+                    seq.Kill();
+                }
+            }
+
+            _activeLockSequences.Clear();
+        }
+
+        private static bool ShouldUseGoldVariant(string lockColor, bool hasGoldTemplate)
+        {
+            if (!hasGoldTemplate)
+            {
+                return false;
+            }
+
+            return lockColor != MechanicKeys.LockSilver && lockColor != MechanicKeys.LockBronze;
+        }
+
+        private Color? ResolveRigTint(string lockColor, bool usingGoldVariant)
+        {
+            if (lockColor == MechanicKeys.LockBronze)
+            {
+                return lockBronze;
+            }
+
+            if (lockColor == MechanicKeys.LockSilver)
+            {
+                return null;
+            }
+
+            return usingGoldVariant ? (Color?)null : lockGold;
+        }
+
+        private static int ComputeBodyChainRingCount(int cellCount)
+        {
+            if (cellCount <= 1)
+            {
+                return 0;
+            }
+
+            return cellCount == 2 ? 1 : cellCount - 2;
+        }
+
+        private LockRigView RentLockRig(bool useGold, Transform parent)
+        {
+            if (useGold && lockRigGoldTemplate != null)
+            {
+                return _lockRigGoldPool.Rent(lockRigGoldTemplate, parent);
+            }
+
+            return _lockRigSilverPool.Rent(lockRigSilverTemplate, parent);
+        }
+
+        private void ReturnLockRig(LockRigView lockRig, bool isGold)
+        {
+            if (lockRig == null)
+            {
+                return;
+            }
+
+            if (isGold)
+            {
+                _lockRigGoldPool.Return(lockRig);
+            }
+            else
+            {
+                _lockRigSilverPool.Return(lockRig);
+            }
+        }
+
+        private KeyRigView RentKeyRig(bool useGold, Transform parent)
+        {
+            if (useGold && keyRigGoldTemplate != null)
+            {
+                return _keyRigGoldPool.Rent(keyRigGoldTemplate, parent);
+            }
+
+            return _keyRigSilverPool.Rent(keyRigSilverTemplate, parent);
+        }
+
+        private void ReturnKeyRig(KeyRigView keyRig, bool isGold)
+        {
+            if (keyRig == null)
+            {
+                return;
+            }
+
+            if (isGold)
+            {
+                _keyRigGoldPool.Return(keyRig);
+            }
+            else
+            {
+                _keyRigSilverPool.Return(keyRig);
+            }
+        }
+
+        private ChainRingView RentChainRing(bool useGold, Transform parent)
+        {
+            if (useGold && chainRingGoldTemplate != null)
+            {
+                return _chainRingGoldPool.Rent(chainRingGoldTemplate, parent);
+            }
+
+            return _chainRingSilverPool.Rent(chainRingSilverTemplate, parent);
+        }
+
+        private void ReturnChainRing(ChainRingView ring, bool isGold)
+        {
+            if (ring == null)
+            {
+                return;
+            }
+
+            if (isGold)
+            {
+                _chainRingGoldPool.Return(ring);
+            }
+            else
+            {
+                _chainRingSilverPool.Return(ring);
+            }
+        }
+
+        private static void SetLockRigEntryVisible(LockRigEntry entry, bool visible)
+        {
+            if (entry.LockRig != null && entry.LockRig.gameObject.activeSelf != visible)
+            {
+                entry.LockRig.gameObject.SetActive(visible);
+            }
+
+            for (int i = 0; i < entry.ChainRings.Count; i++)
+            {
+                ChainRingView ring = entry.ChainRings[i];
+                if (ring != null && ring.gameObject.activeSelf != visible)
+                {
+                    ring.gameObject.SetActive(visible);
+                }
+            }
+        }
+
+        private static LockRigEntry FindNearestLockEntry(List<LockRigEntry> entries, Vector3 fromPos)
+        {
+            LockRigEntry best = entries[0];
+            float bestDistSqr = float.MaxValue;
+            for (int i = 0; i < entries.Count; i++)
+            {
+                LockRigEntry candidate = entries[i];
+                Vector3 pos = candidate.LockRig != null ? candidate.LockRig.LockBodyWorldPosition : candidate.LastLockBodyPos;
+                float distSqr = (pos - fromPos).sqrMagnitude;
+                if (distSqr < bestDistSqr)
+                {
+                    bestDistSqr = distSqr;
+                    best = candidate;
+                }
+            }
+
+            return best;
+        }
+
+        private static bool IsGeckoViewAliveForRig(GeckoView gv)
+        {
+            return gv != null
+                && gv.gameObject.activeInHierarchy
+                && gv.JointCount > 0;
         }
 
         private void HandleSpawnerCountChanged(int spawnerIndex, int nextCount)
@@ -1242,46 +2082,8 @@ namespace GeckoGo.Features.Gameplay
 
         private void HandleNestedLayerRevealed(int geckoId, int newColor)
         {
-            int remaining = _nested != null ? _nested.GetLayerCount(geckoId) : 0;
-            InnerLayer nextLayer = default;
-            bool hasNext = _nested != null && _nested.TryPeekNext(geckoId, out nextLayer);
-
-            for (int i = _nestedEntries.Count - 1; i >= 0; i--)
-            {
-                NestedEntry entry = _nestedEntries[i];
-                if (entry.GeckoId != geckoId)
-                {
-                    continue;
-                }
-
-                if (remaining <= 0 || !hasNext)
-                {
-                    _nestedEntries.RemoveAt(i);
-                    BreakMarker(entry.Marker, _nestedPool);
-                }
-                else
-                {
-                    entry.LastNextColor = nextLayer.Color;
-                    entry.LastLayerCount = remaining;
-                    _nestedEntries[i] = entry;
-                    if (entry.Marker != null)
-                    {
-                        Color nextColor = ResolvePaletteColor(nextLayer.Color);
-                        entry.Marker.SetColor(nextColor);
-                        entry.Marker.SetIconColor(nextColor);
-                        entry.Marker.SetCount(remaining > 1 ? remaining : 0);
-                        entry.Marker.PlayPunch();
-                    }
-                }
-            }
-
-            // GeckoView đã được BoardView.HandleGeckoChanged xử lý (chờ chui lỗ xong rồi PlaySpawn, hoặc PlayPunch tại chỗ);
-            // chỉ đồng bộ màu nếu không đang chui lỗ.
-            GeckoView gv = _boardView != null ? _boardView.GetGeckoView(geckoId) : null;
-            if (gv != null && !gv.IsExiting)
-            {
-                gv.RefreshColors();
-            }
+            Color? next = _nested.TryPeekNext(geckoId, out InnerLayer layer) ? ResolvePaletteColor(layer.Color) : (Color?)null;
+            _boardView.GetGeckoView(geckoId)?.RevealNested(next);
         }
 
         private void RevealHiddenGeckoVisual(int geckoId)
@@ -1296,71 +2098,6 @@ namespace GeckoGo.Features.Gameplay
 
         private void HandleTurnAdvanced(int turns)
         {
-            // Đồng bộ lại các mục còn tồn tại đề phòng trạng thái đổi ngoài luồng sự kiện lẻ.
-            if (_frozenGeckos != null)
-            {
-                for (int i = _frozenGeckoEntries.Count - 1; i >= 0; i--)
-                {
-                    FrozenGeckoEntry entry = _frozenGeckoEntries[i];
-                    int count = _frozenGeckos.GetCount(entry.GeckoId);
-                    if (count <= 0)
-                    {
-                        _frozenGeckoEntries.RemoveAt(i);
-                        if (entry.Marker != null)
-                        {
-                            EmitIceShatter(entry.Marker.transform.position);
-                            entry.Marker.SetCrackAmount(1f);
-                        }
-
-                        BreakMarker(entry.Marker, _icePool);
-                    }
-                    else if (count != entry.LastCount)
-                    {
-                        entry.LastCount = count;
-                        _frozenGeckoEntries[i] = entry;
-                        if (entry.Marker != null)
-                        {
-                            if (entry.CellIndex == 0)
-                            {
-                                entry.Marker.SetCount(count);
-                            }
-
-                            entry.Marker.TweenCrackAmount(IceVisual.CrackFor(count, entry.MaxCount));
-                        }
-                    }
-                }
-            }
-
-            if (_frozenHoles != null)
-            {
-                for (int i = _frozenHoleEntries.Count - 1; i >= 0; i--)
-                {
-                    FrozenHoleEntry entry = _frozenHoleEntries[i];
-                    int count = _frozenHoles.GetCount(entry.HoleId);
-                    if (count <= 0)
-                    {
-                        _frozenHoleEntries.RemoveAt(i);
-                        if (entry.Marker != null)
-                        {
-                            EmitIceShatter(entry.Marker.transform.position);
-                            entry.Marker.SetCrackAmount(1f);
-                        }
-
-                        BreakMarker(entry.Marker, _holeIcePool);
-                    }
-                    else if (count != entry.LastCount)
-                    {
-                        entry.LastCount = count;
-                        _frozenHoleEntries[i] = entry;
-                        if (entry.Marker != null)
-                        {
-                            entry.Marker.SetCount(count);
-                            entry.Marker.TweenCrackAmount(IceVisual.CrackFor(count, entry.MaxCount));
-                        }
-                    }
-                }
-            }
-
             if (_rocks != null)
             {
                 IReadOnlyList<RockState> rocks = _rocks.Rocks;
@@ -1370,23 +2107,23 @@ namespace GeckoGo.Features.Gameplay
                     if (entry.RockIndex < 0 || entry.RockIndex >= rocks.Count || rocks[entry.RockIndex].IsBroken)
                     {
                         _rockEntries.RemoveAt(i);
-                        if (entry.Marker != null)
-                        {
-                            EmitRockShatter(entry.Marker.transform.position);
-                        }
-
-                        BreakMarker(entry.Marker, _rockPool);
+                        BreakRockMarker(entry.Marker);
                     }
                     else
                     {
                         int count = rocks[entry.RockIndex].Count;
                         if (count != entry.LastCount)
                         {
+                            bool decreased = count < entry.LastCount;
                             entry.LastCount = count;
                             _rockEntries[i] = entry;
                             if (entry.Marker != null)
                             {
                                 entry.Marker.SetCount(count);
+                                if (decreased)
+                                {
+                                    entry.Marker.PlayRockChip();
+                                }
                             }
                         }
                     }
@@ -1448,33 +2185,6 @@ namespace GeckoGo.Features.Gameplay
                     }
                 }
             }
-
-            if (_nested != null)
-            {
-                for (int i = _nestedEntries.Count - 1; i >= 0; i--)
-                {
-                    NestedEntry entry = _nestedEntries[i];
-                    int remaining = _nested.GetLayerCount(entry.GeckoId);
-                    if (remaining <= 0 || !_nested.TryPeekNext(entry.GeckoId, out InnerLayer nextLayer))
-                    {
-                        _nestedEntries.RemoveAt(i);
-                        BreakMarker(entry.Marker, _nestedPool);
-                    }
-                    else if (remaining != entry.LastLayerCount || nextLayer.Color != entry.LastNextColor)
-                    {
-                        entry.LastNextColor = nextLayer.Color;
-                        entry.LastLayerCount = remaining;
-                        _nestedEntries[i] = entry;
-                        if (entry.Marker != null)
-                        {
-                            Color nextColor = ResolvePaletteColor(nextLayer.Color);
-                            entry.Marker.SetColor(nextColor);
-                            entry.Marker.SetIconColor(nextColor);
-                            entry.Marker.SetCount(remaining > 1 ? remaining : 0);
-                        }
-                    }
-                }
-            }
         }
 
         private static bool IsGeckoViewTrackable(GeckoView gv)
@@ -1497,9 +2207,63 @@ namespace GeckoGo.Features.Gameplay
             marker.PlayBreak(() => pool.Return(marker));
         }
 
-        private void EmitIceShatter(Vector3 worldPos)
+        private void BreakRockMarker(MechanicMarker marker)
         {
-            EmitShatter(iceShatter, worldPos, iceShatterColor);
+            if (marker == null)
+            {
+                return;
+            }
+
+            if (!marker.HasRockDebris)
+            {
+                EmitRockShatter(marker.transform.position);
+            }
+
+            marker.PlayRockBreak(() => _rockPool.Return(marker));
+        }
+
+        private void EmitIceShatter(IReadOnlyList<Cell> cells, float y, bool hole)
+        {
+            int count = ReserveIceParticles(hole ? 20 : Mathf.Clamp(cells.Count * 8, 24, 48));
+            float size = _boardView.CellSize;
+            float height = y + size * (hole ? 0.4f : 0.72f);
+            for (int i = 0; i < count; i++)
+            {
+                Cell cell = cells[(i * cells.Count) / count];
+                Vector3 center = _boardView.CellToWorld(cell, height);
+                Vector2 direction = Random.insideUnitCircle.normalized;
+                Vector3 offset = new Vector3(direction.x, 0f, direction.y);
+                var particle = new ParticleSystem.EmitParams
+                {
+                    position = center + offset * (size * Random.Range(0.02f, 0.32f)),
+                    velocity = (offset * Random.Range(1.2f, 3.8f) + Vector3.up * Random.Range(0.2f, 0.9f)) * size,
+                    startColor = iceShatterColor * Random.Range(0.72f, 1.15f),
+                    startSize = size * Random.Range(0.15f, 0.3f) * (hole ? 0.8f : 1f),
+                    startLifetime = Random.Range(0.4f, 0.6f),
+                    rotation3D = Random.insideUnitSphere * 180f,
+                    angularVelocity3D = Random.insideUnitSphere * 480f,
+                };
+                iceShatter.Emit(particle, 1);
+            }
+        }
+
+        private int ReserveIceParticles(int desired)
+        {
+            if (iceShatter == null)
+            {
+                return 0;
+            }
+
+            if (_particleFrame != Time.frameCount)
+            {
+                _particleFrame = Time.frameCount;
+                _iceParticlesThisFrame = 0;
+            }
+
+            int remaining = iceShatter.main.maxParticles - iceShatter.particleCount;
+            int count = IceVisual.ClampEmitCount(Mathf.Min(desired, remaining), _iceParticlesThisFrame, IceVisual.MaxParticlesPerFrame);
+            _iceParticlesThisFrame += count;
+            return count;
         }
 
         private void EmitRockShatter(Vector3 worldPos)
@@ -1570,6 +2334,11 @@ namespace GeckoGo.Features.Gameplay
             if (rockShatter != null && rockShatter != iceShatter)
             {
                 rockShatter.Clear(true);
+            }
+
+            if (_lockKeyFx != null)
+            {
+                _lockKeyFx.ClearAll();
             }
         }
 

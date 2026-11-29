@@ -6,6 +6,9 @@ namespace GeckoGo.Features.Gameplay
     /// </summary>
     public static class IceVisual
     {
+        /// <summary>Ngân sách hạt băng và lấp lánh trong một khung hình.</summary>
+        public const int MaxParticlesPerFrame = 108;
+
         /// <summary>Độ nứt tối đa khi băng còn đúng 1 lượt trước lúc vỡ (<c>N = 1</c>).</summary>
         public const float MaxIntactCrack = 0.8f;
 

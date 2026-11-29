@@ -20,6 +20,9 @@ namespace GeckoGo.Core.Contracts
         LevelStart = 10,
         Win = 11,
         Lose = 12,
-        StarEarn = 13
+        StarEarn = 13,
+        KeyInsert = 14,
+        LockOpen = 15,
+        ChainBreak = 16
     }
 }

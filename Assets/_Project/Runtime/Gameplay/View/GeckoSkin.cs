@@ -44,6 +44,8 @@ namespace GeckoGo.Features.Gameplay
         private const float TailTipLengthRatio = 0.85f;
 
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+        private static readonly int NestedColorId = Shader.PropertyToID("_NestedColor");
+        private static readonly int RevealId = Shader.PropertyToID("_Reveal");
         private static readonly int UseVertexColorId = Shader.PropertyToID("_UseVertexColor");
 
         [Header("References")]
@@ -121,6 +123,15 @@ namespace GeckoGo.Features.Gameplay
 
         private readonly List<Vector3> _vertices = new List<Vector3>(1024);
         private readonly List<Vector3> _normals = new List<Vector3>(1024);
+        private readonly List<Vector3> _bodyArcUvs = new List<Vector3>(1024);
+        private float _arcStart;
+        private float _arcSpan;
+        private float _arcUvToCells;
+        private float _stripLength;
+        private float _reveal = 1f;
+        private bool _frozenPose;
+        private Color _nestedColor = Color.clear;
+
         private readonly List<Vector2> _uvs = new List<Vector2>(1024);
         private readonly List<Color32> _vertexColors = new List<Color32>(1024);
         private readonly List<int> _triangles = new List<int>(4096);
@@ -141,6 +152,11 @@ namespace GeckoGo.Features.Gameplay
         private static readonly int HeadIdleStateId = Animator.StringToHash("Base Layer.Idle1");
         private float _stridePhase;
         private float _legCycleDuration;
+        private bool _pendingLegPhaseSync;
+        private bool _hasPendingHeadSync;
+        private int _pendingHeadStateHash;
+        private float _pendingHeadNormalizedTime;
+        private float _pendingHeadSpeed = 1f;
         private int _activeCount;
         private Vector3 _prevHeadWorld;
         private bool _hasPrevHead;
@@ -160,6 +176,8 @@ namespace GeckoGo.Features.Gameplay
         public void Bind(Transform head, IReadOnlyList<Transform> segments, float cellSize, float visualScale = 1f)
         {
             _head = head;
+            _pendingLegPhaseSync = false;
+            _hasPendingHeadSync = false;
             DesyncHeadIdle();
             _cellSize = cellSize;
             _visualScale = visualScale;
@@ -306,6 +324,199 @@ namespace GeckoGo.Features.Gameplay
             ApplyColors();
         }
 
+        /// <summary>Model đầu (gốc ở mặt sàn dưới tâm đầu, +Z là hướng nhìn) – để gắn đồ (ổ khóa, chìa…) bám theo đầu.</summary>
+        internal Transform HeadModel => headModel;
+
+        private static readonly string[] EyeLidNames = { "LeftEyesLid1", "LeftEyesLid2", "RightEyesLid1", "RightEyesLid2" };
+        private Transform[] _eyeLids;
+        private Quaternion[] _eyeLidsClosed;
+        private float _eyesClosed;
+        private float _eyesClosedTarget;
+        private float _eyesCloseSpeed = 999f;
+
+        /// <summary>
+        /// Nhắm / mở mắt (tắc kè bị khóa nhắm mắt). Tư thế nhắm lấy từ khung chớp mắt khép nhất trong clip idle của đầu,
+        /// áp lên xương mí sau khi Animator chạy nên không cần clip riêng.
+        /// </summary>
+        public void SetEyesClosed(bool closed, float duration = 0f)
+        {
+            _eyesClosedTarget = closed ? 1f : 0f;
+            _eyesCloseSpeed = duration > 0f ? 1f / duration : 999f;
+            if (duration <= 0f)
+            {
+                _eyesClosed = _eyesClosedTarget;
+            }
+
+            if (closed)
+            {
+                EnsureEyeLidPose();
+            }
+        }
+
+        private void EnsureEyeLidPose()
+        {
+            if (_eyeLids != null || headModel == null || headAnimator == null || headAnimator.runtimeAnimatorController == null)
+            {
+                return;
+            }
+
+            Transform[] lids = new Transform[EyeLidNames.Length];
+            for (int i = 0; i < EyeLidNames.Length; i++)
+            {
+                lids[i] = FindDeep(headModel, EyeLidNames[i]);
+                if (lids[i] == null)
+                {
+                    return;
+                }
+            }
+
+            Quaternion[] saved = new Quaternion[lids.Length];
+            for (int i = 0; i < lids.Length; i++)
+            {
+                saved[i] = lids[i].localRotation;
+            }
+
+            // dò khung mí khép nhất: lệch nhiều nhất so với tư thế mở (t = 0)
+            Quaternion[] best = new Quaternion[lids.Length];
+            float bestScore = -1f;
+            foreach (AnimationClip clip in headAnimator.runtimeAnimatorController.animationClips)
+            {
+                clip.SampleAnimation(headAnimator.gameObject, 0f);
+                Quaternion[] open = new Quaternion[lids.Length];
+                for (int i = 0; i < lids.Length; i++)
+                {
+                    open[i] = lids[i].localRotation;
+                }
+
+                const int steps = 48;
+                for (int s = 1; s <= steps; s++)
+                {
+                    clip.SampleAnimation(headAnimator.gameObject, clip.length * s / steps);
+                    float score = 0f;
+                    for (int i = 0; i < lids.Length; i++)
+                    {
+                        score += Quaternion.Angle(open[i], lids[i].localRotation);
+                    }
+
+                    if (score > bestScore)
+                    {
+                        bestScore = score;
+                        for (int i = 0; i < lids.Length; i++)
+                        {
+                            best[i] = lids[i].localRotation;
+                        }
+                    }
+                }
+            }
+
+            for (int i = 0; i < lids.Length; i++)
+            {
+                lids[i].localRotation = saved[i];
+            }
+
+            if (bestScore > 1f)
+            {
+                _eyeLids = lids;
+                _eyeLidsClosed = best;
+            }
+        }
+
+        private void ApplyEyeLids()
+        {
+            if (!Mathf.Approximately(_eyesClosed, _eyesClosedTarget))
+            {
+                _eyesClosed = Mathf.MoveTowards(_eyesClosed, _eyesClosedTarget, Time.deltaTime * _eyesCloseSpeed);
+            }
+
+            if (_eyesClosed <= 0f || _eyeLids == null)
+            {
+                return;
+            }
+
+            for (int i = 0; i < _eyeLids.Length; i++)
+            {
+                _eyeLids[i].localRotation = Quaternion.Slerp(_eyeLids[i].localRotation, _eyeLidsClosed[i], _eyesClosed);
+            }
+        }
+
+        private static Transform FindDeep(Transform root, string name)
+        {
+            if (root.name == name)
+            {
+                return root;
+            }
+
+            for (int i = 0; i < root.childCount; i++)
+            {
+                Transform hit = FindDeep(root.GetChild(i), name);
+                if (hit != null)
+                {
+                    return hit;
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>Thu chân gần thân một chút để chúng nằm dưới vỏ băng.</summary>
+        public void SetFrozenPose(bool frozen)
+        {
+            if (_frozenPose != frozen)
+            {
+                _frozenPose = frozen;
+                _dirty = true;
+            }
+        }
+
+        /// <summary>Đặt màu sống lưng theo lớp bên trong kế tiếp.</summary>
+        public void SetNestedColor(Color? color)
+        {
+            _nestedColor = color.HasValue ? new Color(color.Value.r, color.Value.g, color.Value.b, 1f) : Color.clear;
+            ApplyBodyColor(_useMultiColor ? Color.white : _color, _useMultiColor);
+        }
+
+        /// <summary>Mở phần da và chi của lớp trong từ đuôi lên đầu.</summary>
+        public void SetReveal(float visible)
+        {
+            _reveal = Mathf.Clamp01(visible);
+            _dirty = true;
+            ApplyBodyColor(_useMultiColor ? Color.white : _color, _useMultiColor);
+        }
+
+        /// <summary>
+        /// Sao chép nhịp hoạt ảnh đầu và pha bước chân từ <paramref name="source"/> để chuyển từ skin phụ
+        /// sang skin chính trong cùng một khung hình mà không bị nháy hoặc nhảy tư thế.
+        /// Nếu đầu / chân chính đang tạm ẩn ở cuối pha chui lỗ thì lưu lại để áp ngay khi <see cref="RebuildVisuals"/> bật lại trong cùng frame.
+        /// </summary>
+        public void SyncPoseFrom(GeckoSkin source)
+        {
+            if (source == null)
+            {
+                return;
+            }
+
+            _stridePhase = source._stridePhase;
+            _hasPrevHead = false;
+            _pendingLegPhaseSync = true;
+            ApplyLegStridePhase();
+
+            if (source.headAnimator != null
+                && source.headAnimator.isActiveAndEnabled
+                && source.headAnimator.isInitialized)
+            {
+                AnimatorStateInfo srcState = source.headAnimator.GetCurrentAnimatorStateInfo(0);
+                _pendingHeadSpeed = source.headAnimator.speed;
+                _pendingHeadStateHash = srcState.fullPathHash != 0 ? srcState.fullPathHash : HeadIdleStateId;
+                _pendingHeadNormalizedTime = Mathf.Repeat(srcState.normalizedTime, 1f);
+                _hasPendingHeadSync = true;
+                ApplyPendingHeadSync();
+            }
+            else
+            {
+                _hasPendingHeadSync = false;
+            }
+        }
+
         /// <summary>
         /// Bật hoặc tắt toàn bộ hiển thị skin (thân, mắt, chân, mũi tên).
         /// </summary>
@@ -348,6 +559,7 @@ namespace GeckoGo.Features.Gameplay
         private void LateUpdate()
         {
             UpdateLegAnimation();
+            ApplyEyeLids();
 
             if (!_visible || _activeCount <= 0 || _head == null || _cellSize <= DuplicateEpsilon)
             {
@@ -721,6 +933,7 @@ namespace GeckoGo.Features.Gameplay
             _vertices.Clear();
             _normals.Clear();
             _uvs.Clear();
+            _bodyArcUvs.Clear();
             _vertexColors.Clear();
             _triangles.Clear();
 
@@ -748,6 +961,10 @@ namespace GeckoGo.Features.Gameplay
             Vector3 tHead = _centerTangents[0];
             Vector3 rHead = Vector3.Cross(Vector3.up, tHead);
             float radHead = _centerRadii[0];
+            _arcStart = -radHead / uvScale;
+            _arcSpan = Mathf.Max(DuplicateEpsilon, (radHead + totalLength + _centerRadii[centerCount - 1] * TailTipLengthRatio) / uvScale);
+            _arcUvToCells = uvScale / _cellSize;
+            _stripLength = totalLength / _cellSize;
             Color32 headColor = writeColors ? _centerColors[0] : (Color32)Color.white;
 
             for (int k = 0; k < HeadCapRings; k++)
@@ -825,6 +1042,7 @@ namespace GeckoGo.Features.Gameplay
             _vertices.Clear();
             _normals.Clear();
             _uvs.Clear();
+            _bodyArcUvs.Clear();
             _vertexColors.Clear();
             _triangles.Clear();
 
@@ -842,6 +1060,10 @@ namespace GeckoGo.Features.Gameplay
             // Với 1 khớp, mắt nhìn hướng -Z nên trục thân đi từ mũi (-Z) về sau (+Z).
             Vector3 tangent = Vector3.forward;
             Vector3 right = Vector3.right;
+            _arcStart = -radius / uvScale;
+            _arcSpan = 2f * radius / uvScale;
+            _arcUvToCells = uvScale / _cellSize;
+            _stripLength = 0f;
             int totalRings = SingleJointLatRings + 1;
             bool writeColors = _useMultiColor && _cellColors.Count > 0;
             Color32 sphereColor = writeColors ? (Color32)_cellColors[0] : (Color32)Color.white;
@@ -896,6 +1118,7 @@ namespace GeckoGo.Features.Gameplay
                 _vertices.Add(pos);
                 _normals.Add(normal);
                 _uvs.Add(new Vector2((float)j / segments, vCoord));
+                _bodyArcUvs.Add(new Vector3((vCoord - _arcStart) / _arcSpan, vCoord * _arcUvToCells, _stripLength));
                 if (writeColor)
                 {
                     _vertexColors.Add(ringColor);
@@ -936,6 +1159,7 @@ namespace GeckoGo.Features.Gameplay
                 _vertices.Add(pos);
                 _normals.Add(normal);
                 _uvs.Add(new Vector2((float)j / segments, vCoord));
+                _bodyArcUvs.Add(new Vector3((vCoord - _arcStart) / _arcSpan, vCoord * _arcUvToCells, _stripLength));
                 if (writeColor)
                 {
                     _vertexColors.Add(ringColor);
@@ -985,6 +1209,7 @@ namespace GeckoGo.Features.Gameplay
             _bodyMesh.SetVertices(_vertices);
             _bodyMesh.SetNormals(_normals);
             _bodyMesh.SetUVs(0, _uvs);
+            _bodyMesh.SetUVs(1, _bodyArcUvs);
             if (_vertexColors.Count == _vertices.Count)
             {
                 _bodyMesh.SetColors(_vertexColors);
@@ -1000,6 +1225,7 @@ namespace GeckoGo.Features.Gameplay
                 return;
             }
 
+            headScale *= RevealPartScale(0.05f);
             if (!_headVisible || headScale <= MinVisibleScale)
             {
                 SetEyesActive(false);
@@ -1020,7 +1246,7 @@ namespace GeckoGo.Features.Gameplay
                 return;
             }
 
-            float headScale = _cleanScales[0];
+            float headScale = _cleanScales[0] * RevealPartScale(0.05f);
             if (!_headVisible || headScale <= MinVisibleScale)
             {
                 SetEyesActive(false);
@@ -1080,7 +1306,7 @@ namespace GeckoGo.Features.Gameplay
                 out Vector3 tangent,
                 out float t01);
 
-            float scaleFactor = SampleCenterScale(t01);
+            float scaleFactor = SampleCenterScale(t01) * RevealPartScale(t01);
             if (scaleFactor <= MinVisibleScale)
             {
                 SetLegActive(startIndex, false);
@@ -1090,11 +1316,11 @@ namespace GeckoGo.Features.Gameplay
 
             Vector3 forward = pointBackward ? tangent : -tangent;
             Vector3 sideRight = Vector3.Cross(Vector3.up, tangent);
-            float sideOffset = bodyRadius * LegSideOffsetFactor * _cellSize * scaleFactor;
+            float sideOffset = bodyRadius * LegSideOffsetFactor * _cellSize * scaleFactor * (_frozenPose ? 0.74f : 1f);
             float angleRad = LegForwardAngleDeg * Mathf.Deg2Rad;
             float cosA = Mathf.Cos(angleRad);
             float sinA = Mathf.Sin(angleRad);
-            Vector3 legScale = Vector3.one * (_cellSize * scaleFactor);
+            Vector3 legScale = Vector3.one * (_cellSize * scaleFactor * (_frozenPose ? 0.84f : 1f));
 
             PlaceSingleLeg(startIndex, pos, sideRight, forward, sideOffset, cosA, sinA, legScale);
             PlaceSingleLeg(startIndex + 1, pos, -sideRight, forward, sideOffset, cosA, sinA, legScale);
@@ -1163,7 +1389,7 @@ namespace GeckoGo.Features.Gameplay
                 out Vector3 tangent,
                 out float t01);
 
-            float scaleFactor = SampleCenterScale(t01);
+            float scaleFactor = SampleCenterScale(t01) * RevealPartScale(t01);
             if (scaleFactor <= MinVisibleScale)
             {
                 SetArrowActive(false);
@@ -1179,6 +1405,11 @@ namespace GeckoGo.Features.Gameplay
             arrowTransform.localScale = Vector3.one * (_cellSize * scaleFactor);
 
             SetArrowActive(true);
+        }
+
+        private float RevealPartScale(float t01)
+        {
+            return Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((_reveal + t01 - 0.89f) * 9.1f));
         }
 
         private float SampleCenterScale(float t01)
@@ -1340,6 +1571,8 @@ namespace GeckoGo.Features.Gameplay
             bodyRenderer.GetPropertyBlock(_propertyBlock);
             _propertyBlock.SetColor(BaseColorId, color);
             _propertyBlock.SetFloat(UseVertexColorId, useVertexColor ? 1f : 0f);
+            _propertyBlock.SetColor(NestedColorId, _nestedColor);
+            _propertyBlock.SetFloat(RevealId, _reveal);
             bodyRenderer.SetPropertyBlock(_propertyBlock);
         }
 
@@ -1419,6 +1652,7 @@ namespace GeckoGo.Features.Gameplay
                 return;
             }
 
+            scaleFactor *= RevealPartScale(0.05f);
             if (!_headVisible || scaleFactor <= MinVisibleScale)
             {
                 SetModelActive(headModel, false);
@@ -1436,6 +1670,10 @@ namespace GeckoGo.Features.Gameplay
             headModel.localPosition = new Vector3(headPos.x, height, headPos.z);
             headModel.localRotation = Quaternion.LookRotation(forward.normalized, Vector3.up);
             headModel.localScale = Vector3.one * (_cellSize * headModelScale * scaleFactor);
+            if (_hasPendingHeadSync)
+            {
+                ApplyPendingHeadSync();
+            }
         }
 
         /// <summary>
@@ -1470,7 +1708,7 @@ namespace GeckoGo.Features.Gameplay
                     out Vector3 tangent,
                     out float t01);
 
-                float scaleFactor = SampleCenterScale(t01);
+                float scaleFactor = SampleCenterScale(t01) * RevealPartScale(t01);
                 Vector3 bodyForward = -tangent;
                 bodyForward.y = 0f;
                 if (scaleFactor <= MinVisibleScale || bodyForward.sqrMagnitude < DuplicateEpsilonSqr)
@@ -1486,8 +1724,8 @@ namespace GeckoGo.Features.Gameplay
                 Vector3 modelLeft = -Vector3.Cross(Vector3.up, facing);
                 Quaternion baseRotation = Quaternion.LookRotation(facing, Vector3.up);
                 Vector3 facingRight = Vector3.Cross(Vector3.up, facing);
-                float scale = _cellSize * legModelScale * scaleFactor;
-                float side = legSideOffset * _cellSize * scaleFactor;
+                float scale = _cellSize * legModelScale * scaleFactor * (_frozenPose ? 0.84f : 1f);
+                float side = legSideOffset * _cellSize * scaleFactor * (_frozenPose ? 0.74f : 1f);
 
                 for (int k = 0; k < 2; k++)
                 {
@@ -1525,6 +1763,54 @@ namespace GeckoGo.Features.Gameplay
                     }
                 }
             }
+
+            if (_pendingLegPhaseSync)
+            {
+                ApplyLegStridePhase();
+            }
+        }
+
+        private void ApplyLegStridePhase()
+        {
+            if (legAnimators == null || legAnimators.Length == 0)
+            {
+                _pendingLegPhaseSync = false;
+                return;
+            }
+
+            bool appliedAny = false;
+            for (int i = 0; i < legAnimators.Length; i++)
+            {
+                Animator animator = legAnimators[i];
+                if (animator != null && animator.isActiveAndEnabled && animator.isInitialized)
+                {
+                    float phaseOffset = i == 0 || i == 3 ? 0.5f : 0f;
+                    animator.SetFloat(StridePhaseId, Mathf.Repeat(_stridePhase + phaseOffset, 1f));
+                    animator.Update(0f);
+                    appliedAny = true;
+                }
+            }
+
+            if (appliedAny)
+            {
+                _pendingLegPhaseSync = false;
+            }
+        }
+
+        private void ApplyPendingHeadSync()
+        {
+            if (!_hasPendingHeadSync
+                || headAnimator == null
+                || !headAnimator.isActiveAndEnabled
+                || headAnimator.runtimeAnimatorController == null)
+            {
+                return;
+            }
+
+            headAnimator.speed = _pendingHeadSpeed;
+            headAnimator.Play(_pendingHeadStateHash, 0, _pendingHeadNormalizedTime);
+            headAnimator.Update(0f);
+            _hasPendingHeadSync = false;
         }
 
         /// <summary>Hai cặp chân chéo dùng chung một chu kỳ và lệch nhau nửa nhịp.</summary>

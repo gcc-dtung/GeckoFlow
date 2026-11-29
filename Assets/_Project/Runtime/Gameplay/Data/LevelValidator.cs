@@ -654,6 +654,11 @@ namespace GeckoGo.Features.Gameplay
                         ok = false;
                     }
                 }
+
+                if (!CheckGeckosOnFloors(board, errors))
+                {
+                    ok = false;
+                }
             }
 
             if (level.tutorial != null)
@@ -772,6 +777,68 @@ namespace GeckoGo.Features.Gameplay
                         if (ch != '.' && picture.PaletteIndexOf(ch) < 0 && unknownChars.Add(ch))
                         {
                             AddError(errors, $"Tranh chứa ký tự màu '{ch}' không có trong bảng màu.");
+                            ok = false;
+                        }
+                    }
+                }
+            }
+
+            return ok;
+        }
+
+        /// <summary>
+        /// Sàn màu chỉ cho tắc kè cùng màu đứng/đi qua, nên lúc bắt đầu màn không ô thân nào được nằm sẵn trên sàn khác màu
+        /// (màu của ô = màu đoạn chứa ô đó, đếm từ đầu). Trả về false và ghi lỗi nếu vi phạm.
+        /// </summary>
+        private static bool CheckGeckosOnFloors(BoardData board, List<string> errors)
+        {
+            if (board.floors == null || board.floors.Count == 0 || board.geckos == null)
+            {
+                return true;
+            }
+
+            Dictionary<Cell, string> floorColors = new Dictionary<Cell, string>();
+            for (int i = 0; i < board.floors.Count; i++)
+            {
+                FloorData floor = board.floors[i];
+                if (floor != null)
+                {
+                    floorColors[new Cell(floor.r, floor.c)] = floor.color;
+                }
+            }
+
+            bool ok = true;
+            for (int i = 0; i < board.geckos.Count; i++)
+            {
+                GeckoData gecko = board.geckos[i];
+                if (gecko == null || gecko.cells == null || gecko.segs == null)
+                {
+                    continue;
+                }
+
+                int cellIndex = 0;
+                for (int j = 0; j < gecko.segs.Count; j++)
+                {
+                    SegmentData seg = gecko.segs[j];
+                    if (seg == null)
+                    {
+                        continue;
+                    }
+
+                    for (int k = 0; k < seg.len && cellIndex < gecko.cells.Count; k++, cellIndex++)
+                    {
+                        CellData cd = gecko.cells[cellIndex];
+                        if (cd == null)
+                        {
+                            continue;
+                        }
+
+                        Cell cell = new Cell(cd.r, cd.c);
+                        if (floorColors.TryGetValue(cell, out string floorColor) && floorColor != seg.color)
+                        {
+                            AddError(
+                                errors,
+                                $"Tắc kè thứ {i} (màu '{seg.color}') nằm sẵn trên sàn màu '{floorColor}' tại {cell}.");
                             ok = false;
                         }
                     }
