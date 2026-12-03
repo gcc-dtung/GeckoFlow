@@ -172,6 +172,13 @@ namespace GeckoGo.Features.Gameplay
         [SerializeField] private float innerBorder = PictureGeometry.DefaultBorder;
         [SerializeField] private float frameBorder = 0.15f;
 
+        [Header("Pixel relief")]
+        [Tooltip("Góc nhìn xiên có bù chiều sâu: giữ mặt tranh vuông trên màn hình và lộ cạnh block.")]
+        [SerializeField, Range(0f, 60f)] private float pixelViewAngle = 45f;
+        [SerializeField, Range(0.05f, 0.4f)] private float pixelDepthRatio = 0.2f;
+        [SerializeField, Range(0.5f, 1f)] private float pixelCornerProfile = 0.65f;
+        [SerializeField] private bool slimPictureFrame = true;
+
         [Header("Shadow")]
         [Tooltip("Quad nằm ngang trên mặt phẳng XZ hiển thị bóng đổ mềm dưới khung tranh (để trống nếu không dùng).")]
         [SerializeField] private Transform pictureShadow;
@@ -451,8 +458,11 @@ namespace GeckoGo.Features.Gameplay
             float half = pixelSpan * 0.5f;
             float bottomY = PixelBottomY;
             float topY = PictureGeometry.PixelHeight;
-            float templateScaleY = useTemplate ? (PictureGeometry.PixelHeight / _templateHeight) : 1f;
+            float blockHeight = pixelViewAngle > 0f ? pixelSpan * pixelDepthRatio : PictureGeometry.PixelHeight;
+            float templateScaleY = useTemplate ? (blockHeight / _templateHeight) : 1f;
+            topY = bottomY + blockHeight;
             bool isLinear = QualitySettings.activeColorSpace == ColorSpace.Linear;
+            float slope = Mathf.Tan(pixelViewAngle * Mathf.Deg2Rad);
 
             for (int r = 0; r < height; r++)
             {
@@ -500,6 +510,17 @@ namespace GeckoGo.Features.Gameplay
                     {
                         AppendPixelBox(cx, cz, half, bottomY, topY, topColor, sideColor);
                     }
+
+                    // Orthographic oblique projection with depth compensation. Cell centers stay
+                    // in the gameplay grid; only the block's thickness shifts on screen.
+                    for (int i = vertStart; i < _vertices.Count; i++)
+                    {
+                        Vector3 v = _vertices[i];
+                        v.z += (v.y - bottomY) * slope;
+                        _vertices[i] = v;
+                        Vector3 n = _normals[i];
+                        _normals[i] = new Vector3(n.x, n.y - slope * n.z, n.z).normalized;
+                    }
                 }
             }
 
@@ -540,7 +561,7 @@ namespace GeckoGo.Features.Gameplay
                 panelRect.xMin + inset, panelRect.yMin + inset,
                 panelRect.xMax - inset, panelRect.yMax - inset);
             float baseY = backPlateMeshFilter != null ? BackPlateY : 0f;
-            bool useWalls = _wallSource != null
+            bool useWalls = !slimPictureFrame && _wallSource != null
                 && _wallSource.TryBuildPictureWalls(opening, border, baseY, transform, _wallPool);
             if (!useWalls)
             {
@@ -564,7 +585,7 @@ namespace GeckoGo.Features.Gameplay
                     _frameMesh,
                     outerSize,
                     border,
-                    FrameCornerRadius,
+                    slimPictureFrame ? 0.16f : FrameCornerRadius,
                     FrameHeight,
                     FrameCornerSegments);
 
@@ -594,7 +615,7 @@ namespace GeckoGo.Features.Gameplay
                 ProceduralMeshes.FillRoundedRectPlate(
                     _backPlateMesh,
                     plateSize,
-                    BackPlateCornerRadius,
+                    slimPictureFrame ? 0.14f : BackPlateCornerRadius,
                     BackPlateHeight,
                     BackPlateCornerSegments);
 
@@ -742,12 +763,19 @@ namespace GeckoGo.Features.Gameplay
             for (int i = 0; i < vertCount; i++)
             {
                 Vector3 src = _templateVertices[i];
+                // Retain the DataGame block while tightening its broad, pill-like corners.
+                Vector3 n = _templateNormals[i];
+                float ax = Mathf.Max(Mathf.Abs(src.x) * 2f, 0.001f);
+                float az = Mathf.Max(Mathf.Abs(src.z) * 2f, 0.001f);
+                src.x = Mathf.Sign(src.x) * 0.5f * Mathf.Pow(ax, pixelCornerProfile);
+                src.z = Mathf.Sign(src.z) * 0.5f * Mathf.Pow(az, pixelCornerProfile);
+                n.x /= pixelCornerProfile * Mathf.Pow(ax, pixelCornerProfile - 1f);
+                n.z /= pixelCornerProfile * Mathf.Pow(az, pixelCornerProfile - 1f);
                 _vertices.Add(new Vector3(
                     cx + (src.x * scaleXZ),
                     bottomY + (src.y * scaleY),
                     cz + (src.z * scaleXZ)));
                 // Mesh bị co giãn không đều (XZ theo cỡ pixel, Y theo PixelHeight): hiệu chỉnh pháp tuyến để phần bo cạnh đổ bóng đúng.
-                Vector3 n = _templateNormals[i];
                 _normals.Add(new Vector3(n.x * invScaleXZ, n.y * invScaleY, n.z * invScaleXZ).normalized);
                 _colors.Add(Color.LerpUnclamped(sideColor, topColor, _templateTopBlend[i]));
             }

@@ -920,7 +920,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
-  m_Color: {r: 0.5176471, g: 0.47843137, b: 0.6, a: 1}
+  m_Color: {r: 0.54901963, g: 0.6666667, b: 1, a: 1}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -1138,11 +1138,15 @@ MonoBehaviour:
   frameMeshFilter: {fileID: 347606422}
   backPlateMeshFilter: {fileID: 251692404}
   seamlessPixels: 1
-  innerBorder: 0.2
-  frameBorder: 0.15
+  innerBorder: 0.1
+  frameBorder: 0.06
+  pixelViewAngle: 45
+  pixelDepthRatio: 0.2
+  pixelCornerProfile: 0.6
+  slimPictureFrame: 1
   pictureShadow: {fileID: 2038901347}
-  shadowScale: 1.18
-  shadowOffset: 0.35
+  shadowScale: 1.06
+  shadowOffset: 0.12
   eatBurst: {fileID: 924806954}
   eatParticlesPerPixel: 4
   maxEatParticlesPerFrame: 24
@@ -1567,7 +1571,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: b5798cfa4c9aca542a6410c771ba5c82, type: 2}
+  - {fileID: 2100000, guid: 963054d5be3aba64b9f888cc5fad3d77, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -2178,7 +2182,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 63318f3284911d84bba9f3a22e840594, type: 2}
+  - {fileID: 2100000, guid: c9f44c0d10a1b8a4d9a6ef3fb0888061, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0

@@ -28,7 +28,7 @@ namespace GeckoGo.Features.Gameplay
             var background=GameObject.Find("Canvas_Background/Background").GetComponent<Image>();
             background.sprite=Sprite("BackgroundPattern");
             background.material=null;
-            background.color=Hex("#847A99");
+            background.color=Hex("#8CAAFF");
             background.preserveAspect=false;
             var board=Object.FindObjectOfType<BoardView>(true);
             var so=new SerializedObject(board);
@@ -42,6 +42,7 @@ namespace GeckoGo.Features.Gameplay
             pictureSo.FindProperty("seamlessPixels").boolValue=true;
             pictureSo.ApplyModifiedPropertiesWithoutUndo();
             SetMaterial(pictureSo,"frameMeshFilter",border);SetMaterial(pictureSo,"backPlateMeshFilter",picturePanel);
+            ApplyPictureStyle(Object.FindObjectOfType<PictureView>(true));
             var traySo=new SerializedObject(Object.FindObjectOfType<TrayView>(true));
             traySo.FindProperty("panelMaterial").objectReferenceValue=panel;
             traySo.FindProperty("frameMaterial").objectReferenceValue=border;
@@ -52,6 +53,34 @@ namespace GeckoGo.Features.Gameplay
             AssetDatabase.SaveAssets();
             EditorSceneManager.MarkSceneDirty(board.gameObject.scene);
             EditorSceneManager.SaveScene(board.gameObject.scene);
+        }
+
+        public static void ApplyPictureStyle(PictureView picture)
+        {
+            var so=new SerializedObject(picture);
+            so.FindProperty("pixelViewAngle").floatValue=45f;
+            so.FindProperty("pixelDepthRatio").floatValue=0.2f;
+            so.FindProperty("pixelCornerProfile").floatValue=0.6f;
+            so.FindProperty("slimPictureFrame").boolValue=true;
+            so.FindProperty("frameBorder").floatValue=0.06f;
+            so.FindProperty("innerBorder").floatValue=0.1f;
+            so.FindProperty("shadowScale").floatValue=1.06f;
+            so.FindProperty("shadowOffset").floatValue=0.12f;
+            var frame=MakeMaterial("M_PictureGalleryFrame","#794BC5");
+            frame.SetColor("_SpecColor",new Color(1,0.88f,1,0.4f));
+            frame.SetFloat("_Gloss",40f);
+            frame.SetColor("_RimColor",new Color(0.8f,0.6f,1,0.18f));
+            SetMaterial(so,"frameMeshFilter",frame);
+            SetMaterial(so,"backPlateMeshFilter",MakeMaterial("M_PictureGalleryBacking","#180E38"));
+            so.ApplyModifiedPropertiesWithoutUndo();
+            var pixel=AssetDatabase.LoadAssetAtPath<Material>(Mats+"M_PicturePixel.mat");
+            pixel.SetColor("_Ambient",new Color(0.25f,0.25f,0.28f,1));
+            pixel.SetColor("_ShadowTint",new Color(0.5f,0.47f,0.64f,1));
+            pixel.SetColor("_SpecColor",new Color(1,1,1,0.3f));
+            pixel.SetFloat("_Gloss",48f);
+            pixel.SetColor("_RimColor",new Color(1,1,1,0.035f));
+            EditorUtility.SetDirty(pixel);
+            EditorUtility.SetDirty(frame);
         }
 
         public static void ApplyHud(GameplayHUD hud)
