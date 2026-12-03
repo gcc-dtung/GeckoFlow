@@ -1134,7 +1134,7 @@ MonoBehaviour:
   meshFilter: {fileID: 223633310}
   meshRenderer: {fileID: 223633309}
   frame: {fileID: 347606420}
-  pixelMesh: {fileID: 4300000, guid: 3e164b082bef17b4fa0a4ca349d6fed9, type: 2}
+  pixelMesh: {fileID: 4300000, guid: f1d70811d60e94f408071f421f137d0f, type: 2}
   frameMeshFilter: {fileID: 347606422}
   backPlateMeshFilter: {fileID: 251692404}
   seamlessPixels: 1

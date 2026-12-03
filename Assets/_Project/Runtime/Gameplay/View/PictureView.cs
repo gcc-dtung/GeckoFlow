@@ -126,7 +126,7 @@ namespace GeckoGo.Features.Gameplay
 
     /// <summary>
     /// Hiển thị bức tranh pixel bằng một <see cref="Mesh"/> gộp duy nhất, mặc định ghép ô vuông kín cạnh.
-    /// Có thể dùng mesh mẫu bo tròn <see cref="pixelMesh"/> khi tắt chế độ ghép kín.
+    /// Dùng mesh mẫu <see cref="pixelMesh"/> nếu có, kể cả khi ghép kín các pixel.
     /// lắng nghe <see cref="PictureModel.PixelEaten"/> để thu gọn đỉnh pixel bị ăn và cập nhật buffer một lần mỗi frame ở <see cref="LateUpdate"/>.
     /// Tranh 32×32 ở chế độ ghép kín dùng tối đa 20.480 đỉnh (tự chuyển sang <see cref="IndexFormat.UInt32"/> nếu vượt 65.535 đỉnh),
     /// chấp nhận được vì chỉ build 1 lần khi nạp màn/đổi bố cục và chỉ cập nhật vertex buffer khi có pixel bị ăn.
@@ -167,7 +167,7 @@ namespace GeckoGo.Features.Gameplay
         [SerializeField] private MeshFilter backPlateMeshFilter;
 
         [Header("Layout")]
-        [Tooltip("Ghép các ô vuông kín cạnh thành một bức tranh liền, không khe hở hoặc góc bo giữa các pixel.")]
+        [Tooltip("Đặt các pixel sát nhau, không thêm khoảng trống giữa footprint của mesh mẫu.")]
         [SerializeField] private bool seamlessPixels = true;
         [SerializeField] private float innerBorder = PictureGeometry.DefaultBorder;
         [SerializeField] private float frameBorder = 0.15f;
@@ -410,9 +410,10 @@ namespace GeckoGo.Features.Gameplay
 
             PlaceFrame(pictureRect);
 
-            bool useTemplate = !seamlessPixels && ResolveTemplate();
-            _vertsPerPixel = useTemplate ? _templateVertices.Length : FallbackVertsPerPixel;
-            _indicesPerPixel = useTemplate ? _templateTriangles.Length : FallbackIndicesPerPixel;
+            bool useTemplate = ResolveTemplate();
+            bool fillCorners = useTemplate && seamlessPixels;
+            _vertsPerPixel = useTemplate ? _templateVertices.Length + (fillCorners ? 4 : 0) : FallbackVertsPerPixel;
+            _indicesPerPixel = useTemplate ? _templateTriangles.Length + (fillCorners ? 6 : 0) : FallbackIndicesPerPixel;
 
             int cellCount = width * height;
             if (_pixelVertexStart.Length != cellCount)
@@ -484,6 +485,16 @@ namespace GeckoGo.Features.Gameplay
                     if (useTemplate)
                     {
                         AppendPixelTemplate(cx, cz, pixelSpan, templateScaleY, bottomY, topColor, sideColor);
+                        if (fillCorners)
+                        {
+                            // Lấp góc bo bằng màu của chính pixel, tránh lộ đường nền phía sau.
+                            AddQuad(
+                                new Vector3(cx - half, bottomY, cz - half),
+                                new Vector3(cx - half, bottomY, cz + half),
+                                new Vector3(cx + half, bottomY, cz + half),
+                                new Vector3(cx + half, bottomY, cz - half),
+                                Vector3.up, topColor);
+                        }
                     }
                     else
                     {
@@ -681,6 +692,23 @@ namespace GeckoGo.Features.Gameplay
                     }
                 }
 
+                // Mesh nguồn có thể lệch tâm và không phải khối đơn vị (block DataGame).
+                // Chuẩn hóa footprint và chiều cao để mọi cỡ tranh dùng cùng một mẫu.
+                Bounds bounds = pixelMesh.bounds;
+                Vector3 size = bounds.size;
+                size.x = Mathf.Max(size.x, 1e-5f);
+                size.y = Mathf.Max(size.y, 1e-5f);
+                size.z = Mathf.Max(size.z, 1e-5f);
+                for (int i = 0; i < vertCount; i++)
+                {
+                    Vector3 v = _templateVertices[i];
+                    _templateVertices[i] = new Vector3(
+                        (v.x - bounds.center.x) / size.x,
+                        (v.y - bounds.min.y) / size.y,
+                        (v.z - bounds.center.z) / size.z);
+                    _templateNormals[i] = Vector3.Scale(_templateNormals[i], size).normalized;
+                }
+
                 _templateTopBlend = new float[vertCount];
                 for (int i = 0; i < vertCount; i++)
                 {
@@ -688,8 +716,7 @@ namespace GeckoGo.Features.Gameplay
                     _templateTopBlend[i] = up * up * (3f - (2f * up));
                 }
 
-                float boundsHeight = pixelMesh.bounds.size.y;
-                _templateHeight = boundsHeight > 1e-5f ? boundsHeight : 1f;
+                _templateHeight = 1f;
             }
 
             return _templateVertices != null
