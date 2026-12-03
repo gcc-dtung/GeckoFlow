@@ -423,6 +423,7 @@ namespace GeckoGo.Features.Gameplay
             hudSo.ApplyModifiedProperties();
             EditorUtility.SetDirty(hud);
 
+            DataGameThemeBuilder.ApplyHud(hud);
             return hud;
         }
 

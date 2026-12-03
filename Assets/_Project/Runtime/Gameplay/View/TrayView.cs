@@ -310,7 +310,7 @@ namespace GeckoGo.Features.Gameplay
                 _panelFilter.sharedMesh = _panelMesh;
                 _frameFilter.sharedMesh = _frameMesh;
                 var frameProperties = new MaterialPropertyBlock();
-                frameProperties.SetColor("_BaseColor", new Color(0.8f, 0.68f, 0.43f, 1f));
+                frameProperties.SetColor("_BaseColor", new Color(0.43f, 0.30f, 0.60f, 1f));
                 _frameFilter.GetComponent<Renderer>().SetPropertyBlock(frameProperties);
             }
 

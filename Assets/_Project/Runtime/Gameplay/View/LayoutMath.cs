@@ -48,13 +48,13 @@ namespace GeckoGo.Features.Gameplay
         public const float BoardTopPx = 594f;
 
         /// <summary>Mép dưới vùng bảng tắc kè (px tính từ đỉnh khung thiết kế, chừa 16 px đáy).</summary>
-        public const float BoardBottomPx = 984f;
+        public const float BoardBottomPx = 890f;
 
         /// <summary>Bề rộng vùng bảng căn giữa (492 px = 12 đơn vị thế giới).</summary>
         public const float BoardWidthPx = 492f;
 
         /// <summary>Mép trên dải booster (px tính từ đỉnh khung thiết kế; cao 0 để giữ tương thích).</summary>
-        public const float BoosterTopPx = 1000f;
+        public const float BoosterTopPx = 914f;
 
         /// <summary>Mép dưới dải booster (px tính từ đỉnh khung thiết kế).</summary>
         public const float BoosterBottomPx = 1000f;
