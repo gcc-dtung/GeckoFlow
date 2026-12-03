@@ -23,6 +23,17 @@ namespace GeckoGo.Features.Gameplay
     [Serializable]
     public class PictureData
     {
+        public const int MinDimension = 15;
+        public const int MaxDimension = 32;
+
+        /// <summary>Tranh mới có mỗi chiều 15–32 ô; giữ cỡ 21×14 cho các màn cũ.</summary>
+        public static bool IsSupportedSize(int width, int height)
+        {
+            return (width >= MinDimension && width <= MaxDimension
+                && height >= MinDimension && height <= MaxDimension)
+                || (width == 21 && height == 14);
+        }
+
         /// <summary>Mã định danh duy nhất của tranh (ví dụ: "placeholder_1_21x14").</summary>
         public string id;
 

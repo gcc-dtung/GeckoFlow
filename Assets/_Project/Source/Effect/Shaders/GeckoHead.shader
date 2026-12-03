@@ -6,6 +6,8 @@ Shader "GeckoGo/GeckoHead"
     Properties
     {
         [MainColor] _BaseColor ("Base Color", Color) = (1, 0.3, 0.3, 1)
+        [HideInInspector] _MysteryAmount ("Mystery Cover", Range(0, 1)) = 0
+        [HideInInspector] _MysteryCellSize ("Mystery Cell Size", Float) = 1
         [MainTexture] [NoScaleOffset] _BaseMap ("Recolor Atlas", 2D) = "white" {}
         _StepPosition ("Shadow Step", Range(0, 1)) = 0.35
         _StepSoftness ("Shadow Step Softness", Range(0.01, 1)) = 0.45
@@ -40,12 +42,15 @@ Shader "GeckoGo/GeckoHead"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "GeckoToonLighting.hlsl"
+            #include "GeckoMystery.hlsl"
 
             TEXTURE2D(_BaseMap);
             SAMPLER(sampler_BaseMap);
 
             CBUFFER_START(UnityPerMaterial)
                 half4 _BaseColor;
+                half _MysteryAmount;
+                float _MysteryCellSize;
                 half _StepPosition;
                 half _StepSoftness;
                 half _ShadowDarken;
@@ -97,6 +102,7 @@ Shader "GeckoGo/GeckoHead"
                     : lerp(baseCol, half3(1.0h, 1.0h, 1.0h), saturate((shade - 1.0h) * 0.7h));
 
                 half3 albedo = atlas.a > 0.5h ? atlas.rgb : tinted;
+                albedo = lerp(albedo, GeckoMysteryCover(input.positionWS, _MysteryCellSize), _MysteryAmount * step(atlas.a, 0.5h));
                 half3 col = GeckoToonShade(albedo, normalize(input.normalWS), input.positionWS,
                     _StepPosition, _StepSoftness, _ShadowDarken, _ShadowSaturate, _EdgeDarken, _TopHighlight);
                 return half4(col, 1.0h);

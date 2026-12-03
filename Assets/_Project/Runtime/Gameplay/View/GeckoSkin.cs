@@ -49,6 +49,9 @@ namespace GeckoGo.Features.Gameplay
         private static readonly int NestedColor2Id = Shader.PropertyToID("_NestedColor2");
         private static readonly int RevealId = Shader.PropertyToID("_Reveal");
         private static readonly int UseVertexColorId = Shader.PropertyToID("_UseVertexColor");
+        private static readonly int MysteryAmountId = Shader.PropertyToID("_MysteryAmount");
+        private static readonly int MysteryCellSizeId = Shader.PropertyToID("_MysteryCellSize");
+        private float _mysteryAmount;
 
         [Header("References")]
         [SerializeField] private MeshFilter bodyFilter;
@@ -225,6 +228,7 @@ namespace GeckoGo.Features.Gameplay
             ReleaseBitePose();
             DesyncHeadIdle();
             _cellSize = cellSize;
+            _mysteryAmount = 0f;
             _visualScale = visualScale;
 
             _segments.Clear();
@@ -391,6 +395,19 @@ namespace GeckoGo.Features.Gameplay
             _headBounceScale = 1f;
         }
 
+        /// <summary>Độ phủ vân giấu màu (1 = che kín, 0 = màu thật), không thay material dùng chung.</summary>
+        public void SetMysteryAmount(float amount)
+        {
+            amount = Mathf.Clamp01(amount);
+            if (Mathf.Approximately(_mysteryAmount, amount))
+            {
+                return;
+            }
+
+            _mysteryAmount = amount;
+            ApplyColors();
+        }
+
         /// <summary>
         /// Đổi màu thân và chân bằng <see cref="MaterialPropertyBlock"/> (<c>_BaseColor</c>); mũi tên dùng màu tối hơn (×0,55); mắt không đổi.
         /// </summary>
@@ -476,6 +493,7 @@ namespace GeckoGo.Features.Gameplay
         private static readonly string[] EyeLidNames = { "LeftEyesLid1", "LeftEyesLid2", "RightEyesLid1", "RightEyesLid2" };
         private Transform[] _eyeLids;
         private Quaternion[] _eyeLidsClosed;
+        private Vector3[] _eyeLidsClosedPosition;
         private Vector3[] _eyeLidsClosedScale;
         private float _eyesClosed;
         private float _eyesClosedTarget;
@@ -517,17 +535,22 @@ namespace GeckoGo.Features.Gameplay
                 }
             }
 
-            Quaternion[] saved = new Quaternion[lids.Length];
-            Vector3[] savedScale = new Vector3[lids.Length];
-            for (int i = 0; i < lids.Length; i++)
+            // SampleAnimation thay đổi toàn bộ rig, nên phải trả lại cả tư thế đầu sau khi dò.
+            Transform[] sampledTransforms = headAnimator.GetComponentsInChildren<Transform>(true);
+            Quaternion[] saved = new Quaternion[sampledTransforms.Length];
+            Vector3[] savedPosition = new Vector3[sampledTransforms.Length];
+            Vector3[] savedScale = new Vector3[sampledTransforms.Length];
+            for (int i = 0; i < sampledTransforms.Length; i++)
             {
-                saved[i] = lids[i].localRotation;
-                savedScale[i] = lids[i].localScale;
+                saved[i] = sampledTransforms[i].localRotation;
+                savedPosition[i] = sampledTransforms[i].localPosition;
+                savedScale[i] = sampledTransforms[i].localScale;
             }
 
             // Dò khung mí khép nhất: mí xoay xa tư thế gốc (identity) nhất và đang hiện (scale > 0).
             // Không so với khung t = 0 vì khung đầu clip idle có thể đang chớp mắt (khi đó tư thế "nhắm" bắt được gần như mở).
             Quaternion[] best = new Quaternion[lids.Length];
+            Vector3[] bestPosition = new Vector3[lids.Length];
             Vector3[] bestScale = new Vector3[lids.Length];
             float bestScore = -1f;
             foreach (AnimationClip clip in headAnimator.runtimeAnimatorController.animationClips)
@@ -549,22 +572,25 @@ namespace GeckoGo.Features.Gameplay
                         for (int i = 0; i < lids.Length; i++)
                         {
                             best[i] = lids[i].localRotation;
+                            bestPosition[i] = lids[i].localPosition;
                             bestScale[i] = lids[i].localScale;
                         }
                     }
                 }
             }
 
-            for (int i = 0; i < lids.Length; i++)
+            for (int i = 0; i < sampledTransforms.Length; i++)
             {
-                lids[i].localRotation = saved[i];
-                lids[i].localScale = savedScale[i];
+                sampledTransforms[i].localRotation = saved[i];
+                sampledTransforms[i].localPosition = savedPosition[i];
+                sampledTransforms[i].localScale = savedScale[i];
             }
 
             if (bestScore > 1f)
             {
                 _eyeLids = lids;
                 _eyeLidsClosed = best;
+                _eyeLidsClosedPosition = bestPosition;
                 _eyeLidsClosedScale = bestScale;
             }
         }
@@ -583,6 +609,9 @@ namespace GeckoGo.Features.Gameplay
 
             for (int i = 0; i < _eyeLids.Length; i++)
             {
+                // Vị trí, góc xoay và scale phải cùng một khung: vị trí idle có thể nằm rất xa
+                // khi mí bị thu nhỏ; ghép nó với scale nhắm mắt sẽ kéo mesh thành gai dài.
+                _eyeLids[i].localPosition = Vector3.Lerp(_eyeLids[i].localPosition, _eyeLidsClosedPosition[i], _eyesClosed);
                 _eyeLids[i].localRotation = Quaternion.Slerp(_eyeLids[i].localRotation, _eyeLidsClosed[i], _eyesClosed);
                 _eyeLids[i].localScale = Vector3.Lerp(_eyeLids[i].localScale, _eyeLidsClosedScale[i], _eyesClosed);
             }
@@ -1907,6 +1936,8 @@ namespace GeckoGo.Features.Gameplay
             _propertyBlock.SetColor(NestedColorId, _nestedColor);
             _propertyBlock.SetColor(NestedColor2Id, _nestedColor2);
             _propertyBlock.SetFloat(RevealId, _reveal);
+            _propertyBlock.SetFloat(MysteryAmountId, _mysteryAmount);
+            _propertyBlock.SetFloat(MysteryCellSizeId, Mathf.Max(_cellSize, 0.0001f));
             bodyRenderer.SetPropertyBlock(_propertyBlock);
         }
 
@@ -1923,7 +1954,10 @@ namespace GeckoGo.Features.Gameplay
             }
 
             target.GetPropertyBlock(_propertyBlock);
-            _propertyBlock.SetColor(BaseColorId, color);
+            bool isArrow = target == arrowRenderer;
+            _propertyBlock.SetColor(BaseColorId, isArrow ? Color.Lerp(color, Color.white, _mysteryAmount) : color);
+            _propertyBlock.SetFloat(MysteryAmountId, isArrow ? 0f : _mysteryAmount);
+            _propertyBlock.SetFloat(MysteryCellSizeId, Mathf.Max(_cellSize, 0.0001f));
             target.SetPropertyBlock(_propertyBlock);
         }
 

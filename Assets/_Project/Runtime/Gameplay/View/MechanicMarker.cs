@@ -256,6 +256,16 @@ namespace GeckoGo.Features.Gameplay
             countText.SetText("{0:0}", n);
         }
 
+        /// <summary>Nhãn giấu màu: dấu hỏi và số lượt còn lại, tách biệt với tắc kè trắng thật.</summary>
+        public void SetMysteryCount(int n)
+        {
+            SetCount(n);
+            if (countText != null && n > 0)
+            {
+                countText.SetText("? {0:0}", n);
+            }
+        }
+
         /// <summary>Bật hoặc tắt hiển thị biểu tượng quad tùy chọn.</summary>
         public void SetIconVisible(bool visible)
         {

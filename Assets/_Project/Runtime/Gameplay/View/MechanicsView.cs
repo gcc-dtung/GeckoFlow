@@ -23,14 +23,14 @@ namespace GeckoGo.Features.Gameplay
         private const float LockScaleRatio = 0.72f;
         private const float KeyScaleRatio = 0.45f;
         private const float SpawnerScaleRatio = 0.92f;
-        private const float HiddenScaleRatio = 0.55f;
+        private const float HiddenScaleRatio = 0.75f;
         private const float FloorScaleRatio = 0.90f;
 
         private const float RockYOffset = 0.08f;
         private const float LockYOffset = 0.45f;
         private const float KeyYOffset = 0.48f;
         private const float SpawnerYOffset = 0.35f;
-        private const float HiddenYOffset = 0.50f;
+        private const float HiddenYOffset = 1.05f;
         private const float FloorYOffset = 0.065f;
 
         // Video tham chiếu (Gecko Out level 59): ô sàn tô kín đúng màu tắc kè, không pha trắng, không icon.
@@ -927,8 +927,8 @@ namespace GeckoGo.Features.Gameplay
                 MechanicMarker marker = hiddenTemplate != null ? _hiddenPool.Rent(hiddenTemplate, parent) : null;
                 if (marker != null)
                 {
-                    marker.SetColor(hiddenColor);
-                    marker.SetCount(count);
+                    marker.SetColor(new Color(0.12f, 0.12f, 0.12f, 1f));
+                    marker.SetMysteryCount(count);
                 }
 
                 _hiddenEntries.Add(new HiddenGeckoEntry
@@ -1156,7 +1156,7 @@ namespace GeckoGo.Features.Gameplay
                     marker.gameObject.SetActive(true);
                 }
 
-                Vector3 pos = gv.GetJointPosition(0);
+                Vector3 pos = gv.GetJointPosition(1);
                 pos.y += hiddenYOffset;
                 marker.Place(pos, hiddenSize);
             }
@@ -2068,7 +2068,7 @@ namespace GeckoGo.Features.Gameplay
                     _hiddenEntries[i] = entry;
                     if (entry.Marker != null)
                     {
-                        entry.Marker.SetCount(nextCount);
+                        entry.Marker.SetMysteryCount(nextCount);
                         entry.Marker.PlayPunch();
                     }
                 }
@@ -2187,7 +2187,7 @@ namespace GeckoGo.Features.Gameplay
                         _hiddenEntries[i] = entry;
                         if (entry.Marker != null)
                         {
-                            entry.Marker.SetCount(count);
+                            entry.Marker.SetMysteryCount(count);
                         }
                     }
                 }

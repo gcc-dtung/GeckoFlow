@@ -20,6 +20,16 @@ namespace GeckoGo.Features.Gameplay
         private int _lastScreenHeight;
         private Rect _lastSafeArea;
         private bool _hasCalculated;
+        private int _pictureWidth;
+        private int _pictureHeight;
+
+        public void SetPictureSize(int width, int height)
+        {
+            if (_pictureWidth == width && _pictureHeight == height) return;
+            _pictureWidth = width;
+            _pictureHeight = height;
+            Recalculate();
+        }
 
         /// <summary>Kết quả bố cục hiện tại trên mặt phẳng thế giới XZ.</summary>
         public LayoutMath.LayoutResult Current => _current;
@@ -84,7 +94,7 @@ namespace GeckoGo.Features.Gameplay
                 safeBottomFraction = 0f;
             }
 
-            _current = LayoutMath.Compute(aspect, safeTopFraction, safeBottomFraction);
+            _current = LayoutMath.Compute(aspect, safeTopFraction, safeBottomFraction, _pictureWidth, _pictureHeight);
             ApplyCamera(_current.OrthoSize);
             Changed?.Invoke();
         }

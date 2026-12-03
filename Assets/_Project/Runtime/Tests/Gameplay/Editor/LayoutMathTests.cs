@@ -11,6 +11,23 @@ namespace GeckoGo.Features.Gameplay.Tests
     {
         private const float Epsilon = 1e-4f;
 
+        [TestCase(15, 15)]
+        [TestCase(32, 32)]
+        [TestCase(15, 32)]
+        [TestCase(32, 15)]
+        [TestCase(21, 14)]
+        public void Compute_PerLevelPicture_KeepsTraySeparateAndFitsSafeArea(int width, int height)
+        {
+            const float aspect = 9f / 19.5f;
+            var layout = LayoutMath.Compute(aspect, 0.05f, 0.04f, width, height);
+            float columns = width + 2 * PictureModel.SideCorridorWidth;
+            float rows = height + PictureModel.BottomCorridorRows - PictureModel.TopCorridorRow;
+            Assert.AreEqual(columns / rows, layout.Picture.width / layout.Picture.height, Epsilon);
+            Assert.AreEqual(22f / LayoutMath.PxPerUnit, layout.Picture.yMin - layout.Tray.yMax, Epsilon);
+            Assert.AreEqual(28f / LayoutMath.PxPerUnit, layout.Tray.yMin - layout.Board.yMax, Epsilon);
+            AssertAllRectsInsideVisibleArea(layout, aspect);
+        }
+
         [Test]
         public void Compute_DungTiLeThietKe540x1000_CacVungKhopToaDoPixel()
         {
@@ -21,22 +38,22 @@ namespace GeckoGo.Features.Gameplay.Tests
             Assert.AreEqual(expectedOrtho, layout.OrthoSize, Epsilon);
 
             // Kiểm tra từng vùng khớp công thức x = (px - 270) / 41, z = (500 - py) / 41.
-            AssertRectMatchesDesignPx(layout.Hud, 0f, 540f, 0f, 62f, "Hud");
-            AssertRectMatchesDesignPx(layout.Picture, 24f, 516f, 68f, 394f, "Picture");
-            AssertRectMatchesDesignPx(layout.Tray, 24f, 516f, 404f, 474f, "Tray");
-            AssertRectMatchesDesignPx(layout.Board, 24f, 516f, 484f, 984f, "Board");
+            AssertRectMatchesDesignPx(layout.Hud, 0f, 540f, 0f, 74f, "Hud");
+            AssertRectMatchesDesignPx(layout.Picture, 75f, 465f, 100f, 490f, "Picture");
+            AssertRectMatchesDesignPx(layout.Tray, 70f, 470f, 512f, 566f, "Tray");
+            AssertRectMatchesDesignPx(layout.Board, 24f, 516f, 594f, 984f, "Board");
             AssertRectMatchesDesignPx(layout.Booster, 0f, 540f, 1000f, 1000f, "Booster");
             Assert.AreEqual(0f, layout.Booster.height, Epsilon);
 
             // Khung tranh rộng 492 / 41 = 12 đơn vị và căn giữa tại x = 0.
-            Assert.AreEqual(12f, layout.Picture.width, Epsilon);
+            Assert.AreEqual(layout.Picture.width, layout.Picture.height, Epsilon);
             Assert.AreEqual(0f, layout.Picture.center.x, Epsilon);
-            Assert.AreEqual(12f, layout.Tray.width, Epsilon);
+            Assert.Less(layout.Tray.width, layout.Board.width);
             Assert.AreEqual(12f, layout.Board.width, Epsilon);
 
             // Khoảng cách Khay - Bảng ở tỉ lệ chuẩn là 10 px.
             float trayBoardGap = layout.Tray.yMin - layout.Board.yMax;
-            Assert.AreEqual(10f / LayoutMath.PxPerUnit, trayBoardGap, Epsilon);
+            Assert.AreEqual(28f / LayoutMath.PxPerUnit, trayBoardGap, Epsilon);
         }
 
         [Test]
@@ -56,12 +73,12 @@ namespace GeckoGo.Features.Gameplay.Tests
             Assert.AreEqual(-layout.OrthoSize, layout.Booster.yMin, Epsilon);
 
             // Khoảng cách nội bộ của nhóm trên và nhóm dưới không đổi.
-            Assert.AreEqual(6f / LayoutMath.PxPerUnit, layout.Hud.yMin - layout.Picture.yMax, Epsilon);
-            Assert.AreEqual(10f / LayoutMath.PxPerUnit, layout.Picture.yMin - layout.Tray.yMax, Epsilon);
+            Assert.AreEqual(26f / LayoutMath.PxPerUnit, layout.Hud.yMin - layout.Picture.yMax, Epsilon);
+            Assert.AreEqual(22f / LayoutMath.PxPerUnit, layout.Picture.yMin - layout.Tray.yMax, Epsilon);
             Assert.AreEqual(16f / LayoutMath.PxPerUnit, layout.Board.yMin - layout.Booster.yMax, Epsilon);
 
             // Phần chiều cao dư dồn hoàn toàn vào vùng Bảng: khoảng Khay–Bảng giữ 10 px thiết kế, Bảng cao thêm đúng phần dư.
-            float designGap = 10f / LayoutMath.PxPerUnit;
+            float designGap = 28f / LayoutMath.PxPerUnit;
             float extraHeight = expectedVisibleHeight - (LayoutMath.DesignHeight / LayoutMath.PxPerUnit);
             float designBoardHeight = (LayoutMath.BoardBottomPx - LayoutMath.BoardTopPx) / LayoutMath.PxPerUnit;
             Assert.AreEqual(designGap, layout.Tray.yMin - layout.Board.yMax, Epsilon);
@@ -123,7 +140,7 @@ namespace GeckoGo.Features.Gameplay.Tests
             float designSafeTopWorld = (designWithNotch.OrthoSize * 2f) * 0.05f;
             Assert.AreEqual(designWithNotch.OrthoSize - designSafeTopWorld, designWithNotch.Hud.yMax, Epsilon);
             Assert.Less(designWithNotch.Hud.yMax, designNoNotch.Hud.yMax);
-            Assert.GreaterOrEqual(designWithNotch.Tray.yMin - designWithNotch.Board.yMax, (10f / LayoutMath.PxPerUnit) - Epsilon);
+            Assert.GreaterOrEqual(designWithNotch.Tray.yMin - designWithNotch.Board.yMax, (28f / LayoutMath.PxPerUnit) - Epsilon);
             AssertAllRectsInsideVisibleArea(designWithNotch, designAspect);
         }
 

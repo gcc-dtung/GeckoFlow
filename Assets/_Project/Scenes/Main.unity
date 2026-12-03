@@ -1113,6 +1113,7 @@ MonoBehaviour:
   pixelMesh: {fileID: 4300000, guid: 3e164b082bef17b4fa0a4ca349d6fed9, type: 2}
   frameMeshFilter: {fileID: 347606422}
   backPlateMeshFilter: {fileID: 251692404}
+  seamlessPixels: 1
   innerBorder: 0.2
   frameBorder: 0.15
   pictureShadow: {fileID: 2038901347}
@@ -18943,7 +18944,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 1}
   m_AnchorMax: {x: 0.5, y: 1}
   m_AnchoredPosition: {x: 0, y: -10}
-  m_SizeDelta: {x: 380, y: 68}
+  m_SizeDelta: {x: 300, y: 68}
   m_Pivot: {x: 0.5, y: 1}
 --- !u!114 &1854950174
 MonoBehaviour:
@@ -19244,7 +19245,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   slotTemplate: {fileID: 5352370880999678630, guid: 0930970e2e3743646b6d4cb01d4f57fe, type: 3}
   container: {fileID: 1978521895}
-  upwardOffset: 0.15
+  panelMaterial: {fileID: 2100000, guid: 8d3b40d1966f5e842b53e24f5dbaa0e2, type: 2}
+  frameMaterial: {fileID: 2100000, guid: 2d9f77dd18174834f988750c5df0cbf9, type: 2}
+  upwardOffset: 0
 --- !u!1 &2015492459
 GameObject:
   m_ObjectHideFlags: 0

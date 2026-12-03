@@ -125,10 +125,10 @@ namespace GeckoGo.Features.Gameplay
     }
 
     /// <summary>
-    /// Hiển thị bức tranh pixel bằng một <see cref="Mesh"/> gộp duy nhất (nhân bản theo mesh mẫu bo tròn
-    /// <see cref="pixelMesh"/> nếu được gán, ngược lại dùng hộp 20 đỉnh mặc định),
+    /// Hiển thị bức tranh pixel bằng một <see cref="Mesh"/> gộp duy nhất, mặc định ghép ô vuông kín cạnh.
+    /// Có thể dùng mesh mẫu bo tròn <see cref="pixelMesh"/> khi tắt chế độ ghép kín.
     /// lắng nghe <see cref="PictureModel.PixelEaten"/> để thu gọn đỉnh pixel bị ăn và cập nhật buffer một lần mỗi frame ở <see cref="LateUpdate"/>.
-    /// Lưu ý hiệu năng: tranh 30×20 = 600 pixel × ≤ 150 đỉnh/pixel = ≤ 90.000 đỉnh (tự chuyển sang <see cref="IndexFormat.UInt32"/> khi vượt 65.535 đỉnh),
+    /// Tranh 32×32 ở chế độ ghép kín dùng tối đa 20.480 đỉnh (tự chuyển sang <see cref="IndexFormat.UInt32"/> nếu vượt 65.535 đỉnh),
     /// chấp nhận được vì chỉ build 1 lần khi nạp màn/đổi bố cục và chỉ cập nhật vertex buffer khi có pixel bị ăn.
     /// </summary>
     public class PictureView : MonoBehaviour
@@ -167,6 +167,8 @@ namespace GeckoGo.Features.Gameplay
         [SerializeField] private MeshFilter backPlateMeshFilter;
 
         [Header("Layout")]
+        [Tooltip("Ghép các ô vuông kín cạnh thành một bức tranh liền, không khe hở hoặc góc bo giữa các pixel.")]
+        [SerializeField] private bool seamlessPixels = true;
         [SerializeField] private float innerBorder = PictureGeometry.DefaultBorder;
         [SerializeField] private float frameBorder = 0.15f;
 
@@ -259,6 +261,8 @@ namespace GeckoGo.Features.Gameplay
                 ClearMesh();
                 return;
             }
+
+            _layout.SetPictureSize(_picture.Width, _picture.Height);
 
             _picture.PixelEaten += OnPixelEaten;
             _layout.Changed += OnLayoutChanged;
@@ -404,9 +408,9 @@ namespace GeckoGo.Features.Gameplay
                 meshTransform.localScale = Vector3.one;
             }
 
-            PlaceFrame(pictureRect, _layout.Current.Tray);
+            PlaceFrame(pictureRect);
 
-            bool useTemplate = ResolveTemplate();
+            bool useTemplate = !seamlessPixels && ResolveTemplate();
             _vertsPerPixel = useTemplate ? _templateVertices.Length : FallbackVertsPerPixel;
             _indicesPerPixel = useTemplate ? _templateTriangles.Length : FallbackIndicesPerPixel;
 
@@ -442,7 +446,7 @@ namespace GeckoGo.Features.Gameplay
                 _triangles.Capacity = requiredIndices;
             }
 
-            float pixelSpan = _fit.PixelSize * (1f - GapFraction);
+            float pixelSpan = _fit.PixelSize * (seamlessPixels ? 1f : 1f - GapFraction);
             float half = pixelSpan * 0.5f;
             float bottomY = PixelBottomY;
             float topY = PictureGeometry.PixelHeight;
@@ -513,15 +517,11 @@ namespace GeckoGo.Features.Gameplay
             _colorsDirty = false;
         }
 
-        private void PlaceFrame(Rect pictureRect, Rect trayRect)
+        private void PlaceFrame(Rect pictureRect)
         {
             float safeFrameBorder = frameBorder > 0f ? frameBorder : 0f;
             float safeInnerBorder = innerBorder > 0f ? innerBorder : 0f;
-            Rect panelRect = Rect.MinMaxRect(
-                Mathf.Min(pictureRect.xMin, trayRect.xMin),
-                Mathf.Min(pictureRect.yMin, trayRect.yMin),
-                Mathf.Max(pictureRect.xMax, trayRect.xMax),
-                Mathf.Max(pictureRect.yMax, trayRect.yMax));
+            Rect panelRect = pictureRect;
 
             float inset = safeInnerBorder * 0.5f;
             float border = safeFrameBorder + inset;

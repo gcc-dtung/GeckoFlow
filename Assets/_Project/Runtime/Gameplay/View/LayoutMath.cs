@@ -21,31 +21,31 @@ namespace GeckoGo.Features.Gameplay
         public const float HudTopPx = 0f;
 
         /// <summary>Mép dưới vùng HUD (px tính từ đỉnh khung thiết kế).</summary>
-        public const float HudBottomPx = 62f;
+        public const float HudBottomPx = 74f;
 
         /// <summary>Bề rộng vùng HUD (toàn chiều rộng khung thiết kế).</summary>
         public const float HudWidthPx = DesignWidth;
 
         /// <summary>Mép trên vùng khung tranh (px tính từ đỉnh khung thiết kế).</summary>
-        public const float PictureTopPx = 68f;
+        public const float PictureTopPx = 100f;
 
         /// <summary>Mép dưới vùng khung tranh (px tính từ đỉnh khung thiết kế).</summary>
-        public const float PictureBottomPx = 394f;
+        public const float PictureBottomPx = 490f;
 
         /// <summary>Bề rộng khung tranh căn giữa (492 px = 12 đơn vị thế giới).</summary>
-        public const float PictureWidthPx = 492f;
+        public const float PictureWidthPx = 390f;
 
         /// <summary>Mép trên vùng khay tắc kè (px tính từ đỉnh khung thiết kế).</summary>
-        public const float TrayTopPx = 404f;
+        public const float TrayTopPx = 512f;
 
         /// <summary>Mép dưới vùng khay tắc kè (px tính từ đỉnh khung thiết kế).</summary>
-        public const float TrayBottomPx = 474f;
+        public const float TrayBottomPx = 566f;
 
         /// <summary>Bề rộng vùng khay căn giữa (492 px = 12 đơn vị thế giới).</summary>
-        public const float TrayWidthPx = 492f;
+        public const float TrayWidthPx = 400f;
 
         /// <summary>Mép trên vùng bảng tắc kè (px tính từ đỉnh khung thiết kế).</summary>
-        public const float BoardTopPx = 484f;
+        public const float BoardTopPx = 594f;
 
         /// <summary>Mép dưới vùng bảng tắc kè (px tính từ đỉnh khung thiết kế, chừa 16 px đáy).</summary>
         public const float BoardBottomPx = 984f;
@@ -104,7 +104,9 @@ namespace GeckoGo.Features.Gameplay
         public static LayoutResult Compute(
             float screenAspect,
             float safeTopFraction = 0f,
-            float safeBottomFraction = 0f)
+            float safeBottomFraction = 0f,
+            int pictureWidth = 0,
+            int pictureHeight = 0)
         {
             float aspect = screenAspect;
             if (float.IsNaN(aspect) || float.IsInfinity(aspect) || aspect < MinAspect)
@@ -144,6 +146,18 @@ namespace GeckoGo.Features.Gameplay
             result.Hud = MakeTopAnchoredRect(HudWidthPx, HudTopPx, HudBottomPx, usableTopZ);
             result.Picture = MakeTopAnchoredRect(PictureWidthPx, PictureTopPx, PictureBottomPx, usableTopZ);
             result.Tray = MakeTopAnchoredRect(TrayWidthPx, TrayTopPx, TrayBottomPx, usableTopZ);
+
+            if (pictureWidth > 0 && pictureHeight > 0)
+            {
+                // Khung ôm tranh và các hành lang cho tắc kè, không để khoảng trống lớn
+                // khi level dùng tranh chữ nhật thay cho tranh vuông.
+                float columns = pictureWidth + 2 * PictureModel.SideCorridorWidth;
+                float rows = pictureHeight + PictureModel.BottomCorridorRows - PictureModel.TopCorridorRow;
+                float pixelPx = Mathf.Min(PictureWidthPx / columns, (PictureBottomPx - PictureTopPx) / rows);
+                float heightPx = rows * pixelPx;
+                result.Picture = MakeTopAnchoredRect(columns * pixelPx, PictureTopPx, PictureTopPx + heightPx, usableTopZ);
+                result.Tray.position += Vector2.up * ((PictureBottomPx - PictureTopPx - heightPx) / PxPerUnit);
+            }
 
             // Nhóm dưới neo sát usableBottomZ.
             result.Board = MakeBottomAnchoredRect(BoardWidthPx, BoardTopPx, BoardBottomPx, usableBottomZ);

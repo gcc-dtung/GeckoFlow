@@ -100,7 +100,7 @@ namespace GeckoGo.Features.Gameplay
                 {
                     id = MechanicKeys.HiddenColor,
                     title = "Giấu màu",
-                    rule = "Thân trắng có số. Kéo được nhưng chưa vào lỗ được; mỗi lượt −1, về 0 thì lộ màu.",
+                    rule = "Thân vân xám có dấu ? và số lượt còn lại. Kéo được nhưng chưa vào lỗ được; mỗi lượt −1, về 0 thì lộ màu.",
                     badgeColor = new Color32(0xD5, 0xD2, 0xC8, 0xFF)
                 },
                 new MechanicInfo

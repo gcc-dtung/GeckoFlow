@@ -463,6 +463,11 @@ namespace GeckoGo.Features.Gameplay
                 ResolveCurrentPicture();
                 MarkDirty();
             }
+            if (_currentPicture != null)
+            {
+                EditorGUILayout.LabelField("Kích thước tranh", $"{_currentPicture.width} × {_currentPicture.height} ô (tự vừa khung)");
+            }
+            EditorGUILayout.HelpBox("Chọn tranh riêng cho từng level. Tranh mới hỗ trợ mỗi chiều 15–32 ô (15×15 đến 32×32).", MessageType.Info);
         }
 
         // ---------- 3. Công cụ & Bảng màu ----------

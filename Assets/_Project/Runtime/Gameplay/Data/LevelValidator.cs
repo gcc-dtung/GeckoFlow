@@ -162,7 +162,7 @@ namespace GeckoGo.Features.Gameplay
         /// Kiểm tra cấu trúc hợp lệ của màn chơi và tranh:
         /// bảng 1..9, các ô nằm trong biên, tắc kè là chuỗi kề 4 hướng, không chồng lấn,
         /// tổng độ dài đoạn bằng số ô thân, màu lỗ và tắc kè tồn tại trong bảng màu,
-        /// kích thước tranh là 21x14 / 27x18 / 30x20.
+        /// kích thước mỗi chiều của tranh là 15–32 (vẫn hỗ trợ tranh cũ 21×14).
         /// </summary>
         public static bool CheckStructure(LevelData level, PictureData picture, List<string> errors)
         {
@@ -713,15 +713,12 @@ namespace GeckoGo.Features.Gameplay
         {
             bool ok = true;
 
-            bool validSize =
-                (picture.width == 21 && picture.height == 14) ||
-                (picture.width == 27 && picture.height == 18) ||
-                (picture.width == 30 && picture.height == 20);
+            bool validSize = PictureData.IsSupportedSize(picture.width, picture.height);
             if (!validSize)
             {
                 AddError(
                     errors,
-                    $"Kích thước tranh {picture.width}x{picture.height} không hợp lệ (chỉ chấp nhận 21x14, 27x18 hoặc 30x20).");
+                    $"Kích thước tranh {picture.width}x{picture.height} không hợp lệ (mỗi chiều từ {PictureData.MinDimension} đến {PictureData.MaxDimension}; hỗ trợ tranh cũ 21x14).");
                 ok = false;
             }
 

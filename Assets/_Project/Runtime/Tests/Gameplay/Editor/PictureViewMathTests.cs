@@ -11,6 +11,17 @@ namespace GeckoGo.Features.Gameplay.Tests
     {
         private const float Epsilon = 1e-4f;
 
+        [TestCase(15, 15)]
+        [TestCase(32, 32)]
+        [TestCase(15, 32)]
+        [TestCase(32, 15)]
+        [TestCase(23, 27)]
+        public void PictureGeometry_CustomLevelSizes_FitPortraitAndWideScreens(int width, int height)
+        {
+            AssertPictureFitsAndCentered(LayoutMath.Compute(9f / 19.5f).Picture, width, height);
+            AssertPictureFitsAndCentered(LayoutMath.Compute(3f / 4f).Picture, width, height);
+        }
+
         [Test]
         public void PictureGeometry_Tranh30x20_VuaKhungVaCanGiua()
         {

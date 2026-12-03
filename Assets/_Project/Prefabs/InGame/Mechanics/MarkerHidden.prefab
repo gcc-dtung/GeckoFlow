@@ -28,7 +28,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 0.9, y: 0.3, z: 0.9}
+  m_LocalScale: {x: 1.15, y: 0.14, z: 0.65}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 2853982671313861736}
@@ -131,7 +131,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   body: {fileID: 3212077508846027276}
   icon: {fileID: 0}
+  iceFilter: {fileID: 0}
   countText: {fileID: 3228220003986412886}
+  rockRubble: {fileID: 0}
+  rockDebris: {fileID: 0}
 --- !u!1 &8582876281227155568
 GameObject:
   m_ObjectHideFlags: 0
@@ -166,8 +169,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 0, y: 0.33}
-  m_SizeDelta: {x: 2, y: 1}
+  m_AnchoredPosition: {x: 0, y: 0.18}
+  m_SizeDelta: {x: 1.2, y: 0.6}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!23 &6875801081594161954
 MeshRenderer:
@@ -231,7 +234,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: 3
+  m_text: '? 3'
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 32f4b7273c5bbe34192b84208b002854, type: 2}
   m_sharedMaterial: {fileID: -4730145650041386284, guid: 32f4b7273c5bbe34192b84208b002854, type: 2}
@@ -258,8 +261,8 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 5
-  m_fontSizeBase: 5
+  m_fontSize: 6.5
+  m_fontSizeBase: 6.5
   m_fontWeight: 400
   m_enableAutoSizing: 0
   m_fontSizeMin: 18

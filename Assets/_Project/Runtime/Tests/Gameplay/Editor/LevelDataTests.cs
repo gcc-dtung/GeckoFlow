@@ -14,6 +14,31 @@ namespace GeckoGo.Features.Gameplay.Tests
     /// </summary>
     public class LevelDataTests
     {
+        [TestCase(15, 15, true)]
+        [TestCase(32, 32, true)]
+        [TestCase(15, 32, true)]
+        [TestCase(32, 15, true)]
+        [TestCase(23, 27, true)]
+        [TestCase(21, 14, true)]
+        [TestCase(14, 15, false)]
+        [TestCase(15, 14, false)]
+        [TestCase(33, 32, false)]
+        [TestCase(32, 33, false)]
+        public void CheckStructure_PictureDimensions_RespectNewRangeAndLegacy(int width, int height, bool expected)
+        {
+            PictureData picture = CreateValid21x14Picture();
+            picture.width = width;
+            picture.height = height;
+            picture.rows.Clear();
+            for (int row = 0; row < height; row++)
+            {
+                picture.rows.Add(new string('R', width));
+            }
+
+            var errors = new List<string>();
+            Assert.AreEqual(expected, LevelValidator.CheckStructure(CreateValidLevelFor21x14(), picture, errors), string.Join("; ", errors));
+        }
+
         private static PictureData CreateSmallPicture()
         {
             return new PictureData

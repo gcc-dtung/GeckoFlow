@@ -10,6 +10,8 @@ Shader "GeckoGo/GeckoSkin"
         [MainColor] _BaseColor ("Base Color", Color) = (1, 1, 1, 1)
         [MainTexture] _BaseMap ("Pattern (R)", 2D) = "black" {}
         [Toggle] _UseVertexColor ("Use Vertex Color", Float) = 0
+        [HideInInspector] _MysteryAmount ("Mystery Cover", Range(0, 1)) = 0
+        [HideInInspector] _MysteryCellSize ("Mystery Cell Size", Float) = 1
         [HideInInspector] _NestedColor ("Nested Color", Color) = (0, 0, 0, 0)
         [HideInInspector] _NestedColor2 ("Nested Color 2", Color) = (0, 0, 0, 0)
         [HideInInspector] _Reveal ("Reveal", Range(0, 1)) = 1
@@ -49,6 +51,7 @@ Shader "GeckoGo/GeckoSkin"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "GeckoToonLighting.hlsl"
+            #include "GeckoMystery.hlsl"
 
             TEXTURE2D(_BaseMap);
             SAMPLER(sampler_BaseMap);
@@ -57,6 +60,8 @@ Shader "GeckoGo/GeckoSkin"
                 float4 _BaseMap_ST;
                 half4 _BaseColor;
                 half _UseVertexColor;
+                half _MysteryAmount;
+                float _MysteryCellSize;
                 half4 _NestedColor;
                 half4 _NestedColor2;
                 half _Reveal;
@@ -168,6 +173,7 @@ Shader "GeckoGo/GeckoSkin"
 
                 half3 albedo = lerp(baseCol, spotCol, spotMask);
                 albedo = lerp(albedo, baseCol * (1.0h - _BellyDarken), belly);
+                albedo = lerp(albedo, GeckoMysteryCover(input.positionWS, _MysteryCellSize), _MysteryAmount);
 
                 half3 col = GeckoToonShade(albedo, normalize(input.normalWS), input.positionWS,
                     _StepPosition, _StepSoftness, _ShadowDarken, _ShadowSaturate, _EdgeDarken, _TopHighlight);

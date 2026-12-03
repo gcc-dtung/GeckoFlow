@@ -249,6 +249,15 @@ namespace GeckoGo.Features.Gameplay
             _popSequence = seq;
         }
 
+        /// <summary>Cập nhật kích thước theo khay; hoạt ảnh nhún cũng dùng đúng kích thước này.</summary>
+        public void SetLayoutScale(float scale)
+        {
+            CaptureBaseScalesIfNeeded();
+            KillPunchTween();
+            _baseScale = Vector3.one * Mathf.Max(0.01f, scale);
+            transform.localScale = _baseScale;
+        }
+
         /// <summary>Nhấn nhún tỉ lệ bằng DOTween khi số hiển thị trên ô thay đổi.</summary>
         public void Punch()
         {

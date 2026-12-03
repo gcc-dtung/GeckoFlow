@@ -1778,12 +1778,14 @@ namespace GeckoGo.Features.Gameplay
                         Color realColor = ResolvePaletteColor(_activeSegmentColors[s]);
                         Color displayColor = _hasColorOverride ? Color.Lerp(_colorOverride, realColor, _colorBlend) : realColor;
                         segSkin.SetColor(TintFrozen(displayColor));
+                        segSkin.SetMysteryAmount(_hasColorOverride ? 1f - _colorBlend : 0f);
                     }
 
                     return;
                 }
 
                 skin.SetCellColors(_displayColors);
+                skin.SetMysteryAmount(_hasColorOverride ? 1f - _colorBlend : 0f);
                 return;
             }
 

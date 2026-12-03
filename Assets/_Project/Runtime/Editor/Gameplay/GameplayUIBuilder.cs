@@ -49,7 +49,7 @@ namespace GeckoGo.Features.Gameplay
         private const float HudButtonSize = 104f;
         private const float SettingsGearSize = 68f;
         private const float RestartIconSize = 64f;
-        private const float LevelPillWidth = 380f;
+        private const float LevelPillWidth = 300f;
         private const float LevelPillHeight = 68f;
         private const float LevelTextFontSize = 48f;
         private const float ProgressBarWidth = 340f;

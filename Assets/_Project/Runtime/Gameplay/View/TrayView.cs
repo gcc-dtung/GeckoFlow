@@ -43,6 +43,12 @@ namespace GeckoGo.Features.Gameplay
         [Header("References")]
         [SerializeField] private TraySlotView slotTemplate;
         [SerializeField] private Transform container;
+        [SerializeField] private Material panelMaterial;
+        [SerializeField] private Material frameMaterial;
+        private MeshFilter _panelFilter;
+        private MeshFilter _frameFilter;
+        private Mesh _panelMesh;
+        private Mesh _frameMesh;
 
         [Tooltip("Khoảng dịch hàng khay về phía tranh, tính theo đơn vị thế giới.")]
         [SerializeField] private float upwardOffset = 0.15f;
@@ -154,6 +160,8 @@ namespace GeckoGo.Features.Gameplay
 
         private void OnDestroy()
         {
+            if (_panelMesh != null) Destroy(_panelMesh);
+            if (_frameMesh != null) Destroy(_frameMesh);
             Unsubscribe();
         }
 
@@ -274,6 +282,7 @@ namespace GeckoGo.Features.Gameplay
 
         private void PlaceSlots()
         {
+            PlacePanel();
             for (int i = 0; i < TrayModel.MaxSlots; i++)
             {
                 Vector3 pos = SlotWorldPosition(i);
@@ -282,8 +291,48 @@ namespace GeckoGo.Features.Gameplay
                 if (_slotViews != null && i < _slotViews.Length && _slotViews[i] != null)
                 {
                     _slotViews[i].transform.position = pos;
+                    float slotScale = Mathf.Min(1f, _layout.Current.Tray.height / 1.35f,
+                        TrayGeometry.SlotStep(TrayModel.MaxSlots, _layout.Current.Tray) / 1.75f);
+                    _slotViews[i].SetLayoutScale(slotScale);
                 }
             }
+        }
+
+        private void PlacePanel()
+        {
+            if (_layout == null || panelMaterial == null || frameMaterial == null) return;
+            if (_panelFilter == null)
+            {
+                _panelFilter = CreatePanelPart("TrayPanel", panelMaterial);
+                _frameFilter = CreatePanelPart("TrayFrame", frameMaterial);
+                _panelMesh = new Mesh { name = "TrayPanelMesh" };
+                _frameMesh = new Mesh { name = "TrayFrameMesh" };
+                _panelFilter.sharedMesh = _panelMesh;
+                _frameFilter.sharedMesh = _frameMesh;
+                var frameProperties = new MaterialPropertyBlock();
+                frameProperties.SetColor("_BaseColor", new Color(0.8f, 0.68f, 0.43f, 1f));
+                _frameFilter.GetComponent<Renderer>().SetPropertyBlock(frameProperties);
+            }
+
+            Rect rect = _layout.Current.Tray;
+            Vector2 size = new Vector2(rect.width + 0.18f, rect.height + 0.12f);
+            ProceduralMeshes.FillRoundedRectPlate(_panelMesh, size, 0.22f, 0.04f, 8);
+            ProceduralMeshes.FillRoundedRectFrame(_frameMesh, size + Vector2.one * 0.16f, 0.12f, 0.26f, 0.12f, 8);
+            Vector3 position = new Vector3(rect.center.x, -0.06f, rect.center.y + upwardOffset);
+            _panelFilter.transform.position = position;
+            _frameFilter.transform.position = position;
+        }
+
+        private MeshFilter CreatePanelPart(string partName, Material material)
+        {
+            var part = new GameObject(partName);
+            part.transform.SetParent(transform, false);
+            var filter = part.AddComponent<MeshFilter>();
+            var renderer = part.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = material;
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+            return filter;
         }
 
         private void HideSlots()
