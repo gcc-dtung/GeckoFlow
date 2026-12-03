@@ -197,8 +197,8 @@ namespace GeckoGo.Features.Gameplay.Tests
                 Assert.AreEqual(100f, cam.farClipPlane, Epsilon);
                 Assert.AreEqual(0f, cam.transform.position.x, Epsilon);
                 Assert.AreEqual(30f, cam.transform.position.y, Epsilon);
-                Assert.AreEqual(0f, cam.transform.position.z, Epsilon);
-                Assert.Less(Quaternion.Angle(Quaternion.Euler(90f, 0f, 0f), cam.transform.rotation), 0.01f);
+                Assert.AreEqual(-30f, cam.transform.position.z, Epsilon);
+                Assert.Less(Quaternion.Angle(Quaternion.Euler(45f, 0f, 0f), cam.transform.rotation), 0.01f);
             }
             finally
             {

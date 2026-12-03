@@ -229,12 +229,8 @@ namespace GeckoGo.Features.Gameplay.Tests
                 view.Init(picture, palette, layout);
 
                 Rect pictureRect = layout.Current.Picture;
-                Rect trayRect = layout.Current.Tray;
-                Rect panelRect = Rect.MinMaxRect(
-                    Mathf.Min(pictureRect.xMin, trayRect.xMin),
-                    Mathf.Min(pictureRect.yMin, trayRect.yMin),
-                    Mathf.Max(pictureRect.xMax, trayRect.xMax),
-                    Mathf.Max(pictureRect.yMax, trayRect.yMax));
+                // The tray has its own frame; this shadow belongs to the picture alone.
+                Rect panelRect = pictureRect;
                 float frameBorder = 0.15f;
                 float outerWidth = panelRect.width + (frameBorder * 2f);
                 float outerHeight = panelRect.height + (frameBorder * 2f);

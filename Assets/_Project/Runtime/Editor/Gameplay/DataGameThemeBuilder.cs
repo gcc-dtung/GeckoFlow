@@ -58,9 +58,6 @@ namespace GeckoGo.Features.Gameplay
         public static void ApplyPictureStyle(PictureView picture)
         {
             var so=new SerializedObject(picture);
-            so.FindProperty("pixelViewAngle").floatValue=45f;
-            so.FindProperty("pixelDepthRatio").floatValue=0.2f;
-            so.FindProperty("pixelCornerProfile").floatValue=0.6f;
             so.FindProperty("slimPictureFrame").boolValue=true;
             so.FindProperty("frameBorder").floatValue=0.06f;
             so.FindProperty("innerBorder").floatValue=0.1f;

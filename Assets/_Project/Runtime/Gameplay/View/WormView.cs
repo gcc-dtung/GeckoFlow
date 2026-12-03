@@ -163,7 +163,8 @@ namespace GeckoGo.Features.Gameplay
                 }
 
                 int drawCount = bodyCount < _maxVisibleSegments ? bodyCount : _maxVisibleSegments;
-                float y = WormBaseHeight + (WormOrderHeightStep * worm.Order);
+                float y = _picture.SurfaceY + (WormBaseHeight - PictureGeometry.PixelHeight)
+                    + (WormOrderHeightStep * worm.Order);
                 float t = Mathf.Clamp01(worm.StepProgress);
                 IReadOnlyList<Cell> prevBody = worm.PrevBody;
                 PictureGeometry.FitResult fit = _picture.CurrentFit;
@@ -357,7 +358,7 @@ namespace GeckoGo.Features.Gameplay
                         pool.BoundSegmentCapacity = pool.SegmentTransforms.Length;
                     }
 
-                    float skinY = PictureGeometry.PixelHeight
+                    float skinY = _picture.SurfaceY
                         + SkinLiftAboveTray
                         + (SkinBaseClearanceRatio * pixelSize)
                         + (WormOrderHeightStep * worm.Order);

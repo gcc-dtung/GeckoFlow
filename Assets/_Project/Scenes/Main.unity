@@ -1140,9 +1140,6 @@ MonoBehaviour:
   seamlessPixels: 1
   innerBorder: 0.1
   frameBorder: 0.06
-  pixelViewAngle: 45
-  pixelDepthRatio: 0.2
-  pixelCornerProfile: 0.6
   slimPictureFrame: 1
   pictureShadow: {fileID: 2038901347}
   shadowScale: 1.06
@@ -3285,6 +3282,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   gameplayCamera: {fileID: 1041219515}
+  cameraPitch: 45
 --- !u!114 &486963240
 MonoBehaviour:
   m_ObjectHideFlags: 0

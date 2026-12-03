@@ -762,7 +762,9 @@ namespace GeckoGo.Features.Gameplay
                 return false;
             }
 
-            float t = -ray.origin.y / ray.direction.y;
+            // Pick at the gecko joint height, otherwise an angled camera shifts
+            // the hit towards a neighboring row on the floor plane.
+            float t = (BoardView.GeckoY - ray.origin.y) / ray.direction.y;
             if (t < 0f)
             {
                 worldPoint = default;

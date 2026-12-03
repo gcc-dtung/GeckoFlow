@@ -18,7 +18,7 @@ namespace GeckoGo.Features.Gameplay
 
         /// <summary>Chiều cao mesh tường TileFace theo đơn vị ô (mặt trên y = 0.5).</summary>
         private const float WallTileHeight = 0.5f;
-        private const float WallRiseInCells = 0.62f;
+        private const float WallRiseInCells = 0.08f;
         private const float PictureCornerRadiusInWallWidths = 1.3f;
 
         /// <summary>Độ cao tâm lỗ trên bảng.</summary>

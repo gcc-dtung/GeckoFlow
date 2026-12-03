@@ -4,7 +4,7 @@ using UnityEngine;
 namespace GeckoGo.Features.Gameplay
 {
     /// <summary>
-    /// Quản lý bố cục màn chơi và camera orthographic nhìn thẳng từ trên xuống trên gốc gameplay.
+    /// Quản lý bố cục màn chơi và camera orthographic nghiêng thật trên mặt phẳng gameplay.
     /// Tự động tính lại khi kích thước màn hình hoặc vùng an toàn (<see cref="Screen.safeArea"/>) thay đổi.
     /// </summary>
     public class GameplayLayout : MonoBehaviour
@@ -14,6 +14,7 @@ namespace GeckoGo.Features.Gameplay
         private const float CameraFarClip = 100f;
 
         [SerializeField] private Camera gameplayCamera;
+        [SerializeField, Range(30f, 90f)] private float cameraPitch = 45f;
 
         private LayoutMath.LayoutResult _current;
         private int _lastScreenWidth;
@@ -95,6 +96,11 @@ namespace GeckoGo.Features.Gameplay
             }
 
             _current = LayoutMath.Compute(aspect, safeTopFraction, safeBottomFraction, _pictureWidth, _pictureHeight);
+            // Move region centers to their screen anchors without stretching any mesh.
+            float sinPitch = Mathf.Sin(cameraPitch * Mathf.Deg2Rad);
+            _current.Picture = PlaceForPitch(_current.Picture, sinPitch);
+            _current.Tray = PlaceForPitch(_current.Tray, sinPitch);
+            _current.Board = PlaceForPitch(_current.Board, sinPitch);
             ApplyCamera(_current.OrthoSize);
             Changed?.Invoke();
         }
@@ -132,8 +138,17 @@ namespace GeckoGo.Features.Gameplay
             gameplayCamera.farClipPlane = CameraFarClip;
 
             Transform camTransform = gameplayCamera.transform;
-            camTransform.position = new Vector3(0f, CameraHeight, 0f);
-            camTransform.rotation = Quaternion.Euler(90f, 0f, 0f);
+            camTransform.rotation = Quaternion.Euler(cameraPitch, 0f, 0f);
+            float distance = CameraHeight / Mathf.Sin(cameraPitch * Mathf.Deg2Rad);
+            camTransform.position = -(camTransform.forward * distance);
+        }
+
+        private static Rect PlaceForPitch(Rect region, float sinPitch)
+        {
+            Vector2 center = region.center;
+            center.y /= sinPitch;
+            region.center = center;
+            return region;
         }
 
 #if UNITY_EDITOR
