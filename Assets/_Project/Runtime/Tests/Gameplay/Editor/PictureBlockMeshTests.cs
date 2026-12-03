@@ -32,7 +32,8 @@ namespace GeckoGo.Features.Gameplay.Tests
                 var mesh = filter.sharedMesh;
                 Assert.AreEqual(IndexFormat.UInt32, mesh.indexFormat);
                 int stride = mesh.vertexCount / (size * size);
-                Assert.GreaterOrEqual(stride, source.vertexCount);
+                Assert.AreEqual(source.vertexCount, stride, "No extra filler geometry below the source block.");
+                Assert.AreEqual(source.triangles.Length * size * size, mesh.triangles.Length);
                 var vertices = mesh.vertices;
                 var first = new Bounds(vertices[0], Vector3.zero);
                 var next = new Bounds(vertices[stride], Vector3.zero);
@@ -46,7 +47,7 @@ namespace GeckoGo.Features.Gameplay.Tests
                 float sourceSpan = Mathf.Max(source.bounds.size.x, source.bounds.size.z);
                 float scale = step / sourceSpan;
                 float depth = source.bounds.size.y * scale;
-                Assert.AreEqual(step, first.size.z, 1e-4f); // Includes the square backing.
+                Assert.AreEqual(source.bounds.size.z * scale, first.size.z, 1e-4f);
                 Assert.AreEqual(first.max.x, next.min.x, 1e-4f);
                 Assert.AreEqual(0.05f, first.min.y, 1e-4f);
                 Assert.AreEqual(0.05f + depth, first.max.y, 1e-4f);

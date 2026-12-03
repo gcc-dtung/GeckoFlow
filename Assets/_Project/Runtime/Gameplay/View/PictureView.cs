@@ -137,10 +137,12 @@ namespace GeckoGo.Features.Gameplay
         private const int FallbackIndicesPerPixel = 30;
         private const int MaxUInt16Vertices = 65535;
         private const float GapFraction = 0.01f;
-        private const float SideDarkenFactor = 0.66f;
+        private const float SideDarkenFactor = 0.86f;
         private const float PixelBottomY = 0.05f;
         private const float FrameThickness = 0.05f;
         private const float FrameCornerRadius = 0.45f;
+        private const float SlimFrameCornerRadius = 0.30f;
+        private const float SlimBackPlateCornerRadius = 0.26f;
         private const float FrameHeight = 0.22f;
         private const int FrameCornerSegments = 10;
         private const float BackPlateCornerRadius = 0.4f;
@@ -207,6 +209,7 @@ namespace GeckoGo.Features.Gameplay
         private readonly List<MeshFilter> _wallPool = new List<MeshFilter>();
         private readonly List<Vector3> _vertices = new List<Vector3>();
         private readonly List<Vector3> _normals = new List<Vector3>();
+        private readonly List<Vector2> _uvs = new List<Vector2>();
         private readonly List<Color> _colors = new List<Color>();
         private readonly List<Color> _baseColors = new List<Color>();
         private readonly List<int> _triangles = new List<int>();
@@ -227,6 +230,7 @@ namespace GeckoGo.Features.Gameplay
         private Mesh _cachedTemplateMesh;
         private Vector3[] _templateVertices;
         private Vector3[] _templateNormals;
+        private Vector2[] _templateUvs;
         private int[] _templateTriangles;
         // Tỉ lệ pha màu mặt trên (1) → màu cạnh (0) theo pháp tuyến, chuyển mượt qua phần bo cạnh.
         private float[] _templateTopBlend;
@@ -414,12 +418,10 @@ namespace GeckoGo.Features.Gameplay
                 meshTransform.localScale = Vector3.one;
             }
 
-            PlaceFrame(pictureRect);
-
             bool useTemplate = ResolveTemplate();
-            bool fillCorners = useTemplate && seamlessPixels;
-            _vertsPerPixel = useTemplate ? _templateVertices.Length + (fillCorners ? 4 : 0) : FallbackVertsPerPixel;
-            _indicesPerPixel = useTemplate ? _templateTriangles.Length + (fillCorners ? 6 : 0) : FallbackIndicesPerPixel;
+            PlaceFrame(pictureRect);
+            _vertsPerPixel = useTemplate ? _templateVertices.Length : FallbackVertsPerPixel;
+            _indicesPerPixel = useTemplate ? _templateTriangles.Length : FallbackIndicesPerPixel;
 
             int cellCount = width * height;
             if (_pixelVertexStart.Length != cellCount)
@@ -438,6 +440,7 @@ namespace GeckoGo.Features.Gameplay
 
             _vertices.Clear();
             _normals.Clear();
+            _uvs.Clear();
             _colors.Clear();
             _triangles.Clear();
 
@@ -445,6 +448,7 @@ namespace GeckoGo.Features.Gameplay
             {
                 _vertices.Capacity = requiredVerts;
                 _normals.Capacity = requiredVerts;
+                _uvs.Capacity = requiredVerts;
                 _colors.Capacity = requiredVerts;
             }
 
@@ -493,16 +497,6 @@ namespace GeckoGo.Features.Gameplay
                     if (useTemplate)
                     {
                         AppendPixelTemplate(cx, cz, pixelSpan, templateScaleY, bottomY, topColor, sideColor);
-                        if (fillCorners)
-                        {
-                            // Lấp góc bo bằng màu của chính pixel, tránh lộ đường nền phía sau.
-                            AddQuad(
-                                new Vector3(cx - half, bottomY, cz - half),
-                                new Vector3(cx - half, bottomY, cz + half),
-                                new Vector3(cx + half, bottomY, cz + half),
-                                new Vector3(cx + half, bottomY, cz - half),
-                                Vector3.up, topColor);
-                        }
                     }
                     else
                     {
@@ -529,6 +523,7 @@ namespace GeckoGo.Features.Gameplay
             {
                 _mesh.SetVertices(_vertices);
                 _mesh.SetNormals(_normals);
+                _mesh.SetUVs(0, _uvs);
                 _mesh.SetColors(_colors);
                 _mesh.SetTriangles(_triangles, 0, true);
             }
@@ -541,10 +536,22 @@ namespace GeckoGo.Features.Gameplay
         {
             float safeFrameBorder = frameBorder > 0f ? frameBorder : 0f;
             float safeInnerBorder = innerBorder > 0f ? innerBorder : 0f;
+            float frameHeight = slimPictureFrame ? Mathf.Max(FrameHeight, SurfaceY + 0.03f) : FrameHeight;
             Rect panelRect = pictureRect;
+            if (slimPictureFrame)
+            {
+                // Bù khoảng hở trên (+Z) theo chiều cao khối 3D và chừa khoảng tối gọn gàng phía dưới hàng chân mà không chạm khay.
+                float topClearance = Mathf.Max(0f, (SurfaceY - FrameHeight) * 0.5f) + 0.04f;
+                float bottomClearance = Mathf.Max(0.12f, _fit.PixelSize * 0.45f);
+                panelRect = Rect.MinMaxRect(
+                    panelRect.xMin,
+                    panelRect.yMin - bottomClearance,
+                    panelRect.xMax,
+                    panelRect.yMax + topClearance);
+            }
 
             float inset = safeInnerBorder * 0.5f;
-            float border = safeFrameBorder + inset;
+            float border = slimPictureFrame ? Mathf.Max(0.08f, safeFrameBorder) : (safeFrameBorder + inset);
             Rect opening = Rect.MinMaxRect(
                 panelRect.xMin + inset, panelRect.yMin + inset,
                 panelRect.xMax - inset, panelRect.yMax - inset);
@@ -573,8 +580,8 @@ namespace GeckoGo.Features.Gameplay
                     _frameMesh,
                     outerSize,
                     border,
-                    slimPictureFrame ? 0.16f : FrameCornerRadius,
-                    FrameHeight,
+                    slimPictureFrame ? SlimFrameCornerRadius : FrameCornerRadius,
+                    frameHeight,
                     FrameCornerSegments);
 
                 frameTransform.position = new Vector3(panelRect.center.x, 0f, panelRect.center.y);
@@ -603,7 +610,7 @@ namespace GeckoGo.Features.Gameplay
                 ProceduralMeshes.FillRoundedRectPlate(
                     _backPlateMesh,
                     plateSize,
-                    slimPictureFrame ? 0.14f : BackPlateCornerRadius,
+                    slimPictureFrame ? SlimBackPlateCornerRadius : BackPlateCornerRadius,
                     BackPlateHeight,
                     BackPlateCornerSegments);
 
@@ -678,6 +685,7 @@ namespace GeckoGo.Features.Gameplay
                 _cachedTemplateMesh = null;
                 _templateVertices = null;
                 _templateNormals = null;
+                _templateUvs = null;
                 _templateTriangles = null;
                 _templateTopBlend = null;
                 _templateHeight = 1f;
@@ -689,6 +697,7 @@ namespace GeckoGo.Features.Gameplay
                 _cachedTemplateMesh = pixelMesh;
                 _templateVertices = pixelMesh.vertices;
                 _templateNormals = pixelMesh.normals;
+                _templateUvs = pixelMesh.uv;
                 _templateTriangles = pixelMesh.triangles;
 
                 int vertCount = _templateVertices != null ? _templateVertices.Length : 0;
@@ -713,6 +722,25 @@ namespace GeckoGo.Features.Gameplay
                         (v.x - bounds.center.x) / span,
                         (v.y - bounds.min.y) / span,
                         (v.z - bounds.center.z) / span);
+                }
+
+                if (_templateUvs == null || _templateUvs.Length != vertCount)
+                {
+                    _templateUvs = new Vector2[vertCount];
+                    float invHeight = size.y > 1e-5f ? span / size.y : 1f;
+                    for (int i = 0; i < vertCount; i++)
+                    {
+                        Vector3 nv = _templateVertices[i];
+                        Vector3 nn = _templateNormals[i];
+                        if (nn.y > 0.35f)
+                        {
+                            _templateUvs[i] = new Vector2(nv.x + 0.5f, nv.z + 0.5f);
+                        }
+                        else
+                        {
+                            _templateUvs[i] = new Vector2(nv.x + 0.5f, nv.y * invHeight);
+                        }
+                    }
                 }
 
                 _templateTopBlend = new float[vertCount];
@@ -755,6 +783,7 @@ namespace GeckoGo.Features.Gameplay
                     cz + (src.z * scaleXZ)));
                 // Mesh bị co giãn không đều (XZ theo cỡ pixel, Y theo PixelHeight): hiệu chỉnh pháp tuyến để phần bo cạnh đổ bóng đúng.
                 _normals.Add(new Vector3(n.x * invScaleXZ, n.y * invScaleY, n.z * invScaleXZ).normalized);
+                _uvs.Add(_templateUvs[i]);
                 _colors.Add(Color.LerpUnclamped(sideColor, topColor, _templateTopBlend[i]));
             }
 
@@ -844,6 +873,11 @@ namespace GeckoGo.Features.Gameplay
             _normals.Add(normal);
             _normals.Add(normal);
             _normals.Add(normal);
+
+            _uvs.Add(new Vector2(0f, 0f));
+            _uvs.Add(new Vector2(0f, 1f));
+            _uvs.Add(new Vector2(1f, 1f));
+            _uvs.Add(new Vector2(1f, 0f));
 
             _colors.Add(color);
             _colors.Add(color);

@@ -427,14 +427,20 @@ MonoBehaviour:
     m_PostInfinity: 2
     m_RotationOrder: 4
   headRadius: 0.35
-  bodyRadius: 0.417
+  bodyRadius: 0.35
   tailRadius: 0.33
   tailExtend: 0
   cornerRadius: 0.4
   ringSegments: 12
   uvTiling: 1.515
-  bodyHeight: 0.33
+  bodyHeight: 0.28
   flatten: 0.8
+  showValue: 1
+  valueText: {fileID: 0}
+  valueFont: {fileID: 11400000, guid: 32f4b7273c5bbe34192b84208b002854, type: 2}
+  valuePositionT: 0.42
+  valueSurfaceLift: 0.045
+  valueFontScale: 4.2
 --- !u!1 &3387367754702612921
 GameObject:
   m_ObjectHideFlags: 0

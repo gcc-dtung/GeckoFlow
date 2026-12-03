@@ -40,11 +40,11 @@ namespace GeckoGo.Features.Gameplay
         /// <summary>Phát ra khi người chơi bấm khung "LEVEL N" trên HUD để mở popup Chọn màn.</summary>
         public event Action LevelPillClicked;
 
-        /// <summary>Hàm thuần định dạng chữ màn "LEVEL N" từ chỉ số màn 0-based (font Lilita One không dấu).</summary>
+        /// <summary>Hàm thuần định dạng chữ màn "Level N" từ chỉ số màn 0-based.</summary>
         public static string FormatLevelLabel(int levelIndex)
         {
             int displayNumber = levelIndex >= 0 ? levelIndex + 1 : 1;
-            return $"LEVEL {displayNumber}";
+            return $"Level {displayNumber}";
         }
 
         /// <summary>Hàm thuần quy đổi tiến độ tranh 0..1 sang phần trăm làm tròn 0..100.</summary>

@@ -5,7 +5,7 @@ Original source GUID: 358713011784a33438e0a31623ed16d8
 
 Only Read/Write was enabled in this copy so PictureView can batch the geometry.
 PictureView normalizes the source bounds, applies each level's palette through
-the existing URP pixel material, and fills rounded corners when seamless is on.
+the existing URP pixel material. No filler geometry is added beneath the blocks.
 PictureView uses only uniform scaling and translation of source vertices.
 Original proportions, bevels and normals are preserved. GameplayLayout uses a
 real orthographic camera pitched at 45 degrees; no vertex shear is applied.

@@ -57,27 +57,71 @@ namespace GeckoGo.Features.Gameplay
 
         public static void ApplyPictureStyle(PictureView picture)
         {
-            var so=new SerializedObject(picture);
-            so.FindProperty("slimPictureFrame").boolValue=true;
-            so.FindProperty("frameBorder").floatValue=0.06f;
-            so.FindProperty("innerBorder").floatValue=0.1f;
-            so.FindProperty("shadowScale").floatValue=1.06f;
-            so.FindProperty("shadowOffset").floatValue=0.12f;
-            var frame=MakeMaterial("M_PictureGalleryFrame","#794BC5");
-            frame.SetColor("_SpecColor",new Color(1,0.88f,1,0.4f));
-            frame.SetFloat("_Gloss",40f);
-            frame.SetColor("_RimColor",new Color(0.8f,0.6f,1,0.18f));
-            SetMaterial(so,"frameMeshFilter",frame);
-            SetMaterial(so,"backPlateMeshFilter",MakeMaterial("M_PictureGalleryBacking","#180E38"));
+            var chibiMesh = AssetDatabase.LoadAssetAtPath<Mesh>("Assets/_Project/Source/Art/InGame/Meshes/DataGame/SM_PixelChibi.asset");
+            if (chibiMesh == null) chibiMesh = ArtMeshBaker.BakePixelChibi();
+
+            var so = new SerializedObject(picture);
+            if (chibiMesh != null) so.FindProperty("pixelMesh").objectReferenceValue = chibiMesh;
+            so.FindProperty("seamlessPixels").boolValue = true;
+            so.FindProperty("slimPictureFrame").boolValue = true;
+            so.FindProperty("frameBorder").floatValue = 0.105f;
+            so.FindProperty("innerBorder").floatValue = 0.10f;
+            so.FindProperty("shadowScale").floatValue = 1.07f;
+            so.FindProperty("shadowOffset").floatValue = 0.18f;
+
+            var frame = MakeMaterial("M_PictureGalleryFrame", "#9672F0");
+            frame.SetColor("_Ambient", new Color(0.50f, 0.40f, 0.76f, 1f));
+            frame.SetColor("_ShadowTint", new Color(0.45f, 0.32f, 0.78f, 1f));
+            frame.SetColor("_SpecColor", new Color(0.98f, 0.92f, 1f, 0.72f));
+            frame.SetFloat("_Gloss", 52f);
+            frame.SetColor("_RimColor", new Color(0.90f, 0.80f, 1f, 0.52f));
+            frame.SetFloat("_RimPower", 2.0f);
+            SetMaterial(so, "frameMeshFilter", frame);
+
+            var backing = AssetDatabase.LoadAssetAtPath<Material>(Mats + "M_PictureGalleryBacking.mat");
+            var backingShader = Shader.Find("GeckoGo/PictureBacking");
+            if (backing == null)
+            {
+                backing = new Material(backingShader != null ? backingShader : Shader.Find("GeckoGo/SoftToy")) { name = "M_PictureGalleryBacking" };
+                AssetDatabase.CreateAsset(backing, Mats + "M_PictureGalleryBacking.mat");
+            }
+            else if (backingShader != null)
+            {
+                backing.shader = backingShader;
+            }
+            backing.SetColor("_BaseColor", Hex("#191242"));
+            backing.SetColor("_EdgeShadowColor", Hex("#09051F"));
+            backing.SetFloat("_ShadowWidthX", 0.08f);
+            backing.SetFloat("_ShadowWidthZ", 0.11f);
+            backing.SetFloat("_TopShadowBoost", 0.5f);
+            backing.SetFloat("_CenterGlow", 0.045f);
+            SetMaterial(so, "backPlateMeshFilter", backing);
+
             so.ApplyModifiedPropertiesWithoutUndo();
-            var pixel=AssetDatabase.LoadAssetAtPath<Material>(Mats+"M_PicturePixel.mat");
-            pixel.SetColor("_Ambient",new Color(0.25f,0.25f,0.28f,1));
-            pixel.SetColor("_ShadowTint",new Color(0.5f,0.47f,0.64f,1));
-            pixel.SetColor("_SpecColor",new Color(1,1,1,0.3f));
-            pixel.SetFloat("_Gloss",48f);
-            pixel.SetColor("_RimColor",new Color(1,1,1,0.035f));
-            EditorUtility.SetDirty(pixel);
+
+            var pixel = AssetDatabase.LoadAssetAtPath<Material>(Mats + "M_PicturePixel.mat");
+            var pixelShader = Shader.Find("GeckoGo/PicturePixel");
+            if (pixel != null)
+            {
+                if (pixelShader != null) pixel.shader = pixelShader;
+                pixel.SetColor("_BaseColor", Color.white);
+                pixel.SetFloat("_TopBrightness", 1.06f);
+                pixel.SetFloat("_SideShade", 0.80f);
+                pixel.SetFloat("_GridSeamStrength", 0.14f);
+                pixel.SetFloat("_GridSeamWidth", 0.055f);
+                pixel.SetColor("_SpecColor", new Color(1f, 1f, 1f, 0.42f));
+                pixel.SetFloat("_Gloss", 36f);
+                pixel.SetFloat("_TopSheen", 0.14f);
+                pixel.SetColor("_RimColor", new Color(1f, 1f, 1f, 0.12f));
+                pixel.SetFloat("_RimPower", 3f);
+                pixel.SetColor("_EyeColor", new Color(0.10f, 0.08f, 0.16f, 1f));
+                pixel.SetColor("_EyeHighlight", new Color(1f, 1f, 1f, 0.92f));
+                pixel.SetFloat("_ShowFace", 1f);
+                pixel.SetFloat("_BottomAO", 0.30f);
+                EditorUtility.SetDirty(pixel);
+            }
             EditorUtility.SetDirty(frame);
+            EditorUtility.SetDirty(backing);
         }
 
         public static void ApplyHud(GameplayHUD hud)

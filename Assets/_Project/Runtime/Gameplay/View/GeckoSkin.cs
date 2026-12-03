@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using DG.Tweening;
+using TMPro;
 using UnityEngine;
 
 namespace GeckoGo.Features.Gameplay
@@ -51,6 +52,12 @@ namespace GeckoGo.Features.Gameplay
         private static readonly int UseVertexColorId = Shader.PropertyToID("_UseVertexColor");
         private static readonly int MysteryAmountId = Shader.PropertyToID("_MysteryAmount");
         private static readonly int MysteryCellSizeId = Shader.PropertyToID("_MysteryCellSize");
+        private static readonly int OutlineWidthId = Shader.PropertyToID("_OutlineWidth");
+        private static readonly int OutlineColorId = Shader.PropertyToID("_OutlineColor");
+        private static readonly int FaceDilateId = Shader.PropertyToID("_FaceDilate");
+        private static readonly Quaternion CameraFacingRotation = Quaternion.Euler(90f, 0f, 0f);
+        private static Material _sharedValueMaterial;
+        private static TMP_FontAsset _sharedValueMaterialFont;
         private float _mysteryAmount;
 
         [Header("References")]
@@ -74,6 +81,8 @@ namespace GeckoGo.Features.Gameplay
         [Tooltip("Thân bắt đầu lùi sau điểm đầu bao nhiêu ô để đầu model không bị ống thân che (bản gốc bodyOffsetFromStart = 0.4).")]
         [SerializeField] private float bodyStartOffset = 0.4f;
 
+        [Tooltip("Bật/tắt hiển thị chân tắc kè (tắt để chỉ hiện đầu và thân).")]
+        [SerializeField] private bool showLegs;
         [Tooltip("4 chân rig gốc (GeckoLegModel) theo thứ tự: trước trái, trước phải, sau trái, sau phải.")]
         [SerializeField] private Transform[] legModels;
         [SerializeField] private Renderer[] legModelRenderers;
@@ -114,6 +123,20 @@ namespace GeckoGo.Features.Gameplay
         [SerializeField] private float headWakeBouncePeak = 1.22f;
         [SerializeField] private float headWakeBounceGrow = 0.07f;
         [SerializeField] private float headWakeBounceReturn = 0.15f;
+
+        [Header("Hiển thị số (giá trị)")]
+        [Tooltip("Bật/tắt số giá trị trên lưng rắn.")]
+        [SerializeField] private bool showValue = true;
+        [Tooltip("TMP 3D hiển thị số trên lưng rắn (để trống thì tự tạo khi có giá trị > 0).")]
+        [SerializeField] private TextMeshPro valueText;
+        [Tooltip("Font chữ cho số trên lưng rắn (mặc định Baloo2 SDF).")]
+        [SerializeField] private TMP_FontAsset valueFont;
+        [Tooltip("Vị trí đặt số dọc theo chiều dài thân riêng (0 = sau đầu, 1 = đuôi).")]
+        [SerializeField, Range(0f, 1f)] private float valuePositionT = 0.42f;
+        [Tooltip("Độ nâng trục Y so với mặt lưng thân (theo cellSize) để chữ không lún vào mesh.")]
+        [SerializeField] private float valueSurfaceLift = 0.045f;
+        [Tooltip("Cỡ chữ cơ bản (tỉ lệ theo cellSize).")]
+        [SerializeField] private float valueFontScale = 4.2f;
 
         private Transform _head;
         private readonly List<Transform> _segments = new List<Transform>(16);
@@ -188,6 +211,8 @@ namespace GeckoGo.Features.Gameplay
         private bool _visible = true;
         private bool _headVisible = true;
         private bool _dirty = true;
+        private int _value;
+        private int _displayedValue = -1;
 
         private LinkedTailJoint _tailJoint = LinkedTailJoint.Free;
         private Transform _tailTarget;
@@ -230,6 +255,8 @@ namespace GeckoGo.Features.Gameplay
             _cellSize = cellSize;
             _mysteryAmount = 0f;
             _visualScale = visualScale;
+            _value = 0;
+            SetValueActive(false);
 
             _segments.Clear();
             _bindScales.Clear();
@@ -249,7 +276,15 @@ namespace GeckoGo.Features.Gameplay
 
             EnsureBodyMesh();
             EnsureArrowMesh();
-            EnsureLegs();
+            if (showLegs)
+            {
+                EnsureLegs();
+            }
+            else
+            {
+                HideAllLegs();
+                HideLegModels();
+            }
 
             if (_hasColor)
             {
@@ -698,6 +733,26 @@ namespace GeckoGo.Features.Gameplay
         }
 
         /// <summary>
+        /// Đặt giá trị số hiển thị trên lưng rắn (≤ 0 sẽ ẩn).
+        /// </summary>
+        public void SetValue(int value)
+        {
+            int clamped = value > 0 ? value : 0;
+            if (_value == clamped)
+            {
+                return;
+            }
+
+            _value = clamped;
+            if (_value <= 0)
+            {
+                SetValueActive(false);
+            }
+
+            _dirty = true;
+        }
+
+        /// <summary>
         /// Bật hoặc tắt toàn bộ hiển thị skin (thân, mắt, chân, mũi tên).
         /// </summary>
         public void SetVisible(bool v)
@@ -718,6 +773,7 @@ namespace GeckoGo.Features.Gameplay
                 HideLegModels();
                 SetModelActive(headModel, false);
                 SetArrowActive(false);
+                SetValueActive(false);
             }
             else if (changed)
             {
@@ -729,6 +785,11 @@ namespace GeckoGo.Features.Gameplay
         {
             _hasPrevHead = false;
             _dirty = true;
+            if (!showLegs)
+            {
+                HideAllLegs();
+                HideLegModels();
+            }
         }
 
         private void OnDisable()
@@ -745,7 +806,11 @@ namespace GeckoGo.Features.Gameplay
 
         private void LateUpdate()
         {
-            UpdateLegAnimation();
+            if (showLegs)
+            {
+                UpdateLegAnimation();
+            }
+
             ApplyEyeLids();
 
             if (!_visible || _activeCount <= 0 || _head == null || _cellSize <= DuplicateEpsilon)
@@ -757,7 +822,9 @@ namespace GeckoGo.Features.Gameplay
 
                 SetEyesActive(false);
                 HideAllLegs();
+                HideLegModels();
                 SetArrowActive(false);
+                SetValueActive(false);
                 return;
             }
 
@@ -896,7 +963,15 @@ namespace GeckoGo.Features.Gameplay
         {
             EnsureBodyMesh();
             EnsureArrowMesh();
-            EnsureLegs();
+            if (showLegs)
+            {
+                EnsureLegs();
+            }
+            else
+            {
+                HideAllLegs();
+                HideLegModels();
+            }
 
             if (_hasColor)
             {
@@ -974,6 +1049,7 @@ namespace GeckoGo.Features.Gameplay
                 HideAllLegs();
                 HideLegModels();
                 SetArrowActive(false);
+                SetValueActive(false);
                 return;
             }
 
@@ -1067,6 +1143,7 @@ namespace GeckoGo.Features.Gameplay
                 HideAllLegs();
                 HideLegModels();
                 SetArrowActive(false);
+                SetValueActive(false);
                 return;
             }
 
@@ -1116,7 +1193,12 @@ namespace GeckoGo.Features.Gameplay
                 UpdateEyesMultiJoint();
             }
 
-            if (HasLegModels)
+            if (!showLegs)
+            {
+                HideAllLegs();
+                HideLegModels();
+            }
+            else if (HasLegModels)
             {
                 HideAllLegs();
                 UpdateLegModels(_ownBodyLength);
@@ -1127,6 +1209,7 @@ namespace GeckoGo.Features.Gameplay
             }
 
             UpdateArrow(totalLength, safeFlatten);
+            UpdateValueText(_ownBodyLength, safeFlatten);
         }
 
         private void InterpolateCenterlineAttributes(
@@ -1736,7 +1819,8 @@ namespace GeckoGo.Features.Gameplay
             }
 
             // Không hiện mũi tên ở khớp nối trong chuỗi dính nối đuôi; chỉ hiện trên đuôi tự do.
-            if (_tailJoint != LinkedTailJoint.Free)
+            // Với rắn ngắn 2 ô đang hiện số trên lưng, ẩn mũi tên để không đè lên số.
+            if (_tailJoint != LinkedTailJoint.Free || (showValue && _value > 0 && _ownBodyLength < 1.15f * _cellSize))
             {
                 SetArrowActive(false);
                 return;
@@ -1767,6 +1851,145 @@ namespace GeckoGo.Features.Gameplay
             arrowTransform.localScale = Vector3.one * (_cellSize * scaleFactor);
 
             SetArrowActive(true);
+        }
+
+        private void EnsureValueText()
+        {
+            if (valueText != null)
+            {
+                return;
+            }
+
+            GameObject go = new GameObject("ValueText");
+            go.transform.SetParent(transform, false);
+            TextMeshPro tmp = go.AddComponent<TextMeshPro>();
+            TMP_FontAsset font = valueFont != null ? valueFont : TMP_Settings.defaultFontAsset;
+            if (font != null)
+            {
+                tmp.font = font;
+                Material sharedMat = GetOrCreateValueMaterial(font);
+                if (sharedMat != null)
+                {
+                    tmp.fontSharedMaterial = sharedMat;
+                }
+            }
+
+            tmp.alignment = TextAlignmentOptions.Center;
+            tmp.fontStyle = FontStyles.Bold;
+            tmp.color = Color.white;
+            tmp.enableWordWrapping = false;
+            tmp.overflowMode = TextOverflowModes.Overflow;
+            tmp.raycastTarget = false;
+            tmp.sortingOrder = 5;
+            tmp.rectTransform.sizeDelta = new Vector2(2f, 1f);
+            go.SetActive(false);
+            valueText = tmp;
+        }
+
+        private static Material GetOrCreateValueMaterial(TMP_FontAsset font)
+        {
+            if (font == null || font.material == null)
+            {
+                return null;
+            }
+
+            if (_sharedValueMaterial == null || _sharedValueMaterialFont != font)
+            {
+                _sharedValueMaterial = new Material(font.material);
+                _sharedValueMaterial.name = "GeckoSkinValueTextMat";
+                _sharedValueMaterial.EnableKeyword("OUTLINE_ON");
+                if (_sharedValueMaterial.HasProperty(OutlineWidthId))
+                {
+                    _sharedValueMaterial.SetFloat(OutlineWidthId, 0.24f);
+                }
+
+                if (_sharedValueMaterial.HasProperty(OutlineColorId))
+                {
+                    _sharedValueMaterial.SetColor(OutlineColorId, new Color(0.08f, 0.09f, 0.14f, 1f));
+                }
+
+                if (_sharedValueMaterial.HasProperty(FaceDilateId))
+                {
+                    _sharedValueMaterial.SetFloat(FaceDilateId, 0.08f);
+                }
+
+                _sharedValueMaterialFont = font;
+            }
+
+            return _sharedValueMaterial;
+        }
+
+        private void UpdateValueText(float maxBodyLength, float yFlatten)
+        {
+            if (!showValue || _value <= 0 || maxBodyLength <= DuplicateEpsilon || _centerline.Count < 2)
+            {
+                SetValueActive(false);
+                return;
+            }
+
+            float surfaceLength = GeckoSkinMath.SurfacePrefixLength(_centerline, _centerArcLengths, LegSurfaceDropCells * _cellSize);
+            float usableLength = surfaceLength > DuplicateEpsilon
+                ? Mathf.Min(surfaceLength, maxBodyLength)
+                : maxBodyLength;
+            if (usableLength <= 0.2f * _cellSize)
+            {
+                SetValueActive(false);
+                return;
+            }
+
+            // Rắn ngắn 2 ô: đặt hơi lùi về phía đuôi (mũi tên đã ẩn) để tránh sát đầu.
+            float targetT = maxBodyLength < 1.15f * _cellSize
+                ? Mathf.Max(valuePositionT, 0.56f)
+                : valuePositionT;
+            float sampleDist = Mathf.Clamp01(targetT) * usableLength;
+
+            GeckoSkinMath.SamplePolyline(
+                _centerline,
+                _centerArcLengths,
+                sampleDist,
+                out Vector3 pos,
+                out _,
+                out float t01);
+
+            float scaleFactor = SampleCenterScale(t01) * RevealPartScale(t01);
+            if (scaleFactor <= MinVisibleScale)
+            {
+                SetValueActive(false);
+                return;
+            }
+
+            EnsureValueText();
+            if (valueText == null)
+            {
+                return;
+            }
+
+            if (_displayedValue != _value)
+            {
+                _displayedValue = _value;
+                valueText.SetText("{0:0}", _value);
+            }
+
+            float digitFactor = _value >= 100 ? 0.78f : (_value >= 10 ? 0.92f : 1f);
+            valueText.fontSize = Mathf.Max(0.5f, valueFontScale * _cellSize * digitFactor);
+
+            float tubeRadius = EvaluateRadius(t01) * _cellSize * scaleFactor;
+            float topY = pos.y + (tubeRadius * yFlatten) + (valueSurfaceLift * _cellSize * scaleFactor);
+
+            Transform textTransform = valueText.transform;
+            textTransform.localPosition = new Vector3(pos.x, topY, pos.z);
+            textTransform.rotation = CameraFacingRotation;
+            textTransform.localScale = Vector3.one * scaleFactor;
+
+            SetValueActive(true);
+        }
+
+        private void SetValueActive(bool active)
+        {
+            if (valueText != null && valueText.gameObject.activeSelf != active)
+            {
+                valueText.gameObject.SetActive(active);
+            }
         }
 
         private float RevealPartScale(float t01)
@@ -1973,6 +2196,7 @@ namespace GeckoGo.Features.Gameplay
             HideLegModels();
             SetModelActive(headModel, false);
             SetArrowActive(false);
+            SetValueActive(false);
         }
 
         private bool HasLegModels => legModels != null && legModels.Length >= 4;
@@ -2242,7 +2466,7 @@ namespace GeckoGo.Features.Gameplay
 
         private void ApplyLegStridePhase()
         {
-            if (legAnimators == null || legAnimators.Length == 0)
+            if (!showLegs || legAnimators == null || legAnimators.Length == 0)
             {
                 _pendingLegPhaseSync = false;
                 return;
@@ -2681,6 +2905,8 @@ namespace GeckoGo.Features.Gameplay
 #if UNITY_EDITOR
         private void OnValidate()
         {
+            _dirty = true;
+
             if (headAnimator == null && headModel != null)
             {
                 headAnimator = headModel.GetComponentInChildren<Animator>(true);

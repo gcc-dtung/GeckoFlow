@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: M_PicturePixel
-  m_Shader: {fileID: 4800000, guid: feae1f7e751720a40be79576380e030c, type: 3}
+  m_Shader: {fileID: 4800000, guid: 2b3f96716efb22940b8f906b005a7a26, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
@@ -30,17 +30,26 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _BottomAO: 0.3
     - _GeckoFace: 0
-    - _Gloss: 48
+    - _Gloss: 36
+    - _GridSeamStrength: 0.14
+    - _GridSeamWidth: 0.055
     - _RimPower: 3
     - _RingBands: 0
+    - _ShowFace: 1
+    - _SideShade: 0.8
+    - _TopBrightness: 1.06
+    - _TopSheen: 0.14
     - _ToyShadowStrength: 0
     - _UseVertexColor: 1
     - _Wrap: 0.5
     m_Colors:
     - _Ambient: {r: 0.25, g: 0.25, b: 0.28, a: 1}
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
-    - _RimColor: {r: 1, g: 1, b: 1, a: 0.035}
+    - _EyeColor: {r: 0.1, g: 0.08, b: 0.16, a: 1}
+    - _EyeHighlight: {r: 1, g: 1, b: 1, a: 0.92}
+    - _RimColor: {r: 1, g: 1, b: 1, a: 0.12}
     - _ShadowTint: {r: 0.5, g: 0.47, b: 0.64, a: 1}
-    - _SpecColor: {r: 1, g: 1, b: 1, a: 0.3}
+    - _SpecColor: {r: 1, g: 1, b: 1, a: 0.42}
   m_BuildTextureStacks: []

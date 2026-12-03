@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: M_PictureGalleryBacking
-  m_Shader: {fileID: 4800000, guid: feae1f7e751720a40be79576380e030c, type: 3}
+  m_Shader: {fileID: 4800000, guid: 547397f6cb18eb941b6e84bfbd958971, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
@@ -29,16 +29,21 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _CenterGlow: 0.045
     - _GeckoFace: 0
     - _Gloss: 40
     - _RimPower: 3
     - _RingBands: 0
+    - _ShadowWidthX: 0.08
+    - _ShadowWidthZ: 0.11
+    - _TopShadowBoost: 0.5
     - _ToyShadowStrength: 0
     - _UseVertexColor: 0
     - _Wrap: 0.5
     m_Colors:
     - _Ambient: {r: 0.54999995, g: 0.58, b: 0.68, a: 1}
-    - _BaseColor: {r: 0.09411765, g: 0.05490196, b: 0.21960784, a: 1}
+    - _BaseColor: {r: 0.09803922, g: 0.07058824, b: 0.25882354, a: 1}
+    - _EdgeShadowColor: {r: 0.03529412, g: 0.019607844, b: 0.12156863, a: 1}
     - _RimColor: {r: 0, g: 0, b: 0, a: 0}
     - _ShadowTint: {r: 0.72, g: 0.74, b: 0.9, a: 1}
     - _SpecColor: {r: 0, g: 0, b: 0, a: 0}

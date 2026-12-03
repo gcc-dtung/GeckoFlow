@@ -120,9 +120,9 @@ namespace GeckoGo.Features.Gameplay.Tests
             Assert.AreEqual(expected, WinPopup.ComputeWinReward(isPlayTest, isHard, normalCoins, hardCoins));
         }
 
-        [TestCase(0, "LEVEL 1")]
-        [TestCase(3, "LEVEL 4")]
-        [TestCase(-1, "LEVEL 1")]
+        [TestCase(0, "Level 1")]
+        [TestCase(3, "Level 4")]
+        [TestCase(-1, "Level 1")]
         public void GameplayHUD_FormatLevelLabel_HienThiDungChuManKhongDau(int levelIndex, string expected)
         {
             Assert.AreEqual(expected, GameplayHUD.FormatLevelLabel(levelIndex));

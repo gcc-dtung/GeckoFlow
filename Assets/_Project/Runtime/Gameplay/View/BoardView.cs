@@ -68,6 +68,14 @@ namespace GeckoGo.Features.Gameplay
         [Tooltip("Độ lệch bóng đổ về phía dưới màn hình (-Z), tính theo số ô.")]
         [SerializeField] private float shadowOffset = 0.35f;
 
+        [Header("Khung viền mảnh (kiểu DataGame)")]
+        [Tooltip("Dùng khung viền ống mảnh bo tròn quanh bảng thay cho vòng tường dày bên ngoài.")]
+        [SerializeField] private bool useSlimFrame = true;
+        [SerializeField, Min(0.02f)] private float slimFrameBorder = 0.16f;
+        [SerializeField, Min(0f)] private float slimFrameCornerRadius = 0.28f;
+        [SerializeField, Min(0.05f)] private float slimFrameHeight = 0.30f;
+        [SerializeField] private Material slimFrameMaterial;
+
         [Header("Colors")]
         [SerializeField] private Color tileColor = new Color(133f / 255f, 161f / 255f, 183f / 255f, 1f);
         [Tooltip("Màu ô xen kẽ kiểu bàn cờ (ô có R + C lẻ). Đặt trùng tileColor nếu muốn một màu.")]
@@ -86,6 +94,8 @@ namespace GeckoGo.Features.Gameplay
         private readonly List<MeshFilter> _wallPool = new List<MeshFilter>();
         private Mesh _pictureWallCorner;
         private Mesh _plinthMesh;
+        private MeshFilter _slimFrameFilter;
+        private Mesh _slimFrameMesh;
         private readonly List<HoleView> _holePool = new List<HoleView>();
         private readonly List<GeckoView> _geckoPool = new List<GeckoView>();
         private readonly List<GeckoView> _nestedUnderlayPool = new List<GeckoView>();
@@ -275,6 +285,7 @@ namespace GeckoGo.Features.Gameplay
             ClearVisuals();
             DestroyProceduralMesh(ref _plinthMesh, plinthMeshFilter);
             DestroyProceduralMesh(ref _pictureWallCorner, null);
+            DestroyProceduralMesh(ref _slimFrameMesh, _slimFrameFilter);
         }
 
         private void Unsubscribe()
@@ -321,6 +332,11 @@ namespace GeckoGo.Features.Gameplay
             if (boardShadow != null)
             {
                 boardShadow.gameObject.SetActive(false);
+            }
+
+            if (_slimFrameFilter != null)
+            {
+                _slimFrameFilter.gameObject.SetActive(false);
             }
 
             for (int i = 0; i < _holePool.Count; i++)
@@ -430,10 +446,31 @@ namespace GeckoGo.Features.Gameplay
 
         private void BuildWallsOrBorders()
         {
+            if (useSlimFrame)
+            {
+                HideBorderPool();
+                if (wallTiles != null && wallTemplate != null)
+                {
+                    BuildWalls(internalOnly: true);
+                }
+                else
+                {
+                    HideWallPool();
+                }
+
+                UpdateSlimFrame();
+                return;
+            }
+
+            if (_slimFrameFilter != null)
+            {
+                _slimFrameFilter.gameObject.SetActive(false);
+            }
+
             if (wallTiles != null && wallTemplate != null)
             {
                 HideBorderPool();
-                BuildWalls();
+                BuildWalls(internalOnly: false);
                 return;
             }
 
@@ -441,7 +478,54 @@ namespace GeckoGo.Features.Gameplay
             BuildBorders();
         }
 
-        private void BuildWalls()
+        private void UpdateSlimFrame()
+        {
+            Rect gridRect = _metrics.GridRect;
+            if (gridRect.width <= 0f || gridRect.height <= 0f)
+            {
+                if (_slimFrameFilter != null)
+                {
+                    _slimFrameFilter.gameObject.SetActive(false);
+                }
+
+                return;
+            }
+
+            if (_slimFrameFilter == null)
+            {
+                GameObject frameGo = new GameObject("BoardSlimFrame");
+                frameGo.transform.SetParent(GetContainer(), false);
+                _slimFrameFilter = frameGo.AddComponent<MeshFilter>();
+                MeshRenderer mr = frameGo.AddComponent<MeshRenderer>();
+                Material mat = slimFrameMaterial;
+                if (mat == null && wallTemplate != null)
+                {
+                    MeshRenderer wallMr = wallTemplate.GetComponent<MeshRenderer>();
+                    mat = wallMr != null ? wallMr.sharedMaterial : null;
+                }
+
+                if (mat != null)
+                {
+                    mr.sharedMaterial = mat;
+                }
+            }
+
+            EnsureProceduralMesh(ref _slimFrameMesh, _slimFrameFilter, "BoardSlimFrameMesh");
+            float border = Mathf.Max(0.02f, slimFrameBorder);
+            float height = Mathf.Max(0.05f, slimFrameHeight);
+            float radius = Mathf.Max(0f, slimFrameCornerRadius);
+            Vector2 outerSize = new Vector2(gridRect.width + (border * 2f), gridRect.height + (border * 2f));
+            ProceduralMeshes.FillRoundedRectFrame(_slimFrameMesh, outerSize, border, radius, height, PlinthCornerSegments);
+
+            Transform t = _slimFrameFilter.transform;
+            Vector3 worldPos = new Vector3(gridRect.center.x, FloorPlateTopY, gridRect.center.y);
+            t.localPosition = t.parent != null ? t.parent.InverseTransformPoint(worldPos) : worldPos;
+            t.localRotation = Quaternion.identity;
+            t.localScale = Vector3.one;
+            _slimFrameFilter.gameObject.SetActive(true);
+        }
+
+        private void BuildWalls(bool internalOnly = false)
         {
             Transform parent = GetContainer();
             int rows = _board.Rows;
@@ -451,10 +535,15 @@ namespace GeckoGo.Features.Gameplay
             float perimeterWidth = BoardGeometry.ComputePerimeterWidth(CellSize);
             float perimeterOffset = (CellSize - perimeterWidth) * 0.5f;
 
+            int minR = internalOnly ? 0 : -1;
+            int maxR = internalOnly ? rows - 1 : rows;
+            int minC = internalOnly ? 0 : -1;
+            int maxC = internalOnly ? cols - 1 : cols;
+
             // Duyệt thêm 1 vòng tường bao quanh lưới (-1..Rows, -1..Cols), giữ kín đủ 4 góc ngoài để đặt trên bệ đá.
-            for (int r = -1; r <= rows; r++)
+            for (int r = minR; r <= maxR; r++)
             {
-                for (int c = -1; c <= cols; c++)
+                for (int c = minC; c <= maxC; c++)
                 {
                     Cell cell = new Cell(r, c);
                     bool inBounds = _board.InBounds(cell);
@@ -534,7 +623,23 @@ namespace GeckoGo.Features.Gameplay
                 return;
             }
 
-            Rect plinthRect = BoardGeometry.ComputePlinthRect(_metrics, plinthMargin);
+            Rect plinthRect;
+            float cornerRadiusWorld;
+            if (useSlimFrame)
+            {
+                Rect gridRect = _metrics.GridRect;
+                float expand = Mathf.Max(0.02f, slimFrameBorder) + 0.04f;
+                plinthRect = gridRect.width > 0f && gridRect.height > 0f
+                    ? Rect.MinMaxRect(gridRect.xMin - expand, gridRect.yMin - expand, gridRect.xMax + expand, gridRect.yMax + expand)
+                    : Rect.zero;
+                cornerRadiusWorld = Mathf.Max(0f, slimFrameCornerRadius) + 0.04f;
+            }
+            else
+            {
+                plinthRect = BoardGeometry.ComputePlinthRect(_metrics, plinthMargin);
+                cornerRadiusWorld = Mathf.Max(0f, plinthCornerRadius) * CellSize;
+            }
+
             float safeDepthWorld = Mathf.Max(0f, plinthDepth) * CellSize;
             float plinthBottomY = FloorPlateTopY - safeDepthWorld;
 
@@ -553,7 +658,6 @@ namespace GeckoGo.Features.Gameplay
                     // Chỉ phần lề ngoài vòng tường (plinthMargin) và mặt bên lộ ra thành gờ đá.
                     float plinthTopY = FloorPlateTopY - safeTopInset;
                     float plinthHeight = Mathf.Max(MinPlinthHeight, plinthTopY - plinthBottomY);
-                    float cornerRadiusWorld = Mathf.Max(0f, plinthCornerRadius) * CellSize;
 
                     ProceduralMeshes.FillRoundedBox(
                         _plinthMesh,

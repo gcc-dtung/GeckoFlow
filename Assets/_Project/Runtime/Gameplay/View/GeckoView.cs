@@ -1929,6 +1929,7 @@ namespace GeckoGo.Features.Gameplay
 
                 skin.Bind(head, _segmentTransforms, cellSize);
                 skin.SetActiveCount(_jointCount);
+                skin.SetValue(_gecko != null ? _gecko.TotalValue : 0);
                 skin.SetTailJoint(LinkedTailJoint.Free, null, 1f);
                 skin.SetFrozenPose(_isFrozen);
                 skin.SetEyesClosed(_eyesLocked, 0f);
@@ -1982,6 +1983,7 @@ namespace GeckoGo.Features.Gameplay
 
                 targetSkin.Bind(segHead, _skinJointScratch, cellSize);
                 targetSkin.SetActiveCount(seg.Length);
+                targetSkin.SetValue(_gecko.Segments[s].Value);
                 Transform tailTarget = seg.TailTargetCell >= 0 ? GetPartTransform(seg.TailTargetCell) : null;
                 targetSkin.SetTailJoint(seg.TailJoint, tailTarget, 1f);
                 targetSkin.SetFrozenPose(_isFrozen);
