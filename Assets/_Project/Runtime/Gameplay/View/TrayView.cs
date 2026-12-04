@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using DG.Tweening;
 using UnityEngine;
 
 namespace GeckoGo.Features.Gameplay
@@ -53,27 +54,69 @@ namespace GeckoGo.Features.Gameplay
         [Tooltip("Khoảng dịch hàng khay về phía tranh, tính theo đơn vị thế giới.")]
         [SerializeField] private float upwardOffset = 0.15f;
 
+        [Tooltip("Giữ đầu rắn hiện trên khay và mở miệng chờ khối chạy vào (chế độ khối chạy về miệng).")]
+        [SerializeField] private bool keepHeadOpenInTray = false;
+
+        /// <summary>Bật/tắt chế độ giữ đầu rắn mở miệng trên khay.</summary>
+        public bool KeepHeadOpenInTray
+        {
+            get => keepHeadOpenInTray;
+            set => keepHeadOpenInTray = value;
+        }
+
+        private const int CometPoolSize = 6;
+        private const float CometFlightY = 1.05f;
+        private const float CometArcSideOffset = 1.15f;
+        private const float CometTrailTime = 0.19f;
+
+        private sealed class ArrivalComet
+        {
+            public Transform Root;
+            public Transform Core;
+            public MeshRenderer CoreRenderer;
+            public MeshRenderer HaloRenderer;
+            public TrailRenderer Trail;
+            public bool InUse;
+            public Sequence Sequence;
+        }
+
         private TrayModel _tray;
         private WormSim _sim;
+        private PictureModel _picture;
         private Color[] _palette;
         private GameplayLayout _layout;
 
         private TraySlotView[] _slotViews;
         private readonly Vector3[] _slotPositions = new Vector3[TrayModel.MaxSlots];
         private readonly int[] _lastShown = new int[TrayModel.MaxSlots];
+        private readonly bool[] _slotInFlight = new bool[TrayModel.MaxSlots];
+        private readonly Sequence[] _slotArrivalSequences = new Sequence[TrayModel.MaxSlots];
+        private readonly List<ArrivalComet> _cometPool = new List<ArrivalComet>(CometPoolSize);
+        private Mesh _cometCoreMesh;
+        private Mesh _cometHaloMesh;
+        private Material _cometCoreMaterial;
+        private Material _cometTrailMaterial;
+        private MaterialPropertyBlock _cometPropBlock;
+        private bool _hasPendingArrival;
+        private Vector3 _pendingSourceWorld;
+        private float _pendingLaunchDelay;
+        private float _pendingFlightDuration;
 
         /// <summary>
         /// Gắn model khay, bảng màu và bố cục màn chơi; tạo/tái dùng <see cref="TrayModel.MaxSlots"/> ô khay,
         /// đặt đều trong vùng <see cref="LayoutMath.LayoutResult.Tray"/> và đăng ký sự kiện.
         /// </summary>
-        public void Init(TrayModel tray, Color[] palette, GameplayLayout layout, WormSim sim = null)
+        public void Init(TrayModel tray, Color[] palette, GameplayLayout layout, WormSim sim = null, PictureModel picture = null)
         {
+            CancelAllCometArrivals();
             Unsubscribe();
 
             _tray = tray;
             _sim = sim;
+            _picture = picture;
             _palette = palette;
             _layout = layout;
+            _hasPendingArrival = false;
 
             if (_tray == null || _layout == null)
             {
@@ -90,6 +133,18 @@ namespace GeckoGo.Features.Gameplay
             _layout.Changed += OnLayoutChanged;
 
             RefreshAll();
+        }
+
+        /// <summary>
+        /// Đăng ký vị trí lỗ trên bàn cho lần <see cref="TrayModel.TryPush"/> tiếp theo để bắn vệt sao chổi
+        /// bay vòng cung từ miệng lỗ lên đúng ô khay thay vì teleport tức thời.
+        /// </summary>
+        public void PrepareNextArrival(Vector3 holeWorldPosition, float launchDelay, float flightDuration)
+        {
+            _hasPendingArrival = true;
+            _pendingSourceWorld = holeWorldPosition;
+            _pendingLaunchDelay = Mathf.Max(0f, launchDelay);
+            _pendingFlightDuration = Mathf.Max(0.08f, flightDuration);
         }
 
         /// <summary>Lấy vị trí thế giới 3D của tâm ô khay thứ <paramref name="slot"/>.</summary>
@@ -114,6 +169,27 @@ namespace GeckoGo.Features.Gameplay
 
             position = Vector3.zero;
             return false;
+        }
+
+        /// <summary>Lấy vị trí thế giới 3D miệng đầu rắn ở ô khay <paramref name="slot"/>.</summary>
+        public bool TryGetMouthWorldPosition(int slot, out Vector3 position)
+        {
+            if (IsValidSlot(slot))
+            {
+                return _slotViews[slot].TryGetMouthWorldPosition(out position);
+            }
+
+            position = Vector3.zero;
+            return false;
+        }
+
+        /// <summary>Nhún nhẹ ô khay khi một khối pixel vừa chạy vào miệng rắn.</summary>
+        public void PulseSlotEat(int slot)
+        {
+            if (IsValidSlot(slot) && _tray != null && _tray.Slots[slot].IsOccupied)
+            {
+                _slotViews[slot].Punch();
+            }
         }
 
         /// <summary>Đồng bộ lại toàn bộ trạng thái khóa / trống / có tắc kè của mọi ô khay (ví dụ sau khi gọi UnlockSlot).</summary>
@@ -149,6 +225,7 @@ namespace GeckoGo.Features.Gameplay
                 {
                     _lastShown[i] = entry.Shown;
                     slotView.SetOccupied(ResolvePaletteColor(entry.Color), entry.Shown, IsGeckoHome(i));
+                    slotView.SetMouthOpen(keepHeadOpenInTray);
                 }
                 else
                 {
@@ -158,10 +235,20 @@ namespace GeckoGo.Features.Gameplay
             }
         }
 
+        private void OnDisable()
+        {
+            CancelAllCometArrivals();
+        }
+
         private void OnDestroy()
         {
+            CancelAllCometArrivals();
             if (_panelMesh != null) Destroy(_panelMesh);
             if (_frameMesh != null) Destroy(_frameMesh);
+            if (_cometCoreMesh != null) Destroy(_cometCoreMesh);
+            if (_cometHaloMesh != null) Destroy(_cometHaloMesh);
+            if (_cometCoreMaterial != null) Destroy(_cometCoreMaterial);
+            if (_cometTrailMaterial != null) Destroy(_cometTrailMaterial);
             Unsubscribe();
         }
 
@@ -175,16 +262,25 @@ namespace GeckoGo.Features.Gameplay
             IReadOnlyList<TraySlot> slots = _tray.Slots;
             for (int i = 0; i < _slotViews.Length; i++)
             {
+                if (_slotInFlight[i])
+                {
+                    continue;
+                }
+
                 if (slots[i].IsOccupied && _slotViews[i] != null)
                 {
                     _slotViews[i].SetGeckoVisible(IsGeckoHome(i));
+                    if (keepHeadOpenInTray)
+                    {
+                        _slotViews[i].SetMouthOpen(true);
+                    }
                 }
             }
         }
 
         private bool IsGeckoHome(int slotIndex)
         {
-            return _sim == null || _sim.Worms[slotIndex].State == WormState.Home;
+            return keepHeadOpenInTray || _sim == null || _sim.Worms[slotIndex].State == WormState.Home;
         }
 
         private void OnLayoutChanged()
@@ -201,6 +297,7 @@ namespace GeckoGo.Features.Gameplay
         {
             if (!IsValidSlot(slotIndex))
             {
+                _hasPendingArrival = false;
                 return;
             }
 
@@ -208,7 +305,23 @@ namespace GeckoGo.Features.Gameplay
             _lastShown[slotIndex] = entry.Shown;
 
             TraySlotView slotView = _slotViews[slotIndex];
-            slotView.PlayArrive(ResolvePaletteColor(entry.Color), entry.Shown);
+            Color color = ResolvePaletteColor(entry.Color);
+
+            if (_hasPendingArrival && gameObject.activeInHierarchy && Application.isPlaying)
+            {
+                Vector3 source = _pendingSourceWorld;
+                float launchDelay = _pendingLaunchDelay;
+                float flightDuration = _pendingFlightDuration;
+                _hasPendingArrival = false;
+
+                LaunchCometToSlot(slotIndex, source, color, entry.Color, entry.Shown, launchDelay, flightDuration);
+                return;
+            }
+
+            _hasPendingArrival = false;
+            bool showHead = ShouldShowTrayHead(slotIndex, entry.Color);
+            slotView.PlayArrive(color, entry.Shown, showHead);
+            slotView.SetMouthOpen(keepHeadOpenInTray);
         }
 
         private void OnSlotChanged(int slotIndex)
@@ -231,9 +344,15 @@ namespace GeckoGo.Features.Gameplay
             }
 
             _lastShown[slotIndex] = entry.Shown;
+            if (_slotInFlight[slotIndex])
+            {
+                return;
+            }
+
             TraySlotView slotView = _slotViews[slotIndex];
             slotView.SetOccupied(ResolvePaletteColor(entry.Color), entry.Shown, IsGeckoHome(slotIndex));
             slotView.Punch();
+            slotView.PunchCount();
         }
 
         private void OnSlotCleared(int slotIndex)
@@ -243,6 +362,7 @@ namespace GeckoGo.Features.Gameplay
                 return;
             }
 
+            CancelSlotArrival(slotIndex);
             _lastShown[slotIndex] = -1;
             _slotViews[slotIndex].PopClear();
         }
@@ -370,6 +490,400 @@ namespace GeckoGo.Features.Gameplay
             }
 
             return MissingPaletteColor;
+        }
+
+        private bool ShouldShowTrayHead(int slotIndex, int colorIndex)
+        {
+            if (keepHeadOpenInTray)
+            {
+                return true;
+            }
+
+            if (_sim != null && _sim.Worms[slotIndex].State != WormState.Home)
+            {
+                return false;
+            }
+
+            // Nếu tranh đã có pixel lộ cùng màu, rắn sẽ bò ra ngay sau khi sao chổi chạm ô -> không bật đầu chờ gây nháy.
+            if (_picture != null && _picture.CountExposed(colorIndex) > 0)
+            {
+                return false;
+            }
+
+            return true;
+        }
+
+        private void LaunchCometToSlot(
+            int slotIndex,
+            Vector3 sourceWorld,
+            Color color,
+            int colorIndex,
+            int initialShown,
+            float launchDelay,
+            float flightDuration)
+        {
+            CancelSlotArrival(slotIndex);
+
+            _slotInFlight[slotIndex] = true;
+            _slotViews[slotIndex].SetEmpty();
+
+            Sequence seq = DOTween.Sequence().SetLink(gameObject);
+            if (launchDelay > 0.001f)
+            {
+                seq.AppendInterval(launchDelay);
+            }
+
+            ArrivalComet comet = null;
+            Vector3 startPos = new Vector3(sourceWorld.x, CometFlightY, sourceWorld.z);
+            Vector3 endPos = SlotWorldPosition(slotIndex);
+            endPos.y = CometFlightY;
+
+            // Tạo điểm điều khiển vòng cung Bezier lệch nhẹ sang bên ngoài cho quỹ đạo mềm và có lực.
+            Vector3 mid = (startPos + endPos) * 0.5f;
+            float sideSign = (endPos.x - startPos.x) >= 0f ? 1f : -1f;
+            if (Mathf.Abs(endPos.x - startPos.x) < 0.35f)
+            {
+                sideSign = slotIndex < (TrayModel.MaxSlots / 2) ? -1f : 1f;
+            }
+
+            Vector3 controlPos = mid + new Vector3(sideSign * CometArcSideOffset, 0.35f, 0.25f);
+
+            seq.AppendCallback(() =>
+            {
+                comet = AcquireComet(startPos, color);
+            });
+
+            float progress = 0f;
+            seq.Append(DOTween.To(() => progress, p =>
+            {
+                progress = p;
+                if (comet == null || comet.Root == null)
+                {
+                    return;
+                }
+
+                float inv = 1f - p;
+                Vector3 pos = (inv * inv * startPos) + (2f * inv * p * controlPos) + (p * p * endPos);
+                comet.Root.position = pos;
+
+                // Phồng nhẹ giữa quỹ đạo rồi gom gọn ngay khi chạm ô tray.
+                float arcPulse = 0.78f + (Mathf.Sin(p * Mathf.PI) * 0.45f);
+                comet.Core.localScale = Vector3.one * arcPulse;
+            }, 1f, flightDuration).SetEase(Ease.InOutQuad));
+
+            seq.AppendCallback(() =>
+            {
+                _slotInFlight[slotIndex] = false;
+                _slotArrivalSequences[slotIndex] = null;
+
+                if (comet != null)
+                {
+                    FinishCometFlight(comet);
+                    comet = null;
+                }
+
+                if (_tray == null || !IsValidSlot(slotIndex))
+                {
+                    return;
+                }
+
+                TraySlot liveSlot = _tray.Slots[slotIndex];
+                if (!liveSlot.IsOccupied)
+                {
+                    return;
+                }
+
+                Color liveColor = ResolvePaletteColor(liveSlot.Color);
+                bool showHead = ShouldShowTrayHead(slotIndex, liveSlot.Color);
+                _lastShown[slotIndex] = liveSlot.Shown;
+                _slotViews[slotIndex].PlayArrive(liveColor, liveSlot.Shown, showHead);
+                _slotViews[slotIndex].SetMouthOpen(keepHeadOpenInTray);
+            });
+
+            seq.OnKill(() =>
+            {
+                if (_slotArrivalSequences[slotIndex] == seq)
+                {
+                    _slotArrivalSequences[slotIndex] = null;
+                }
+
+                _slotInFlight[slotIndex] = false;
+                if (comet != null)
+                {
+                    ReleaseCometImmediate(comet);
+                    comet = null;
+                }
+            });
+
+            _slotArrivalSequences[slotIndex] = seq;
+        }
+
+        private void CancelSlotArrival(int slotIndex)
+        {
+            if (slotIndex < 0 || slotIndex >= _slotArrivalSequences.Length)
+            {
+                return;
+            }
+
+            _slotInFlight[slotIndex] = false;
+            if (_slotArrivalSequences[slotIndex] != null)
+            {
+                Sequence s = _slotArrivalSequences[slotIndex];
+                _slotArrivalSequences[slotIndex] = null;
+                s.Kill();
+            }
+        }
+
+        private void CancelAllCometArrivals()
+        {
+            _hasPendingArrival = false;
+            for (int i = 0; i < _slotArrivalSequences.Length; i++)
+            {
+                CancelSlotArrival(i);
+            }
+
+            for (int i = 0; i < _cometPool.Count; i++)
+            {
+                ReleaseCometImmediate(_cometPool[i]);
+            }
+        }
+
+        private void EnsureCometAssets()
+        {
+            if (_cometCoreMesh == null)
+            {
+                _cometCoreMesh = ProceduralMeshes.RoundedBox(Vector3.one * 0.34f, 0.17f, 4, bottomFace: true);
+                _cometCoreMesh.name = "TrayCometCoreMesh";
+            }
+
+            if (_cometHaloMesh == null)
+            {
+                _cometHaloMesh = ProceduralMeshes.Disc(0.46f, 20, 0f);
+                _cometHaloMesh.name = "TrayCometHaloMesh";
+            }
+
+            if (_cometCoreMaterial == null)
+            {
+                Shader shader = Shader.Find("Universal Render Pipeline/Particles/Unlit")
+                    ?? Shader.Find("Universal Render Pipeline/Unlit")
+                    ?? Shader.Find("Sprites/Default");
+                _cometCoreMaterial = new Material(shader) { name = "TrayCometCoreMat" };
+                ConfigureTransparentUnlit(_cometCoreMaterial, additive: false, queueOffset: 30);
+            }
+
+            if (_cometTrailMaterial == null)
+            {
+                Shader shader = Shader.Find("Universal Render Pipeline/Particles/Unlit")
+                    ?? Shader.Find("Sprites/Default")
+                    ?? Shader.Find("Universal Render Pipeline/Unlit");
+                _cometTrailMaterial = new Material(shader) { name = "TrayCometTrailMat" };
+                ConfigureTransparentUnlit(_cometTrailMaterial, additive: true, queueOffset: 28);
+            }
+
+            if (_cometPropBlock == null)
+            {
+                _cometPropBlock = new MaterialPropertyBlock();
+            }
+        }
+
+        private static void ConfigureTransparentUnlit(Material mat, bool additive, int queueOffset)
+        {
+            if (mat.HasProperty("_Surface"))
+            {
+                mat.SetFloat("_Surface", 1f);
+            }
+
+            if (mat.HasProperty("_Blend"))
+            {
+                mat.SetFloat("_Blend", additive ? 2f : 0f);
+            }
+
+            if (mat.HasProperty("_SrcBlend"))
+            {
+                mat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            }
+
+            if (mat.HasProperty("_DstBlend"))
+            {
+                mat.SetFloat("_DstBlend", (float)(additive
+                    ? UnityEngine.Rendering.BlendMode.One
+                    : UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha));
+            }
+
+            if (mat.HasProperty("_ZWrite"))
+            {
+                mat.SetFloat("_ZWrite", 0f);
+            }
+
+            mat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent + queueOffset;
+        }
+
+        private ArrivalComet AcquireComet(Vector3 startPos, Color color)
+        {
+            EnsureCometAssets();
+
+            ArrivalComet comet = null;
+            for (int i = 0; i < _cometPool.Count; i++)
+            {
+                if (!_cometPool[i].InUse)
+                {
+                    comet = _cometPool[i];
+                    break;
+                }
+            }
+
+            if (comet == null)
+            {
+                comet = CreateCometInstance();
+                _cometPool.Add(comet);
+            }
+
+            comet.InUse = true;
+            if (comet.Sequence != null)
+            {
+                comet.Sequence.Kill();
+                comet.Sequence = null;
+            }
+
+            comet.Root.position = startPos;
+            comet.Root.gameObject.SetActive(true);
+            comet.Core.gameObject.SetActive(true);
+            comet.Core.localScale = Vector3.one * 0.78f;
+
+            Color coreBright = Color.Lerp(color, Color.white, 0.45f);
+            coreBright.a = 1f;
+            SetRendererColor(comet.CoreRenderer, coreBright);
+
+            Color haloColor = Color.Lerp(color, Color.white, 0.25f);
+            haloColor.a = 0.42f;
+            SetRendererColor(comet.HaloRenderer, haloColor);
+
+            TrailRenderer trail = comet.Trail;
+            trail.Clear();
+            trail.emitting = true;
+            Gradient grad = new Gradient();
+            grad.SetKeys(
+                new[]
+                {
+                    new GradientColorKey(Color.Lerp(color, Color.white, 0.55f), 0f),
+                    new GradientColorKey(color, 0.45f),
+                    new GradientColorKey(color, 1f),
+                },
+                new[]
+                {
+                    new GradientAlphaKey(0.95f, 0f),
+                    new GradientAlphaKey(0.55f, 0.55f),
+                    new GradientAlphaKey(0f, 1f),
+                });
+            trail.colorGradient = grad;
+
+            return comet;
+        }
+
+        private ArrivalComet CreateCometInstance()
+        {
+            GameObject rootObj = new GameObject("TrayArrivalComet");
+            rootObj.transform.SetParent(transform, false);
+
+            GameObject coreObj = new GameObject("Core");
+            coreObj.transform.SetParent(rootObj.transform, false);
+            coreObj.AddComponent<MeshFilter>().sharedMesh = _cometCoreMesh;
+            MeshRenderer coreRenderer = coreObj.AddComponent<MeshRenderer>();
+            coreRenderer.sharedMaterial = _cometCoreMaterial;
+            coreRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            coreRenderer.receiveShadows = false;
+
+            GameObject haloObj = new GameObject("Halo");
+            haloObj.transform.SetParent(coreObj.transform, false);
+            haloObj.transform.localPosition = new Vector3(0f, -0.02f, 0f);
+            haloObj.AddComponent<MeshFilter>().sharedMesh = _cometHaloMesh;
+            MeshRenderer haloRenderer = haloObj.AddComponent<MeshRenderer>();
+            haloRenderer.sharedMaterial = _cometTrailMaterial;
+            haloRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            haloRenderer.receiveShadows = false;
+
+            TrailRenderer trail = rootObj.AddComponent<TrailRenderer>();
+            trail.sharedMaterial = _cometTrailMaterial;
+            trail.time = CometTrailTime;
+            trail.minVertexDistance = 0.04f;
+            trail.alignment = LineAlignment.View;
+            trail.numCapVertices = 4;
+            trail.numCornerVertices = 4;
+            trail.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            trail.receiveShadows = false;
+            AnimationCurve widthCurve = new AnimationCurve(
+                new Keyframe(0f, 0.30f),
+                new Keyframe(0.55f, 0.16f),
+                new Keyframe(1f, 0.01f));
+            trail.widthCurve = widthCurve;
+
+            rootObj.SetActive(false);
+            return new ArrivalComet
+            {
+                Root = rootObj.transform,
+                Core = coreObj.transform,
+                CoreRenderer = coreRenderer,
+                HaloRenderer = haloRenderer,
+                Trail = trail,
+                InUse = false,
+            };
+        }
+
+        private void FinishCometFlight(ArrivalComet comet)
+        {
+            if (comet == null || comet.Root == null)
+            {
+                return;
+            }
+
+            comet.Core.gameObject.SetActive(false);
+            comet.Trail.emitting = false;
+
+            // Giữ đối tượng thêm đúng CometTrailTime để đuôi sáng tắt mượt tự nhiên rồi mới trả về pool.
+            Sequence cleanup = DOTween.Sequence().SetLink(gameObject);
+            cleanup.AppendInterval(CometTrailTime + 0.03f);
+            cleanup.OnComplete(() => ReleaseCometImmediate(comet));
+            comet.Sequence = cleanup;
+        }
+
+        private static void ReleaseCometImmediate(ArrivalComet comet)
+        {
+            if (comet == null)
+            {
+                return;
+            }
+
+            if (comet.Sequence != null)
+            {
+                Sequence s = comet.Sequence;
+                comet.Sequence = null;
+                s.Kill();
+            }
+
+            comet.InUse = false;
+            if (comet.Trail != null)
+            {
+                comet.Trail.emitting = false;
+                comet.Trail.Clear();
+            }
+
+            if (comet.Root != null)
+            {
+                comet.Root.gameObject.SetActive(false);
+            }
+        }
+
+        private void SetRendererColor(Renderer targetRenderer, Color color)
+        {
+            if (targetRenderer == null)
+            {
+                return;
+            }
+
+            targetRenderer.GetPropertyBlock(_cometPropBlock);
+            _cometPropBlock.SetColor("_BaseColor", color);
+            _cometPropBlock.SetColor("_Color", color);
+            targetRenderer.SetPropertyBlock(_cometPropBlock);
         }
 
         private void Unsubscribe()

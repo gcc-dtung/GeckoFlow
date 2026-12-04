@@ -25,14 +25,21 @@ namespace GeckoGo.Features.Gameplay
         [SerializeField] private Button levelButton;
         [SerializeField] private Button restartButton;
         [SerializeField] private Button homeButton;
+        [SerializeField] private Button speedButton;
+        [SerializeField] private Image speedButtonImage;
+        [SerializeField] private Sprite speedOffSprite;
+        [SerializeField] private Sprite speedOnSprite;
+        [SerializeField] private TextMeshProUGUI speedLabel;
 
         private GameplayController _controller;
         private IMenuPopups _popups;
         private Tween _progressTween;
+        private Tween _speedPunchTween;
         private int _lastPercent = -1;
         private bool _levelBound;
         private bool _restartBound;
         private bool _homeBound;
+        private bool _speedBound;
 
         /// <summary>Phát ra khi người chơi bấm nút về Home trên HUD (giữ tương thích khi còn gán <c>homeButton</c>).</summary>
         public event Action HomeClicked;
@@ -81,8 +88,10 @@ namespace GeckoGo.Features.Gameplay
             }
 
             _controller.LevelStarted += OnLevelStarted;
+            _controller.Speed2xChanged += OnSpeed2xChanged;
             RefreshLevelText(_controller.CurrentLevelIndex);
             RefreshProgress(force: true);
+            RefreshSpeedButton(_controller.IsSpeed2x, animate: false);
         }
 
         private void Awake()
@@ -111,11 +120,15 @@ namespace GeckoGo.Features.Gameplay
         private void OnDisable()
         {
             KillProgressTween();
+            _speedPunchTween?.Kill();
+            _speedPunchTween = null;
         }
 
         private void OnDestroy()
         {
             KillProgressTween();
+            _speedPunchTween?.Kill();
+            _speedPunchTween = null;
             UnsubscribeController();
             UnbindButtons();
         }
@@ -124,6 +137,57 @@ namespace GeckoGo.Features.Gameplay
         {
             RefreshLevelText(levelIndex);
             RefreshProgress(force: true);
+            if (_controller != null)
+            {
+                RefreshSpeedButton(_controller.IsSpeed2x, animate: false);
+            }
+        }
+
+        private void OnSpeedButtonClicked()
+        {
+            if (_controller == null)
+            {
+                return;
+            }
+
+            _controller.ToggleSpeed2x();
+        }
+
+        private void OnSpeed2xChanged(bool is2x)
+        {
+            RefreshSpeedButton(is2x, animate: true);
+        }
+
+        private void RefreshSpeedButton(bool is2x, bool animate)
+        {
+            if (speedButtonImage != null)
+            {
+                Sprite target = is2x ? speedOnSprite : speedOffSprite;
+                if (target != null)
+                {
+                    speedButtonImage.sprite = target;
+                }
+                else
+                {
+                    speedButtonImage.color = is2x
+                        ? new Color32(0x3E, 0xE0, 0x5C, 0xFF)
+                        : new Color32(0x72, 0x78, 0xB2, 0xFF);
+                }
+            }
+
+            if (speedLabel != null)
+            {
+                speedLabel.SetText("2x");
+            }
+
+            if (animate && speedButton != null && Application.isPlaying && gameObject.activeInHierarchy)
+            {
+                _speedPunchTween?.Kill();
+                speedButton.transform.localScale = Vector3.one;
+                _speedPunchTween = speedButton.transform.DOPunchScale(Vector3.one * 0.12f, 0.2f, 4, 0.5f)
+                    .SetUpdate(true)
+                    .SetLink(gameObject);
+            }
         }
 
         private void OnLevelPillClicked()
@@ -229,6 +293,12 @@ namespace GeckoGo.Features.Gameplay
                 homeButton.onClick.AddListener(OnHomeClicked);
                 _homeBound = true;
             }
+
+            if (!_speedBound && speedButton != null)
+            {
+                speedButton.onClick.AddListener(OnSpeedButtonClicked);
+                _speedBound = true;
+            }
         }
 
         private void UnbindButtons()
@@ -250,6 +320,12 @@ namespace GeckoGo.Features.Gameplay
                 homeButton.onClick.RemoveListener(OnHomeClicked);
                 _homeBound = false;
             }
+
+            if (_speedBound && speedButton != null)
+            {
+                speedButton.onClick.RemoveListener(OnSpeedButtonClicked);
+                _speedBound = false;
+            }
         }
 
         private void UnsubscribeController()
@@ -260,6 +336,7 @@ namespace GeckoGo.Features.Gameplay
             }
 
             _controller.LevelStarted -= OnLevelStarted;
+            _controller.Speed2xChanged -= OnSpeed2xChanged;
             _controller = null;
         }
 

@@ -12,9 +12,63 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2608f2ef5da261b4ab9420ee585c011b, type: 3}
   m_Name: AudioDatabase
   m_EditorClassIdentifier: 
-  music: {fileID: 0}
-  musicVolume: 0.5
+  music: {fileID: 8300000, guid: 2bf36a83002830f48aa512fa9fcb99ff, type: 3}
+  musicVolume: 0.45
   sounds:
+  - id: 1
+    clips:
+    - {fileID: 8300000, guid: f7c2127f2b34f6447a2d28ea4c54db6a, type: 3}
+    volume: 0.8
+    pitch: {x: 0.97, y: 1.05}
+    cooldown: 0.05
+  - id: 2
+    clips:
+    - {fileID: 8300000, guid: daa739c3eeb0959468d875219a766ae8, type: 3}
+    volume: 0.7
+    pitch: {x: 0.97, y: 1.05}
+    cooldown: 0.1
+  - id: 3
+    clips:
+    - {fileID: 8300000, guid: c53813658ae1ea64e9e5d0a376a7b17f, type: 3}
+    volume: 0.6
+    pitch: {x: 0.97, y: 1.05}
+    cooldown: 0.1
+  - id: 4
+    clips:
+    - {fileID: 8300000, guid: 648faef25dbdadd49aafc6b6fad73a27, type: 3}
+    volume: 0.9
+    pitch: {x: 1, y: 1}
+    cooldown: 0.3
+  - id: 5
+    clips:
+    - {fileID: 8300000, guid: 78bdcb7a6dd67614cbfa5c87868e39ad, type: 3}
+    volume: 0.8
+    pitch: {x: 0.97, y: 1.1}
+    cooldown: 0.1
+  - id: 10
+    clips:
+    - {fileID: 8300000, guid: 6b87ab2931eca714589b746169b08b35, type: 3}
+    volume: 0.8
+    pitch: {x: 1, y: 1}
+    cooldown: 0.3
+  - id: 11
+    clips:
+    - {fileID: 8300000, guid: 0f2bfda5e009f294285925267eed3ddc, type: 3}
+    volume: 1
+    pitch: {x: 1, y: 1}
+    cooldown: 0.5
+  - id: 12
+    clips:
+    - {fileID: 8300000, guid: 1c40bd99312bd8a4386b05913d0c7260, type: 3}
+    volume: 1
+    pitch: {x: 1, y: 1}
+    cooldown: 0.5
+  - id: 13
+    clips:
+    - {fileID: 8300000, guid: a7d3c3d61f45f5d4ca7173d0988676d7, type: 3}
+    volume: 0.9
+    pitch: {x: 1, y: 1}
+    cooldown: 0.05
   - id: 14
     clips:
     - {fileID: 8300000, guid: 8a349dbd5960713458ee505be2e7d363, type: 3}
@@ -33,3 +87,81 @@ MonoBehaviour:
     volume: 0.85
     pitch: {x: 0.94, y: 1.08}
     cooldown: 0.06
+  - id: 17
+    clips:
+    - {fileID: 8300000, guid: 22e9f982b8d817240aa9871915439f23, type: 3}
+    volume: 0.6
+    pitch: {x: 0.95, y: 1.08}
+    cooldown: 0.08
+  - id: 18
+    clips:
+    - {fileID: 8300000, guid: ba12c980889670e4e96547779079745f, type: 3}
+    volume: 0.45
+    pitch: {x: 0.99, y: 1.01}
+    cooldown: 0.03
+  - id: 19
+    clips:
+    - {fileID: 8300000, guid: 326446226bae23e449237e3bdbd63dd2, type: 3}
+    volume: 1
+    pitch: {x: 0.97, y: 1.04}
+    cooldown: 0.12
+  - id: 20
+    clips:
+    - {fileID: 8300000, guid: 2101ee47a13d148469737cae1a1a32d4, type: 3}
+    volume: 0.8
+    pitch: {x: 0.95, y: 1.08}
+    cooldown: 0.05
+  - id: 21
+    clips:
+    - {fileID: 8300000, guid: a0e52ae6e39e2864c92a99577a579296, type: 3}
+    volume: 0.9
+    pitch: {x: 0.95, y: 1.08}
+    cooldown: 0.05
+  - id: 22
+    clips:
+    - {fileID: 8300000, guid: f7c2127f2b34f6447a2d28ea4c54db6a, type: 3}
+    volume: 0.5
+    pitch: {x: 0.97, y: 1.03}
+    cooldown: 0.045
+  - id: 23
+    clips:
+    - {fileID: 8300000, guid: bd204cd84cace4641b29f2a80cf07fd8, type: 3}
+    volume: 0.9
+    pitch: {x: 0.97, y: 1.05}
+    cooldown: 0.1
+  - id: 24
+    clips:
+    - {fileID: 8300000, guid: 2513f8e760deb2c49bd2f487dbf1acc8, type: 3}
+    volume: 1
+    pitch: {x: 0.97, y: 1.05}
+    cooldown: 0.1
+  - id: 25
+    clips:
+    - {fileID: 8300000, guid: 22e9f982b8d817240aa9871915439f23, type: 3}
+    volume: 0.8
+    pitch: {x: 0.78, y: 0.9}
+    cooldown: 0.08
+  - id: 26
+    clips:
+    - {fileID: 8300000, guid: 2101ee47a13d148469737cae1a1a32d4, type: 3}
+    volume: 0.9
+    pitch: {x: 0.7, y: 0.85}
+    cooldown: 0.08
+  - id: 27
+    clips:
+    - {fileID: 8300000, guid: a7d3c3d61f45f5d4ca7173d0988676d7, type: 3}
+    volume: 0.9
+    pitch: {x: 0.95, y: 1.08}
+    cooldown: 0.08
+  - id: 28
+    clips:
+    - {fileID: 8300000, guid: 1a32bbccd84876a45ad7e9882d118e63, type: 3}
+    volume: 0.9
+    pitch: {x: 0.97, y: 1.05}
+    cooldown: 0.1
+  - id: 29
+    clips:
+    - {fileID: 8300000, guid: 091f79c8af3355d46bfdb02f24a679f0, type: 3}
+    volume: 0.9
+    pitch: {x: 1, y: 1}
+    cooldown: 0.5

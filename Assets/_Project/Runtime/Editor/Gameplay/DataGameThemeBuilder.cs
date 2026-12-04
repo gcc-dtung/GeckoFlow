@@ -57,11 +57,10 @@ namespace GeckoGo.Features.Gameplay
 
         public static void ApplyPictureStyle(PictureView picture)
         {
-            var chibiMesh = AssetDatabase.LoadAssetAtPath<Mesh>("Assets/_Project/Source/Art/InGame/Meshes/DataGame/SM_PixelChibi.asset");
-            if (chibiMesh == null) chibiMesh = ArtMeshBaker.BakePixelChibi();
+            var blockMesh = AssetDatabase.LoadAssetAtPath<Mesh>("Assets/_Project/Source/Art/InGame/Meshes/DataGame/PixelBlockSource.asset");
 
             var so = new SerializedObject(picture);
-            if (chibiMesh != null) so.FindProperty("pixelMesh").objectReferenceValue = chibiMesh;
+            if (blockMesh != null) so.FindProperty("pixelMesh").objectReferenceValue = blockMesh;
             so.FindProperty("seamlessPixels").boolValue = true;
             so.FindProperty("slimPictureFrame").boolValue = true;
             so.FindProperty("frameBorder").floatValue = 0.105f;
@@ -107,17 +106,17 @@ namespace GeckoGo.Features.Gameplay
                 pixel.SetColor("_BaseColor", Color.white);
                 pixel.SetFloat("_TopBrightness", 1.06f);
                 pixel.SetFloat("_SideShade", 0.80f);
-                pixel.SetFloat("_GridSeamStrength", 0.14f);
+                pixel.SetFloat("_GridSeamStrength", 0f);
                 pixel.SetFloat("_GridSeamWidth", 0.055f);
                 pixel.SetColor("_SpecColor", new Color(1f, 1f, 1f, 0.42f));
                 pixel.SetFloat("_Gloss", 36f);
-                pixel.SetFloat("_TopSheen", 0.14f);
+                pixel.SetFloat("_TopSheen", 0f);
                 pixel.SetColor("_RimColor", new Color(1f, 1f, 1f, 0.12f));
                 pixel.SetFloat("_RimPower", 3f);
                 pixel.SetColor("_EyeColor", new Color(0.10f, 0.08f, 0.16f, 1f));
                 pixel.SetColor("_EyeHighlight", new Color(1f, 1f, 1f, 0.92f));
-                pixel.SetFloat("_ShowFace", 1f);
-                pixel.SetFloat("_BottomAO", 0.30f);
+                pixel.SetFloat("_ShowFace", 0f);
+                pixel.SetFloat("_BottomAO", 0f);
                 EditorUtility.SetDirty(pixel);
             }
             EditorUtility.SetDirty(frame);

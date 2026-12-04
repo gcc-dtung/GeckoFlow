@@ -176,6 +176,8 @@ namespace GeckoGo.Features.Gameplay
 
         [Header("Frame")]
         [SerializeField] private bool slimPictureFrame = true;
+        [Tooltip("Dựng tường chữ U bao kín 3 cạnh Trái - Trên - Phải áp sát lưới tranh và mở đáy cho rắn bò vào.")]
+        [SerializeField] private bool openBottomWall = true;
 
         [Header("Shadow")]
         [Tooltip("Quad nằm ngang trên mặt phẳng XZ hiển thị bóng đổ mềm dưới khung tranh (để trống nếu không dùng).")]
@@ -208,12 +210,14 @@ namespace GeckoGo.Features.Gameplay
         private Mesh _backPlateMesh;
         private readonly List<MeshFilter> _wallPool = new List<MeshFilter>();
         private readonly List<Vector3> _vertices = new List<Vector3>();
+        private readonly List<Vector3> _baseVertices = new List<Vector3>();
         private readonly List<Vector3> _normals = new List<Vector3>();
         private readonly List<Vector2> _uvs = new List<Vector2>();
         private readonly List<Color> _colors = new List<Color>();
         private readonly List<Color> _baseColors = new List<Color>();
         private readonly List<int> _triangles = new List<int>();
         private readonly List<Cell> _highlightCells = new List<Cell>();
+        private readonly List<Cell> _standUpCells = new List<Cell>();
         private int[] _pixelVertexStart = new int[0];
         private int _vertsPerPixel = FallbackVertsPerPixel;
         private int _indicesPerPixel = FallbackIndicesPerPixel;
@@ -222,6 +226,9 @@ namespace GeckoGo.Features.Gameplay
         private int _highlightColorIndex = -1;
         private float _highlightBlend;
         private Tween _highlightTween;
+        private int _standUpColorIndex = -1;
+        private float _standUpAmount;
+        private Tween _standUpTween;
         private int _eatBurstFrame = -1;
         private int _eatBurstEmittedThisFrame;
         private bool _clearConfettiPlayed;
@@ -251,6 +258,7 @@ namespace GeckoGo.Features.Gameplay
         public void Init(PictureModel picture, Color[] palette, GameplayLayout layout, BoardView wallSource = null)
         {
             ClearHighlightState(restoreMeshColors: false);
+            ClearStandUpState(restoreVertices: false);
             Unsubscribe();
 
             _picture = picture;
@@ -303,6 +311,213 @@ namespace GeckoGo.Features.Gameplay
         }
 
         /// <summary>
+        /// Khi người chơi giữ vào một con rắn màu <paramref name="colorIndex"/>: toàn bộ các khối pixel cùng màu trên tranh
+        /// sẽ bật đứng dậy nhô cao (kèm nảy nhẹ OutBack); truyền <c>-1</c> khi thả tay để ngồi xuống lại.
+        /// </summary>
+        public void SetStandUpColor(int colorIndex)
+        {
+            if (_picture == null || _mesh == null || colorIndex < 0)
+            {
+                if (_standUpColorIndex < 0)
+                {
+                    return;
+                }
+
+                KillStandUpTween();
+                if (!Application.isPlaying || !gameObject.activeInHierarchy)
+                {
+                    ClearStandUpState(restoreVertices: true);
+                    return;
+                }
+
+                Tween down = null;
+                down = DOTween.To(() => _standUpAmount, ApplyStandUp, 0f, 0.14f)
+                    .SetEase(Ease.OutQuad)
+                    .SetLink(gameObject)
+                    .OnComplete(() =>
+                    {
+                        RestoreStandUpVertices();
+                        _standUpColorIndex = -1;
+                        _standUpAmount = 0f;
+                        _standUpCells.Clear();
+                    })
+                    .OnKill(() =>
+                    {
+                        if (_standUpTween == down)
+                        {
+                            _standUpTween = null;
+                        }
+                    });
+                _standUpTween = down;
+                return;
+            }
+
+            if (_standUpColorIndex == colorIndex && _standUpAmount > 0.01f)
+            {
+                return;
+            }
+
+            KillStandUpTween();
+            if (_standUpColorIndex >= 0 && _standUpColorIndex != colorIndex)
+            {
+                RestoreStandUpVertices();
+            }
+
+            _standUpColorIndex = colorIndex;
+            CollectColorCells(_standUpColorIndex, _standUpCells);
+            if (_standUpCells.Count == 0)
+            {
+                return;
+            }
+
+            if (!Application.isPlaying || !gameObject.activeInHierarchy)
+            {
+                ApplyStandUp(1f);
+                return;
+            }
+
+            _standUpAmount = 0f;
+            Tween up = null;
+            up = DOTween.To(() => _standUpAmount, ApplyStandUp, 1f, 0.18f)
+                .SetEase(Ease.OutBack)
+                .SetLink(gameObject)
+                .OnKill(() =>
+                {
+                    if (_standUpTween == up)
+                    {
+                        _standUpTween = null;
+                    }
+                });
+            _standUpTween = up;
+        }
+
+        private void CollectColorCells(int colorIndex, List<Cell> target)
+        {
+            target.Clear();
+            if (_picture == null || colorIndex < 0)
+            {
+                return;
+            }
+
+            int h = _picture.Height;
+            int w = _picture.Width;
+            for (int r = 0; r < h; r++)
+            {
+                for (int c = 0; c < w; c++)
+                {
+                    if (_picture.ColorAt(r, c) == colorIndex)
+                    {
+                        target.Add(new Cell(r, c));
+                    }
+                }
+            }
+        }
+
+        private void ApplyStandUp(float amount)
+        {
+            _standUpAmount = amount;
+            if (_picture == null || _standUpCells.Count == 0 || _baseVertices.Count != _vertices.Count)
+            {
+                return;
+            }
+
+            float liftY = amount * (_fit.PixelSize * 0.46f);
+            float scaleY = 1f + (amount * 0.28f);
+            int width = _picture.Width;
+
+            for (int cIdx = 0; cIdx < _standUpCells.Count; cIdx++)
+            {
+                Cell cell = _standUpCells[cIdx];
+                int idx = (cell.R * width) + cell.C;
+                if (idx < 0 || idx >= _pixelVertexStart.Length)
+                {
+                    continue;
+                }
+
+                int vertStart = _pixelVertexStart[idx];
+                if (vertStart < 0 || vertStart + _vertsPerPixel > _vertices.Count)
+                {
+                    continue;
+                }
+
+                for (int i = 0; i < _vertsPerPixel; i++)
+                {
+                    Vector3 bv = _baseVertices[vertStart + i];
+                    float localY = bv.y - PixelBottomY;
+                    _vertices[vertStart + i] = new Vector3(bv.x, PixelBottomY + (localY * scaleY) + liftY, bv.z);
+                }
+            }
+
+            _verticesDirty = true;
+        }
+
+        private void RestoreStandUpVertices()
+        {
+            if (_picture == null || _standUpCells.Count == 0 || _baseVertices.Count != _vertices.Count)
+            {
+                return;
+            }
+
+            int width = _picture.Width;
+            for (int cIdx = 0; cIdx < _standUpCells.Count; cIdx++)
+            {
+                Cell cell = _standUpCells[cIdx];
+                int idx = (cell.R * width) + cell.C;
+                if (idx < 0 || idx >= _pixelVertexStart.Length)
+                {
+                    continue;
+                }
+
+                int vertStart = _pixelVertexStart[idx];
+                if (vertStart < 0 || vertStart + _vertsPerPixel > _vertices.Count)
+                {
+                    continue;
+                }
+
+                for (int i = 0; i < _vertsPerPixel; i++)
+                {
+                    _vertices[vertStart + i] = _baseVertices[vertStart + i];
+                }
+            }
+
+            _verticesDirty = true;
+        }
+
+        private void ClearStandUpState(bool restoreVertices)
+        {
+            KillStandUpTween();
+            if (restoreVertices && _standUpColorIndex >= 0)
+            {
+                RestoreStandUpVertices();
+            }
+
+            _standUpColorIndex = -1;
+            _standUpAmount = 0f;
+            _standUpCells.Clear();
+        }
+
+        private void KillStandUpTween()
+        {
+            _standUpTween?.Kill();
+            _standUpTween = null;
+        }
+
+        private void CopyBaseVertices()
+        {
+            _baseVertices.Clear();
+            int count = _vertices.Count;
+            if (_baseVertices.Capacity < count)
+            {
+                _baseVertices.Capacity = count;
+            }
+
+            for (int i = 0; i < count; i++)
+            {
+                _baseVertices.Add(_vertices[i]);
+            }
+        }
+
+        /// <summary>
         /// Chuyển tọa độ ô (r, c) sang tọa độ thế giới 3D ở độ cao mặt pixel.
         /// Hoạt động cho <c>r</c> trong <c>0..Height</c> (với <c>r == Height</c> là hàng hành lang dưới tranh).
         /// </summary>
@@ -334,11 +549,13 @@ namespace GeckoGo.Features.Gameplay
         private void OnDisable()
         {
             ClearHighlightState(restoreMeshColors: true);
+            ClearStandUpState(restoreVertices: true);
         }
 
         private void OnDestroy()
         {
             ClearHighlightState(restoreMeshColors: false);
+            ClearStandUpState(restoreVertices: false);
             Unsubscribe();
             DestroyMesh();
         }
@@ -383,6 +600,10 @@ namespace GeckoGo.Features.Gameplay
             for (int i = 0; i < _vertsPerPixel; i++)
             {
                 _vertices[vertStart + i] = collapsedPos;
+                if (vertStart + i < _baseVertices.Count)
+                {
+                    _baseVertices[vertStart + i] = collapsedPos;
+                }
             }
 
             _verticesDirty = true;
@@ -513,10 +734,17 @@ namespace GeckoGo.Features.Gameplay
                 : IndexFormat.UInt16;
 
             CopyBaseColors();
+            CopyBaseVertices();
             if (_highlightColorIndex >= 0)
             {
                 _picture.GetExposed(_highlightColorIndex, _highlightCells);
                 ApplyHighlightBlend(_highlightBlend);
+            }
+
+            if (_standUpColorIndex >= 0)
+            {
+                CollectColorCells(_standUpColorIndex, _standUpCells);
+                ApplyStandUp(_standUpAmount);
             }
 
             if (_vertices.Count > 0)
@@ -536,18 +764,31 @@ namespace GeckoGo.Features.Gameplay
         {
             float safeFrameBorder = frameBorder > 0f ? frameBorder : 0f;
             float safeInnerBorder = innerBorder > 0f ? innerBorder : 0f;
+            float baseY = backPlateMeshFilter != null ? BackPlateY : 0f;
+
+            if (openBottomWall && _picture != null && _fit.PixelSize > 0f)
+            {
+                PlaceOpenBottomWall(safeFrameBorder, baseY);
+                return;
+            }
+
             float frameHeight = slimPictureFrame ? Mathf.Max(FrameHeight, SurfaceY + 0.03f) : FrameHeight;
             Rect panelRect = pictureRect;
             if (slimPictureFrame)
             {
-                // Bù khoảng hở trên (+Z) theo chiều cao khối 3D và chừa khoảng tối gọn gàng phía dưới hàng chân mà không chạm khay.
-                float topClearance = Mathf.Max(0f, (SurfaceY - FrameHeight) * 0.5f) + 0.04f;
-                float bottomClearance = Mathf.Max(0.12f, _fit.PixelSize * 0.45f);
-                panelRect = Rect.MinMaxRect(
-                    panelRect.xMin,
-                    panelRect.yMin - bottomClearance,
-                    panelRect.xMax,
-                    panelRect.yMax + topClearance);
+                // Chỉ bù khoảng hở dọc (+Z/-Z) khi camera nghiêng làm mặt trên khối 3D dịch chiếu trên màn hình.
+                float pitch = _layout != null ? _layout.CameraPitch : 90f;
+                float cosPitch = Mathf.Cos(pitch * Mathf.Deg2Rad);
+                if (cosPitch > 0.01f)
+                {
+                    float topClearance = Mathf.Max(0f, (SurfaceY - FrameHeight) * cosPitch) + 0.04f;
+                    float bottomClearance = Mathf.Max(0.12f, _fit.PixelSize * 0.45f) * cosPitch;
+                    panelRect = Rect.MinMaxRect(
+                        panelRect.xMin,
+                        panelRect.yMin - bottomClearance,
+                        panelRect.xMax,
+                        panelRect.yMax + topClearance);
+                }
             }
 
             float inset = safeInnerBorder * 0.5f;
@@ -555,7 +796,6 @@ namespace GeckoGo.Features.Gameplay
             Rect opening = Rect.MinMaxRect(
                 panelRect.xMin + inset, panelRect.yMin + inset,
                 panelRect.xMax - inset, panelRect.yMax - inset);
-            float baseY = backPlateMeshFilter != null ? BackPlateY : 0f;
             bool useWalls = !slimPictureFrame && _wallSource != null
                 && _wallSource.TryBuildPictureWalls(opening, border, baseY, transform, _wallPool);
             if (!useWalls)
@@ -629,6 +869,81 @@ namespace GeckoGo.Features.Gameplay
                 outerWidth,
                 outerHeight);
             UpdatePictureShadow(outerFrameRect, baseY);
+        }
+
+        private void PlaceOpenBottomWall(float safeFrameBorder, float baseY)
+        {
+            HideWalls();
+            HideShadow();
+
+            const float wallClearance = 0.03f;
+            float bottomCorridorHeight = PictureModel.BottomCorridorRows * _fit.PixelSize;
+            float innerMinX = _fit.OriginX - wallClearance;
+            float innerMaxX = _fit.OriginX + _fit.GridWidth + wallClearance;
+            float innerMaxZ = _fit.OriginZ + wallClearance;
+            float innerMinZ = _fit.OriginZ - _fit.GridHeight - bottomCorridorHeight;
+
+            Rect innerRect = Rect.MinMaxRect(innerMinX, innerMinZ, innerMaxX, innerMaxZ);
+
+            // Phủ tường cổng vòm kín hết 2 bên trái/phải và đỉnh màn hình (phía sau HUD) giống Pixelora Flow.
+            float ortho = _layout != null && _layout.Current.OrthoSize > 0.1f ? _layout.Current.OrthoSize : 14f;
+            float aspect = _layout != null && _layout.GameplayCamera != null && _layout.GameplayCamera.aspect > 0.1f
+                ? _layout.GameplayCamera.aspect
+                : (LayoutMath.DesignWidth / LayoutMath.DesignHeight);
+            float screenHalfW = ortho * Mathf.Max(aspect, 1f);
+            float sideWidth = Mathf.Max(2.5f, (screenHalfW + 2f) - (innerRect.width * 0.5f));
+            float topHeight = Mathf.Max(3.5f, (ortho + 2f) - innerRect.yMax);
+
+            float wallHeight = Mathf.Max(0.32f, SurfaceY + 0.10f);
+            float innerCornerRadius = Mathf.Min(0.14f, _fit.PixelSize * 0.35f);
+            float bottomCornerRadius = Mathf.Min(0.36f, Mathf.Min(sideWidth * 0.45f, innerRect.height * 0.22f));
+
+            Transform frameTransform = frame != null ? frame : frameMeshFilter != null ? frameMeshFilter.transform : null;
+            if (frameTransform != null)
+            {
+                frameTransform.gameObject.SetActive(true);
+            }
+
+            if (frameMeshFilter != null)
+            {
+                EnsureProceduralMesh(ref _frameMesh, frameMeshFilter, "PictureWallPixeloraArchMesh");
+                ProceduralMeshes.FillPixeloraArchWall(
+                    _frameMesh,
+                    new Vector2(innerRect.width, innerRect.height),
+                    sideWidth,
+                    topHeight,
+                    innerCornerRadius,
+                    bottomCornerRadius,
+                    wallHeight,
+                    FrameCornerSegments);
+
+                frameTransform.position = new Vector3(innerRect.center.x, 0f, innerRect.center.y);
+                frameTransform.rotation = Quaternion.identity;
+                frameTransform.localScale = Vector3.one;
+            }
+
+            if (backPlateMeshFilter != null)
+            {
+                EnsureProceduralMesh(ref _backPlateMesh, backPlateMeshFilter, "PictureBackPlateMesh");
+                float tuck = 0.25f;
+                Vector2 plateSize = new Vector2(
+                    innerRect.width + (tuck * 2f),
+                    innerRect.height + tuck);
+                ProceduralMeshes.FillRoundedRectPlate(
+                    _backPlateMesh,
+                    plateSize,
+                    Mathf.Min(SlimBackPlateCornerRadius, innerCornerRadius + tuck),
+                    BackPlateHeight,
+                    BackPlateCornerSegments);
+
+                Transform plateTransform = backPlateMeshFilter.transform;
+                plateTransform.position = new Vector3(
+                    innerRect.center.x,
+                    BackPlateY,
+                    innerRect.center.y + (tuck * 0.5f));
+                plateTransform.rotation = Quaternion.identity;
+                plateTransform.localScale = Vector3.one;
+            }
         }
 
         private void UpdatePictureShadow(Rect outerFrameRect, float baseY)

@@ -1,0 +1,70 @@
+{
+    "id": "cb_025",
+    "name": "ColorBlast #5040",
+    "theme": "ColorBlast",
+    "source": "ColorBlast/Level_5040.bytes",
+    "width": 30,
+    "height": 30,
+    "palette": [
+        {
+            "key": "K",
+            "color": "#2f2f2f"
+        },
+        {
+            "key": "Y",
+            "color": "#d2a626"
+        },
+        {
+            "key": "O",
+            "color": "#ff6200"
+        },
+        {
+            "key": "W",
+            "color": "#cccccc"
+        },
+        {
+            "key": "P",
+            "color": "#c04983"
+        },
+        {
+            "key": "V",
+            "color": "#7829e1"
+        },
+        {
+            "key": "E",
+            "color": "#1d6553"
+        }
+    ],
+    "rows": [
+        "VVVVYYYYYPPYYYYPYYYPYYYYYYYWWW",
+        "PVPVYYYYYYYPYYEYYYYPYYYYYYYWYW",
+        "PVPVYYYYYYYYEEEEEYPYYKKYYYYWYW",
+        "VVVVYYKKYYYYYEEEYYYYKKKKYYYWWW",
+        "VVVYYKKKKYYYPEYEYYYYKKKKYEEWYW",
+        "OVVYYKPKKKYPYYYYPYYKKKPKKYYWWW",
+        "OOVYYKPPKKYYYYYYYPYKKPPKKYYWWW",
+        "OOVYYKPPPKKYYKYKYEYKPPPKKYYYOO",
+        "YYYYKKPPPKKYYKYKYYKKPPPKKYYOPP",
+        "YYYYKKPPPKKKYKYKYYKKPPPKKYYOPO",
+        "YYYYKKKKKKKKKKKKKKKKKKKKKYYOPO",
+        "EYYYKKKOOOOOKKKKKKOOOOOKKKYOPP",
+        "EEYYKKOWWWKKOKKKKOWWWKKOKKYYOO",
+        "YYYYKOWWWKKKKOKKOWWWKKKKOKYYYY",
+        "YYYYKOWWWKKKKOKKOWWWKKKKOKYYYY",
+        "YYYKKOWWWKKKKOKKOWWWKKKKOKKYYY",
+        "EYYKKOWWWKKKKOKKOWWWKKKKOKKYYY",
+        "OYYKKOWWWKKKKOKKOWWWKKKKOKKYOO",
+        "YYYKKKOWWWKKOKOOKOWWWKKOKKKYYY",
+        "YYYKKKKOOOOOKKKKKKOOOOOKKKKYYY",
+        "YKKOOOKKKKKKKKKKKKKKKKKKOOOKKY",
+        "YYYKKKKKKKKKKKKKKKKKKKKKKKKYYY",
+        "YKKOOOKKKKKKKKKKKKKKKKKKOOOKKY",
+        "YYYKKKKKKKKKKKKKKKKKKKKKKKKYYY",
+        "PPYYKKKKKKKKKKKKKKKKKKKKKKYYYY",
+        "YYYYYYYYYYYKKKKKKKKYYYYYYYYEEE",
+        "VVVVVVVYPPYKKKKKKKKKYYVYYYYEEE",
+        "YYVYYYVVYPYKKKKKKKKKYVVVYYYEEY",
+        "VVVVVVYVYYKKKKKKKKKKKYVYYVVEYY",
+        "VYYVVVYVYYKKKKKKKKKKKYYYYVVEEE"
+    ]
+}

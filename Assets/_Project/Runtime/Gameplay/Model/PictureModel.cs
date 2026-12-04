@@ -12,16 +12,16 @@ namespace GeckoGo.Features.Gameplay
         /// <summary>Giá trị biểu thị ô trống hoặc pixel đã bị ăn.</summary>
         public const int Empty = -1;
 
-        /// <summary>Mỗi mép trái và phải có một cột dành cho tắc kè bò.</summary>
-        public const int SideCorridorWidth = 1;
+        /// <summary>Không còn hành lang bên ngoài mép trái/phải — hai bên tranh bị chặn kín bởi tường.</summary>
+        public const int SideCorridorWidth = 0;
 
-        /// <summary>Cột hành lang trái nằm ngay ngoài lưới pixel.</summary>
+        /// <summary>Cột hành lang trái (= 0 vì tường áp sát mép trái tranh).</summary>
         public const int LeftCorridorColumn = -SideCorridorWidth;
 
-        /// <summary>Hàng trên nối hai làn bên. Hàng này nằm ngoài lưới pixel.</summary>
-        public const int TopCorridorRow = -1;
+        /// <summary>Hàng trên cùng được phép đi (= 0 vì tường áp sát mép trên tranh).</summary>
+        public const int TopCorridorRow = 0;
 
-        /// <summary>Hai hàng trống dưới pixel để đổi làn và vòng về cửa khay.</summary>
+        /// <summary>Hai hàng trống dưới pixel để rắn từ khay bò vào tranh và quay về cửa khay.</summary>
         public const int BottomCorridorRows = 2;
 
         private readonly int[] _colors;
@@ -306,22 +306,16 @@ namespace GeckoGo.Features.Gameplay
             return true;
         }
 
-        /// <summary>Tính vùng thông ban đầu đúng một lần bằng BFS từ các ô trống ở hàng dưới cùng.</summary>
+        /// <summary>Tính vùng thông ban đầu bằng BFS từ các ô trống trên hàng đáy (3 cạnh trái/trên/phải bị chặn bởi tường).</summary>
         private void ComputeInitialOpen()
         {
             int head = 0;
             int tail = 0;
             int bottomRow = Height - 1;
-            int bottomOffset = bottomRow * Width;
 
             for (int c = 0; c < Width; c++)
             {
-                int idx = bottomOffset + c;
-                if (_colors[idx] == Empty)
-                {
-                    _open[idx] = true;
-                    _stack[tail++] = idx;
-                }
+                TryMarkOpen(bottomRow, c, ref tail);
             }
 
             while (head < tail)

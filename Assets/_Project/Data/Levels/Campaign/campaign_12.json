@@ -1,0 +1,368 @@
+{
+    "id": "campaign_12",
+    "pictureId": "cb_012",
+    "hard": false,
+    "introMechanics": [],
+    "traySlots": 4,
+    "tutorial": [],
+    "board": {
+        "rows": 8,
+        "cols": 7,
+        "walls": [
+            {
+                "r": 1,
+                "c": 3
+            },
+            {
+                "r": 1,
+                "c": 4
+            },
+            {
+                "r": 6,
+                "c": 6
+            },
+            {
+                "r": 7,
+                "c": 0
+            },
+            {
+                "r": 7,
+                "c": 6
+            }
+        ],
+        "holes": [
+            {
+                "r": 0,
+                "c": 4,
+                "colors": [
+                    "Y",
+                    "Y"
+                ],
+                "kind": "normal",
+                "frozen": 0
+            },
+            {
+                "r": 0,
+                "c": 0,
+                "colors": [
+                    "W"
+                ],
+                "kind": "normal",
+                "frozen": 0
+            },
+            {
+                "r": 0,
+                "c": 6,
+                "colors": [
+                    "G",
+                    "G"
+                ],
+                "kind": "normal",
+                "frozen": 0
+            },
+            {
+                "r": 7,
+                "c": 5,
+                "colors": [
+                    "P"
+                ],
+                "kind": "normal",
+                "frozen": 0
+            },
+            {
+                "r": 6,
+                "c": 0,
+                "colors": [
+                    "K",
+                    "K",
+                    "K"
+                ],
+                "kind": "normal",
+                "frozen": 0
+            }
+        ],
+        "geckos": [
+            {
+                "cells": [
+                    {
+                        "r": 5,
+                        "c": 4
+                    },
+                    {
+                        "r": 5,
+                        "c": 3
+                    },
+                    {
+                        "r": 4,
+                        "c": 3
+                    },
+                    {
+                        "r": 4,
+                        "c": 2
+                    }
+                ],
+                "segs": [
+                    {
+                        "color": "K",
+                        "value": 70,
+                        "len": 4
+                    }
+                ],
+                "frozen": 0,
+                "lockColor": "",
+                "keyColor": "",
+                "hidden": 0,
+                "inner": []
+            },
+            {
+                "cells": [
+                    {
+                        "r": 6,
+                        "c": 1
+                    },
+                    {
+                        "r": 7,
+                        "c": 1
+                    },
+                    {
+                        "r": 7,
+                        "c": 2
+                    },
+                    {
+                        "r": 7,
+                        "c": 3
+                    }
+                ],
+                "segs": [
+                    {
+                        "color": "P",
+                        "value": 90,
+                        "len": 4
+                    }
+                ],
+                "frozen": 0,
+                "lockColor": "",
+                "keyColor": "",
+                "hidden": 0,
+                "inner": []
+            },
+            {
+                "cells": [
+                    {
+                        "r": 3,
+                        "c": 1
+                    },
+                    {
+                        "r": 3,
+                        "c": 0
+                    },
+                    {
+                        "r": 4,
+                        "c": 0
+                    }
+                ],
+                "segs": [
+                    {
+                        "color": "Y",
+                        "value": 65,
+                        "len": 3
+                    }
+                ],
+                "frozen": 0,
+                "lockColor": "",
+                "keyColor": "",
+                "hidden": 0,
+                "inner": []
+            },
+            {
+                "cells": [
+                    {
+                        "r": 6,
+                        "c": 2
+                    },
+                    {
+                        "r": 6,
+                        "c": 3
+                    },
+                    {
+                        "r": 6,
+                        "c": 4
+                    },
+                    {
+                        "r": 7,
+                        "c": 4
+                    }
+                ],
+                "segs": [
+                    {
+                        "color": "K",
+                        "value": 70,
+                        "len": 4
+                    }
+                ],
+                "frozen": 0,
+                "lockColor": "",
+                "keyColor": "",
+                "hidden": 3,
+                "inner": []
+            },
+            {
+                "cells": [
+                    {
+                        "r": 4,
+                        "c": 4
+                    },
+                    {
+                        "r": 3,
+                        "c": 4
+                    },
+                    {
+                        "r": 3,
+                        "c": 3
+                    }
+                ],
+                "segs": [
+                    {
+                        "color": "G",
+                        "value": 60,
+                        "len": 3
+                    }
+                ],
+                "frozen": 0,
+                "lockColor": "",
+                "keyColor": "",
+                "hidden": 0,
+                "inner": []
+            },
+            {
+                "cells": [
+                    {
+                        "r": 3,
+                        "c": 6
+                    },
+                    {
+                        "r": 4,
+                        "c": 6
+                    },
+                    {
+                        "r": 4,
+                        "c": 5
+                    }
+                ],
+                "segs": [
+                    {
+                        "color": "Y",
+                        "value": 65,
+                        "len": 3
+                    }
+                ],
+                "frozen": 0,
+                "lockColor": "",
+                "keyColor": "",
+                "hidden": 0,
+                "inner": []
+            },
+            {
+                "cells": [
+                    {
+                        "r": 1,
+                        "c": 5
+                    },
+                    {
+                        "r": 1,
+                        "c": 6
+                    },
+                    {
+                        "r": 2,
+                        "c": 6
+                    }
+                ],
+                "segs": [
+                    {
+                        "color": "G",
+                        "value": 60,
+                        "len": 3
+                    }
+                ],
+                "frozen": 0,
+                "lockColor": "",
+                "keyColor": "",
+                "hidden": 0,
+                "inner": []
+            },
+            {
+                "cells": [
+                    {
+                        "r": 1,
+                        "c": 1
+                    },
+                    {
+                        "r": 0,
+                        "c": 1
+                    },
+                    {
+                        "r": 0,
+                        "c": 2
+                    },
+                    {
+                        "r": 0,
+                        "c": 3
+                    }
+                ],
+                "segs": [
+                    {
+                        "color": "W",
+                        "value": 100,
+                        "len": 4
+                    }
+                ],
+                "frozen": 0,
+                "lockColor": "",
+                "keyColor": "",
+                "hidden": 0,
+                "inner": []
+            },
+            {
+                "cells": [
+                    {
+                        "r": 5,
+                        "c": 0
+                    },
+                    {
+                        "r": 5,
+                        "c": 1
+                    },
+                    {
+                        "r": 5,
+                        "c": 2
+                    }
+                ],
+                "segs": [
+                    {
+                        "color": "K",
+                        "value": 70,
+                        "len": 3
+                    }
+                ],
+                "frozen": 0,
+                "lockColor": "",
+                "keyColor": "",
+                "hidden": 0,
+                "inner": []
+            }
+        ],
+        "objects": [
+            {
+                "type": "rock",
+                "cells": [
+                    {
+                        "r": 2,
+                        "c": 1
+                    }
+                ],
+                "n": 4
+            }
+        ],
+        "floors": []
+    }
+}

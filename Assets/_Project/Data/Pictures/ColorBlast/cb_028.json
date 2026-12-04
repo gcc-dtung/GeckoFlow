@@ -1,0 +1,74 @@
+{
+    "id": "cb_028",
+    "name": "ColorBlast #4791",
+    "theme": "ColorBlast",
+    "source": "ColorBlast/Level_4791.bytes",
+    "width": 30,
+    "height": 30,
+    "palette": [
+        {
+            "key": "B",
+            "color": "#0073ff"
+        },
+        {
+            "key": "L",
+            "color": "#bf83e2"
+        },
+        {
+            "key": "V",
+            "color": "#7829e1"
+        },
+        {
+            "key": "R",
+            "color": "#a00d0d"
+        },
+        {
+            "key": "Y",
+            "color": "#d2a626"
+        },
+        {
+            "key": "M",
+            "color": "#c4aa70"
+        },
+        {
+            "key": "P",
+            "color": "#c04983"
+        },
+        {
+            "key": "H",
+            "color": "#b2544a"
+        }
+    ],
+    "rows": [
+        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+        "BBBLLLBBBPYBBBBLLBBBBBYBBBBBBB",
+        "BBLLLLLBBBBBBBLLLLBBBBBBBBYBBB",
+        "BLLRRLLLBBBBLLLRRLLBBBBBBBYBBB",
+        "BLRMMRLLLBBLLRRMMRLLBBBBBYYYBB",
+        "LLLRMMRLLLLLRMMMPRRLLBBBYYBYYB",
+        "LLLLRMPRLLLRMMPPRVVRLLBBBYYYBB",
+        "RLRRRMMPRLRMMPPRVVVVRLLBBBYBBB",
+        "VRMMPMMPPRMMPPRVVVVVVRLLBBYBBB",
+        "RVRMMPMMPPMPPRVVVVYYVVRLLBBBBB",
+        "LRVRMMPMPPMPRVVVVYHHYVVRLLBBBB",
+        "LLRVRMMPPMMRVVVVYHHYHYVVRLLBBB",
+        "LLLRVRMMPMRVVVVYHHYYYHYVVRLLLB",
+        "BLLLRVRMMRVVVVYHHYYYHYVVVVRLLL",
+        "BBLLLRVRRVVVVYHHYYYHYVVVVVVRLL",
+        "BBBLLLRRRVVVYYHYYYHYYVVVVVVVRL",
+        "BBBBLLLRRRVVVYHHYHYYVVVYYVVVVR",
+        "BBYBBLLLRRRVVVYYHYYVVVYYVVVVRR",
+        "BYBBBBLLLRRRVVVYYVVVVYYVVVVRRL",
+        "BBBBBBBLLLRRRVVVVVVVYYVVVVRRLL",
+        "BBBYBBBBLLLRRRRVVVVYYVVVVRRLLL",
+        "BBBYBBBBBLLLRRRRVVVYVVVVRRLLLB",
+        "BBYYYBBBBBLLLRRRRVVVVVVRRLLLBB",
+        "BYYBYYBBBBBLLLRRRRVVVVRRLLLBBB",
+        "BBYYYBBBBBBBLLLRRRRVVRRLLLBBBB",
+        "BBBYBBBBPBBBBLLLRRRRRRLLLBYBBB",
+        "BBBBBBBPPPBBBBLLLRRRRLLLBYBYBY",
+        "BBBYBBBBPBBBYBBLLLRRLLLBBBYBBB",
+        "BBBBBBBBBBBYBBBBLLLLLLBBBBYBBB",
+        "BBBBBBBBBBBBBBBBBLLLLBBBBBBBBB"
+    ]
+}

@@ -49,9 +49,22 @@ namespace GeckoGo.Features.Gameplay
         private GameOutcome _lastOutcome = GameOutcome.None;
         private bool _wasSimBusy;
         private const float IdleEvaluateInterval = 1f;
+        private const float Speed2xFactor = 2f;
+        private const float EatPitchResetDelay = 0.35f;
+        private const float EatPitchStep = 0.055f;
+        private const float EatPitchMin = 0.95f;
+        private const float EatPitchMax = 1.6f;
+        private static readonly int[] StepSemitones = { 0, 2, 4, 7, 9, 12, 14, 16, 19 };
         private float _idleEvaluateTimer;
         private bool _pendingEvaluate;
         private bool _dragSubscribed;
+        private float _speedMultiplier = 1f;
+        private float _lastEatAudioTime;
+        private int _eatPitchStreak;
+        private int _dragStepCount;
+        private FrozenGeckoMechanic _frozenGeckoMech;
+        private FrozenHoleMechanic _frozenHoleMech;
+        private RockMechanic _rockMech;
 
         /// <summary>Chỉ số màn chơi đang nạp (0-based).</summary>
         public int CurrentLevelIndex => _currentLevelIndex;
@@ -177,6 +190,34 @@ namespace GeckoGo.Features.Gameplay
 
         /// <summary>Chuyển tiếp lý do chặn thao tác kéo từ <see cref="DragController.Blocked"/> để hiển thị toast.</summary>
         public event Action<StepBlock> MoveBlocked;
+
+        /// <summary>Phát ra khi người chơi bật / tắt tốc độ 2x trên HUD.</summary>
+        public event Action<bool> Speed2xChanged;
+
+        /// <summary>Hệ số tốc độ mô phỏng hiện tại (1x hoặc 2x).</summary>
+        public float SpeedMultiplier => _speedMultiplier;
+
+        /// <summary>Đúng nếu đang bật chế độ tăng tốc 2x.</summary>
+        public bool IsSpeed2x => _speedMultiplier > 1.01f;
+
+        /// <summary>Bật / tắt nhanh chế độ tốc độ 2x cho mô phỏng sâu ăn tranh và tia sao băng.</summary>
+        public void ToggleSpeed2x()
+        {
+            SetSpeed2x(!IsSpeed2x);
+        }
+
+        /// <summary>Đặt chế độ tốc độ 2x (<c>true</c> = 2x, <c>false</c> = 1x).</summary>
+        public void SetSpeed2x(bool enabled)
+        {
+            float target = enabled ? Speed2xFactor : 1f;
+            if (Mathf.Approximately(_speedMultiplier, target))
+            {
+                return;
+            }
+
+            _speedMultiplier = target;
+            Speed2xChanged?.Invoke(enabled);
+        }
 
         /// <summary>
         /// Khởi tạo bộ điều khiển màn chơi không gắn save (giữ API cũ): tự động nạp màn đầu tiên (chỉ số 0)
@@ -483,11 +524,36 @@ namespace GeckoGo.Features.Gameplay
             TrayModel nextTray = new TrayModel(unlockedSlots);
             nextBoard.HasTraySpace = _hasTraySpaceFunc;
             nextBoard.GeckoExited += HandleBoardGeckoExited;
+            nextBoard.GeckoMoved += HandleBoardGeckoMoved;
+            nextBoard.GeckoAdded += HandleBoardGeckoAdded;
+            nextBoard.GeckoChanged += HandleBoardGeckoChanged;
             nextTray.SlotFilled += HandleTraySlotFilled;
             nextTray.SlotCleared += HandleTraySlotCleared;
 
             WormSim nextSim = new WormSim(nextPicture, nextTray);
+            nextSim.WormAte += HandleWormAte;
             Color[] nextPalette = PaletteColors.FromPicture(pictureData);
+
+            if (nextBoard.TryGetMechanic(out FrozenGeckoMechanic fg))
+            {
+                _frozenGeckoMech = fg;
+                _frozenGeckoMech.CountChanged += HandleIceCountChanged;
+            }
+
+            if (nextBoard.TryGetMechanic(out FrozenHoleMechanic fh))
+            {
+                _frozenHoleMech = fh;
+                _frozenHoleMech.CountChanged += HandleIceCountChanged;
+            }
+
+            if (nextBoard.TryGetMechanic(out RockMechanic rm))
+            {
+                _rockMech = rm;
+                _rockMech.Changed += HandleRockChanged;
+            }
+
+            _eatPitchStreak = 0;
+            _dragStepCount = 0;
 
             _currentLevelIndex = displayIndex;
             _currentLevelHard = level.hard;
@@ -523,7 +589,7 @@ namespace GeckoGo.Features.Gameplay
 
             if (trayView != null)
             {
-                trayView.Init(_tray, _palette, layout, _sim);
+                trayView.Init(_tray, _palette, layout, _sim, _picture);
             }
 
             if (wormView != null)
@@ -539,6 +605,7 @@ namespace GeckoGo.Features.Gameplay
             }
 
             SetState(GameState.Playing);
+            AudioManager.Play(SoundId.LevelStart);
             LevelStarted?.Invoke(_currentLevelIndex);
         }
 
@@ -717,7 +784,7 @@ namespace GeckoGo.Features.Gameplay
                 return;
             }
 
-            _sim.Tick(Time.deltaTime);
+            _sim.Tick(Time.deltaTime * _speedMultiplier);
 
             bool simBusy = _sim.IsBusy;
             if (_wasSimBusy && !simBusy)
@@ -796,6 +863,19 @@ namespace GeckoGo.Features.Gameplay
             bool won = outcome == GameOutcome.Won;
             _lastWinStars = StarRules.Compute(won, _usedBooster, _maxTrayOccupied);
 
+            if (won)
+            {
+                AudioManager.Play(SoundId.Win);
+            }
+            else if (outcome == GameOutcome.TrayFull)
+            {
+                AudioManager.Play(SoundId.TrayFull);
+            }
+            else
+            {
+                AudioManager.Play(SoundId.Lose);
+            }
+
             if (won && !_isPlayTest)
             {
                 if (_progress != null && _save != null)
@@ -831,10 +911,80 @@ namespace GeckoGo.Features.Gameplay
 
         private void HandleBoardGeckoExited(ExitInfo info)
         {
-            if (_tray != null)
+            if (_tray == null)
             {
-                _tray.TryPush(info.Color, info.Value, info.GeckoId, out _);
+                return;
             }
+
+            AudioManager.Play(SoundId.HoleDive);
+
+            float launchDelay = 0f;
+            float speedScale = _speedMultiplier > 0.01f ? _speedMultiplier : 1f;
+            float cometDuration = 0.24f / speedScale;
+            bool hasComet = trayView != null && boardView != null && Application.isPlaying;
+            if (hasComet)
+            {
+                int cellCount = info.Cells != null ? info.Cells.Length : 3;
+                float diveDuration = GeckoView.EstimateExitDuration(cellCount) / speedScale;
+                launchDelay = Mathf.Clamp(diveDuration * 0.72f, 0.06f, 0.34f);
+                Vector3 holeWorld = boardView.CellToWorld(info.HoleCell, 0.55f);
+                trayView.PrepareNextArrival(holeWorld, launchDelay, cometDuration);
+            }
+
+            if (_tray.TryPush(info.Color, info.Value, info.GeckoId, out int slotIndex) && hasComet && _sim != null)
+            {
+                _sim.DelaySlotLaunch(slotIndex, launchDelay + cometDuration + (0.05f / speedScale));
+            }
+        }
+
+        private void HandleBoardGeckoMoved(Gecko gecko, GeckoEnd end)
+        {
+            _dragStepCount++;
+            // Gam ngũ cung: mỗi bước kéo lên 1 nốt (kiểu DragTick của dự án tham chiếu) thay vì tick đều đều.
+            int semis = StepSemitones[Mathf.Clamp(_dragStepCount - 1, 0, StepSemitones.Length - 1)];
+            AudioManager.PlayPitched(SoundId.GeckoStep, 0.9f * Mathf.Pow(2f, semis / 12f));
+        }
+
+        private void HandleBoardGeckoAdded(Gecko gecko)
+        {
+            AudioManager.Play(SoundId.SpawnerPop);
+        }
+
+        private void HandleBoardGeckoChanged(Gecko gecko)
+        {
+            AudioManager.Play(SoundId.NestedReveal);
+        }
+
+        private void HandleIceCountChanged(int id, int newCount)
+        {
+            AudioManager.Play(newCount <= 0 ? SoundId.IceBreak : SoundId.IceCrack);
+        }
+
+        private void HandleRockChanged(int rockIndex)
+        {
+            if (_rockMech == null || rockIndex < 0 || rockIndex >= _rockMech.Rocks.Count)
+            {
+                return;
+            }
+
+            AudioManager.Play(_rockMech.Rocks[rockIndex].IsBroken ? SoundId.RockBreak : SoundId.RockHit);
+        }
+
+        private void HandleWormAte(int slotIndex, Cell pixelCell)
+        {
+            float now = Time.unscaledTime;
+            if (now - _lastEatAudioTime > EatPitchResetDelay)
+            {
+                _eatPitchStreak = 0;
+            }
+            else
+            {
+                _eatPitchStreak++;
+            }
+
+            _lastEatAudioTime = now;
+            float pitch = Mathf.Clamp(EatPitchMin + (_eatPitchStreak * EatPitchStep), EatPitchMin, EatPitchMax);
+            AudioManager.PlayPitched(SoundId.PixelEat, pitch);
         }
 
         private void HandleTraySlotFilled(int slotIndex)
@@ -859,6 +1009,8 @@ namespace GeckoGo.Features.Gameplay
                 _maxTrayOccupied = occupied;
             }
 
+            AudioManager.Play(SoundId.TrayArrive);
+
             // Khay vừa nhận tắc kè (có thể vừa đầy): xét lại thắng / thua, không chỉ dựa vào sự kiện thả tay kéo.
             if (_state == GameState.Playing)
             {
@@ -874,8 +1026,38 @@ namespace GeckoGo.Features.Gameplay
             }
         }
 
+        private void HandleDragGrabbed(Gecko gecko)
+        {
+            _dragStepCount = 0;
+            if (gecko != null && !gecko.IsGone)
+            {
+                AudioManager.Play(SoundId.GeckoGrab);
+            }
+
+            if (pictureView == null || gecko == null || gecko.IsGone)
+            {
+                return;
+            }
+
+            // Không đứng dậy nếu tắc kè đang bị giấu màu (mystery).
+            if (_board != null && _board.TryGetMechanic(out HiddenColorMechanic hidden) && hidden.IsHidden(gecko.Id))
+            {
+                return;
+            }
+
+            if (gecko.HeadColor >= 0)
+            {
+                pictureView.SetStandUpColor(gecko.HeadColor);
+            }
+        }
+
         private void HandleDragEnded(Gecko gecko)
         {
+            if (pictureView != null)
+            {
+                pictureView.SetStandUpColor(-1);
+            }
+
             if (_state == GameState.Playing)
             {
                 _pendingEvaluate = true;
@@ -884,6 +1066,11 @@ namespace GeckoGo.Features.Gameplay
 
         private void HandleDragBlocked(Gecko gecko, StepBlock block)
         {
+            if (block != StepBlock.None && block != StepBlock.OutOfBounds && block != StepBlock.NotAdjacent && block != StepBlock.Self)
+            {
+                AudioManager.Play(SoundId.MoveBlocked);
+            }
+
             MoveBlocked?.Invoke(block);
         }
 
@@ -894,6 +1081,7 @@ namespace GeckoGo.Features.Gameplay
                 return;
             }
 
+            drag.Grabbed += HandleDragGrabbed;
             drag.DragEnded += HandleDragEnded;
             drag.Blocked += HandleDragBlocked;
             _dragSubscribed = true;
@@ -906,6 +1094,7 @@ namespace GeckoGo.Features.Gameplay
                 return;
             }
 
+            drag.Grabbed -= HandleDragGrabbed;
             drag.DragEnded -= HandleDragEnded;
             drag.Blocked -= HandleDragBlocked;
             _dragSubscribed = false;
@@ -913,9 +1102,30 @@ namespace GeckoGo.Features.Gameplay
 
         private void UnsubscribeModels()
         {
+            if (_frozenGeckoMech != null)
+            {
+                _frozenGeckoMech.CountChanged -= HandleIceCountChanged;
+                _frozenGeckoMech = null;
+            }
+
+            if (_frozenHoleMech != null)
+            {
+                _frozenHoleMech.CountChanged -= HandleIceCountChanged;
+                _frozenHoleMech = null;
+            }
+
+            if (_rockMech != null)
+            {
+                _rockMech.Changed -= HandleRockChanged;
+                _rockMech = null;
+            }
+
             if (_board != null)
             {
                 _board.GeckoExited -= HandleBoardGeckoExited;
+                _board.GeckoMoved -= HandleBoardGeckoMoved;
+                _board.GeckoAdded -= HandleBoardGeckoAdded;
+                _board.GeckoChanged -= HandleBoardGeckoChanged;
                 _board = null;
             }
 
@@ -926,8 +1136,13 @@ namespace GeckoGo.Features.Gameplay
                 _tray = null;
             }
 
+            if (_sim != null)
+            {
+                _sim.WormAte -= HandleWormAte;
+                _sim = null;
+            }
+
             _picture = null;
-            _sim = null;
         }
 
 #if UNITY_EDITOR

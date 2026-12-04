@@ -178,6 +178,17 @@ namespace GeckoGo.Features.Gameplay
         private readonly List<Color32> _vertexColors = new List<Color32>(1024);
         private readonly List<int> _triangles = new List<int>(4096);
 
+        private readonly List<Vector3> _railWorldPoints = new List<Vector3>(32);
+        private readonly List<Vector3> _railLocalPoints = new List<Vector3>(32);
+        private bool _hasRailSlice;
+        private bool _railIsDenseCenterline;
+        private float _railStart;
+        private float _railEnd;
+        private const float HeadRotateRate = 24f;
+        private bool _hasSmoothedHeadForward;
+        private Vector3 _smoothedHeadForward = Vector3.forward;
+        private Vector3 _targetHeadForward = Vector3.forward;
+
         private readonly List<Color> _cellColors = new List<Color>(16);
 
         private readonly Renderer[] _legs = new Renderer[LegPoolCount];
@@ -687,7 +698,113 @@ namespace GeckoGo.Features.Gameplay
             _nestedColor = color.HasValue ? new Color(color.Value.r, color.Value.g, color.Value.b, 1f) : Color.clear;
             // Tắc kè ≥ 3 màu: dải nhỏ phía đuôi (lớp sau nữa) nằm trong dải lưng.
             _nestedColor2 = color.HasValue && inner.HasValue ? new Color(inner.Value.r, inner.Value.g, inner.Value.b, 1f) : Color.clear;
+            _dirty = true;
             ApplyBodyColor(_useMultiColor ? Color.white : _color, _useMultiColor);
+        }
+
+        /// <summary>
+        /// Cung cấp đường ray liên tục (tọa độ thế giới) cùng cửa sổ cắt [<paramref name="localStart"/>..<paramref name="localEnd"/>]
+        /// để giữ nguyên đỉnh góc cua và bán kính bo góc khi rắn trượt qua các ô.
+        /// </summary>
+        public void SetRailSlice(IReadOnlyList<Vector3> worldPoints, float localStart, float localEnd)
+        {
+            if (worldPoints == null || worldPoints.Count < 2)
+            {
+                ClearRailSlice();
+                return;
+            }
+
+            bool changed = !_hasRailSlice
+                || _railWorldPoints.Count != worldPoints.Count
+                || Mathf.Abs(_railStart - localStart) > ChangeEpsilon
+                || Mathf.Abs(_railEnd - localEnd) > ChangeEpsilon;
+
+            if (!changed)
+            {
+                for (int i = 0; i < worldPoints.Count; i++)
+                {
+                    if ((_railWorldPoints[i] - worldPoints[i]).sqrMagnitude > ChangeEpsilonSqr)
+                    {
+                        changed = true;
+                        break;
+                    }
+                }
+            }
+
+            if (!changed)
+            {
+                return;
+            }
+
+            _railWorldPoints.Clear();
+            for (int i = 0; i < worldPoints.Count; i++)
+            {
+                _railWorldPoints.Add(worldPoints[i]);
+            }
+
+            _railStart = localStart;
+            _railEnd = localEnd;
+            _railIsDenseCenterline = false;
+            _hasRailSlice = true;
+            _dirty = true;
+        }
+
+        /// <summary>
+        /// Cung cấp trực tiếp chuỗi điểm mật độ cao đã làm mượt (<c>interpolatedPointsWorld</c>, 5 điểm/ô chuẩn Gecko Out)
+        /// làm đường tâm dựng ống thân và hướng xoay đầu.
+        /// </summary>
+        public void SetDenseCenterline(IReadOnlyList<Vector3> worldPoints)
+        {
+            if (worldPoints == null || worldPoints.Count < 2)
+            {
+                ClearRailSlice();
+                return;
+            }
+
+            bool changed = !_hasRailSlice
+                || !_railIsDenseCenterline
+                || _railWorldPoints.Count != worldPoints.Count;
+
+            if (!changed)
+            {
+                for (int i = 0; i < worldPoints.Count; i++)
+                {
+                    if ((_railWorldPoints[i] - worldPoints[i]).sqrMagnitude > ChangeEpsilonSqr)
+                    {
+                        changed = true;
+                        break;
+                    }
+                }
+            }
+
+            if (!changed)
+            {
+                return;
+            }
+
+            _railWorldPoints.Clear();
+            for (int i = 0; i < worldPoints.Count; i++)
+            {
+                _railWorldPoints.Add(worldPoints[i]);
+            }
+
+            _railIsDenseCenterline = true;
+            _hasRailSlice = true;
+            _dirty = true;
+        }
+
+        /// <summary>Tắt chế độ đường ray liên tục (quay lại dựng đường tâm trực tiếp từ các khớp).</summary>
+        public void ClearRailSlice()
+        {
+            if (!_hasRailSlice)
+            {
+                return;
+            }
+
+            _hasRailSlice = false;
+            _railIsDenseCenterline = false;
+            _railWorldPoints.Clear();
+            _dirty = true;
         }
 
         /// <summary>Mở phần da và chi của lớp trong từ đuôi lên đầu.</summary>
@@ -768,6 +885,7 @@ namespace GeckoGo.Features.Gameplay
             if (!v)
             {
                 KillHeadBounceTween();
+                _hasSmoothedHeadForward = false;
                 SetEyesActive(false);
                 HideAllLegs();
                 HideLegModels();
@@ -784,6 +902,7 @@ namespace GeckoGo.Features.Gameplay
         private void OnEnable()
         {
             _hasPrevHead = false;
+            _hasSmoothedHeadForward = false;
             _dirty = true;
             if (!showLegs)
             {
@@ -833,6 +952,7 @@ namespace GeckoGo.Features.Gameplay
 
             if (!_dirty && !HasJointStateChanged())
             {
+                TickSmoothHeadRotation();
                 return;
             }
 
@@ -1094,12 +1214,65 @@ namespace GeckoGo.Features.Gameplay
             }
 
             float jointTotalLength = GeckoSkinMath.ComputeArcLengths(_jointsWithTail, _jointArcLengths);
-            GeckoSkinMath.BuildCenterline(
-                _jointsWithTail,
-                cornerRadius * _cellSize,
-                CornerSamples,
-                _centerline,
-                _cellSize * 0.25f);
+            if (_hasRailSlice && _railWorldPoints.Count >= 2 && !useTailTarget)
+            {
+                float centerY = bodyHeight * _cellSize;
+                if (_railIsDenseCenterline)
+                {
+                    _centerline.Clear();
+                    for (int i = 0; i < _railWorldPoints.Count; i++)
+                    {
+                        Vector3 localPt = transform.InverseTransformPoint(_railWorldPoints[i]);
+                        localPt.y = centerY;
+                        if (_centerline.Count == 0
+                            || (localPt - _centerline[_centerline.Count - 1]).sqrMagnitude >= DuplicateEpsilonSqr)
+                        {
+                            _centerline.Add(localPt);
+                        }
+                    }
+                }
+                else
+                {
+                    _railLocalPoints.Clear();
+                    for (int i = 0; i < _railWorldPoints.Count; i++)
+                    {
+                        Vector3 localPt = transform.InverseTransformPoint(_railWorldPoints[i]);
+                        localPt.y = centerY;
+                        _railLocalPoints.Add(localPt);
+                    }
+
+                    GeckoSkinMath.BuildSlicedCenterline(
+                        _railLocalPoints,
+                        _railStart,
+                        _railEnd,
+                        cornerRadius * _cellSize,
+                        CornerSamples,
+                        _cellSize * 0.25f,
+                        _centerline);
+                }
+
+                if (_tailJoint == LinkedTailJoint.Free && _centerline.Count >= 2)
+                {
+                    int lastIdx = _centerline.Count - 1;
+                    Vector3 tailVec = _centerline[lastIdx] - _centerline[lastIdx - 1];
+                    tailVec.y = 0f;
+                    float tailVecLen = tailVec.magnitude;
+                    float extendDist = tailExtend * _cellSize * Mathf.Clamp01(tailScale);
+                    if (tailVecLen > DuplicateEpsilon && extendDist > DuplicateEpsilon)
+                    {
+                        _centerline.Add(_centerline[lastIdx] + ((tailVec / tailVecLen) * extendDist));
+                    }
+                }
+            }
+            else
+            {
+                GeckoSkinMath.BuildCenterline(
+                    _jointsWithTail,
+                    cornerRadius * _cellSize,
+                    CornerSamples,
+                    _centerline,
+                    _cellSize * 0.25f);
+            }
 
             float totalLength = GeckoSkinMath.ComputeArcLengths(_centerline, _centerArcLengths);
             float fullLengthBeforeTrim = totalLength;
@@ -1148,7 +1321,20 @@ namespace GeckoGo.Features.Gameplay
             }
 
             _headPoint = _centerline[0];
-            _headForward = _centerline[0] - _centerline[1];
+            float headLookDist = Mathf.Min(totalLength, _cellSize * 0.40f);
+            if (headLookDist > DuplicateEpsilon)
+            {
+                GeckoSkinMath.SamplePolyline(_centerline, _centerArcLengths, headLookDist, out Vector3 behindHead, out _, out _);
+                Vector3 tangentForward = _headPoint - behindHead;
+                tangentForward.y = 0f;
+                _headForward = tangentForward.sqrMagnitude > DuplicateEpsilonSqr
+                    ? tangentForward
+                    : _centerline[0] - _centerline[1];
+            }
+            else
+            {
+                _headForward = _centerline[0] - _centerline[1];
+            }
             if (_hasBiteTargetPos)
             {
                 // Cắn đuôi: mõm quay về ô đuôi đoạn trước (kể cả khi khớp nằm ở góc rẽ).
@@ -1938,7 +2124,8 @@ namespace GeckoGo.Features.Gameplay
             }
 
             // Rắn ngắn 2 ô: đặt hơi lùi về phía đuôi (mũi tên đã ẩn) để tránh sát đầu.
-            float targetT = maxBodyLength < 1.15f * _cellSize
+            bool isShortBody = maxBodyLength < 1.15f * _cellSize;
+            float targetT = isShortBody
                 ? Mathf.Max(valuePositionT, 0.56f)
                 : valuePositionT;
             float sampleDist = Mathf.Clamp01(targetT) * usableLength;
@@ -1971,7 +2158,8 @@ namespace GeckoGo.Features.Gameplay
             }
 
             float digitFactor = _value >= 100 ? 0.78f : (_value >= 10 ? 0.92f : 1f);
-            valueText.fontSize = Mathf.Max(0.5f, valueFontScale * _cellSize * digitFactor);
+            float nestedFactor = isShortBody && _nestedColor.a > 0.01f ? 0.78f : 1f;
+            valueText.fontSize = Mathf.Max(0.5f, valueFontScale * _cellSize * digitFactor * nestedFactor);
 
             float tubeRadius = EvaluateRadius(t01) * _cellSize * scaleFactor;
             float topY = pos.y + (tubeRadius * yFlatten) + (valueSurfaceLift * _cellSize * scaleFactor);
@@ -2351,12 +2539,63 @@ namespace GeckoGo.Features.Gameplay
             }
             float height = headPos.y + ((headModelLift - bodyHeight) * _cellSize);
             headModel.localPosition = new Vector3(headPos.x, height, headPos.z);
-            headModel.localRotation = Quaternion.LookRotation(forward.normalized, Vector3.up);
+
+            Vector3 targetDir = forward.normalized;
+            _targetHeadForward = targetDir;
+            if (!_hasSmoothedHeadForward || !Application.isPlaying)
+            {
+                _smoothedHeadForward = targetDir;
+                _hasSmoothedHeadForward = true;
+            }
+            else
+            {
+                float rotT = 1f - Mathf.Exp(-HeadRotateRate * Time.deltaTime);
+                _smoothedHeadForward = SlerpPlanarDirection(_smoothedHeadForward, targetDir, rotT);
+            }
+
+            headModel.localRotation = Quaternion.LookRotation(_smoothedHeadForward, Vector3.up);
             headModel.localScale = Vector3.one * (_cellSize * headModelScale * scaleFactor * _headBounceScale);
             if (_hasPendingHeadSync)
             {
                 ApplyPendingHeadSync();
             }
+        }
+
+        private void TickSmoothHeadRotation()
+        {
+            if (headModel == null || !headModel.gameObject.activeSelf || !_hasSmoothedHeadForward || !Application.isPlaying)
+            {
+                return;
+            }
+
+            if (Vector3.Dot(_smoothedHeadForward, _targetHeadForward) >= 0.99995f)
+            {
+                return;
+            }
+
+            float rotT = 1f - Mathf.Exp(-HeadRotateRate * Time.deltaTime);
+            _smoothedHeadForward = SlerpPlanarDirection(_smoothedHeadForward, _targetHeadForward, rotT);
+            headModel.localRotation = Quaternion.LookRotation(_smoothedHeadForward, Vector3.up);
+        }
+
+        private static Vector3 SlerpPlanarDirection(Vector3 current, Vector3 target, float t)
+        {
+            current.y = 0f;
+            target.y = 0f;
+            if (current.sqrMagnitude < DuplicateEpsilonSqr)
+            {
+                return target.sqrMagnitude >= DuplicateEpsilonSqr ? target.normalized : Vector3.forward;
+            }
+
+            if (target.sqrMagnitude < DuplicateEpsilonSqr)
+            {
+                return current.normalized;
+            }
+
+            current.Normalize();
+            target.Normalize();
+            float angle = Vector3.SignedAngle(current, target, Vector3.up);
+            return Quaternion.AngleAxis(angle * Mathf.Clamp01(t), Vector3.up) * current;
         }
 
         /// <summary>

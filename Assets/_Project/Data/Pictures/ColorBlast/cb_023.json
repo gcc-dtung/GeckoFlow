@@ -1,0 +1,70 @@
+{
+    "id": "cb_023",
+    "name": "ColorBlast #4726",
+    "theme": "ColorBlast",
+    "source": "ColorBlast/Level_4726.bytes",
+    "width": 30,
+    "height": 30,
+    "palette": [
+        {
+            "key": "R",
+            "color": "#a00d0d"
+        },
+        {
+            "key": "W",
+            "color": "#cccccc"
+        },
+        {
+            "key": "T",
+            "color": "#2faacf"
+        },
+        {
+            "key": "N",
+            "color": "#613e23"
+        },
+        {
+            "key": "X",
+            "color": "#cf8ab2"
+        },
+        {
+            "key": "G",
+            "color": "#3fac1d"
+        },
+        {
+            "key": "Y",
+            "color": "#d2a626"
+        }
+    ],
+    "rows": [
+        "..........RRRRRRRRRR..........",
+        ".......RRRRRRRRRRRRRRRR.......",
+        ".....RRRRRRWWWWWWWWRRRRRR.....",
+        "....RRRRWWWWWWWWWWWWWWRRRR....",
+        "...RRRWWWWWWWWWWWWWWWWWNRRR...",
+        "..RRRRWWWWWWYXXWWWGWWWNNRRRR..",
+        ".RRRRRWWWWWWXXXWWWGGWWNNRRRRR.",
+        ".RRRWRWWWWWWXXNNWWGGWNNNRNRRR.",
+        "RRRRRRWWYXWWWWWNNWWGNNNNRRRRRR",
+        "RRWWWRWWXXNWWWWWNNNNNNNWRWWWRR",
+        "RRRRRRWWWWWNNNNNNNNNNNWWRRRRRR",
+        "RRWRWRWWWWWWGGGWNNNNNXWWRWRWRR",
+        "RRRRWRWWWWWGGGWNNNNNWWWWRWRRRR",
+        "RRWRWRWWWWWWWWNNNNNWWWWWRWRWRR",
+        "RRRRRRGGWWWWYNNNWNGGWWWWRRRRRR",
+        "RRRRRRWGGGWYNNNWWNGGWWWWRRRRRR",
+        "RRTRWRWXXGNNNNXWNNXGGWWWRTRWRR",
+        "RRRRXRXXXNNNXXXGNXYWWWWWRTRRRR",
+        "RRTRXRYXXXXWYXGGNWWWWWWWRTRTRR",
+        "RRRRRRXXXXWWWGGXYWWWWWWTRRRRRR",
+        "RRTTTRXXYXWWWGWXXWWWWWTTRTTTRR",
+        "RRRRRRWYXWWWWWWWWWWWWWTTRRRRRR",
+        ".RRRTRTWWWWWWWWWWWWWWTTTRTRRR.",
+        ".RRRRRTTTTWWWWWWTTWWWTTTRRRRR.",
+        "..RRRRTTTTTWWWTTTTTWTTTTRRRR..",
+        "...RRRTTTTTTTTTTTTTTTTTTRRR...",
+        "....RRRTTTTTTTTTTTTTTTTRRR....",
+        ".....RRRRRTTTTTTTTTTRRRRR.....",
+        ".......RRRRRRRRRRRRRRRR.......",
+        ".........RRRRRRRRRRRR........."
+    ]
+}

@@ -1,0 +1,48 @@
+{
+    "id": "cb_010",
+    "name": "ColorBlast #107",
+    "theme": "ColorBlast",
+    "source": "ColorBlast/Level_107.bytes",
+    "width": 20,
+    "height": 20,
+    "palette": [
+        {
+            "key": "W",
+            "color": "#cccccc"
+        },
+        {
+            "key": "K",
+            "color": "#2f2f2f"
+        },
+        {
+            "key": "C",
+            "color": "#d2914f"
+        },
+        {
+            "key": "P",
+            "color": "#c04983"
+        }
+    ],
+    "rows": [
+        "PPKPPPPPPPPPPPPPPKPP",
+        "PKCKPPPPPPPPPPPPKCKP",
+        "PKCCKPPKKKKKKPPKCCKP",
+        "PKCWCKKCCCCCCKKCWCKP",
+        "PKCWKCCCCCCCCCCKWCKP",
+        "PPKKCCCCCCCCCCCCKKPP",
+        "PPKCCCCCCCCCCCCCCKPP",
+        "PPKCCKWCCCCCCKWCCKPP",
+        "PPKCWKKCKKKKCKKWCKPP",
+        "PKCCWWWWKKKKWWWWCCKP",
+        "KWWWWWKWWKKWWKWWWWWK",
+        "KWWWWWWKKWWKKWWWWWWK",
+        "KWWPPWWWWWWWWWWPPWWK",
+        "KWPPPPWWWWWWWWPPPPWK",
+        "PKWKKKWWWWWWWWKKKWKP",
+        "PPKWWWKKKWWKKKWWWKPP",
+        "PPKWWWKCCCCCCKWWWKPP",
+        "PPKKKKCCWWWWCCKKKKPP",
+        "PKCCCCCWWWWWWCCCCCKP",
+        "PKCCCCWWWWWWWWCCCCKP"
+    ]
+}

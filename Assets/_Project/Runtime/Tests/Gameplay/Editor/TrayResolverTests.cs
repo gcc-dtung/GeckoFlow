@@ -104,8 +104,9 @@ namespace GeckoGo.Features.Gameplay.Tests
         public void ResolveInstant_KhongCoPixelLoCungMau_TraVe0VaKhongDoiKhay()
         {
             PictureModel picture = BuildPicture(
-                "BB",
-                "AA"
+                "AAA",
+                "ABA",
+                "AAA"
             );
             TrayModel tray = new TrayModel();
             Assert.IsTrue(tray.TryPush(1, 2, 1, out int slot));
@@ -113,7 +114,7 @@ namespace GeckoGo.Features.Gameplay.Tests
             int eaten = TrayResolver.ResolveInstant(picture, tray);
 
             Assert.AreEqual(0, eaten);
-            Assert.AreEqual(4, picture.PixelsLeft);
+            Assert.AreEqual(9, picture.PixelsLeft);
             Assert.IsTrue(tray.Slots[slot].IsOccupied);
             Assert.AreEqual(2, tray.Slots[slot].Remaining);
             Assert.AreEqual(2, tray.Slots[slot].Shown);

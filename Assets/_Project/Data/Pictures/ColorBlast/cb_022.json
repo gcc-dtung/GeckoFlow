@@ -1,0 +1,60 @@
+{
+    "id": "cb_022",
+    "name": "ColorBlast #1178",
+    "theme": "ColorBlast",
+    "source": "ColorBlast/Level_1178.bytes",
+    "width": 20,
+    "height": 20,
+    "palette": [
+        {
+            "key": "W",
+            "color": "#cccccc"
+        },
+        {
+            "key": "B",
+            "color": "#0073ff"
+        },
+        {
+            "key": "G",
+            "color": "#3fac1d"
+        },
+        {
+            "key": "R",
+            "color": "#a00d0d"
+        },
+        {
+            "key": "K",
+            "color": "#2f2f2f"
+        },
+        {
+            "key": "Y",
+            "color": "#d2a626"
+        },
+        {
+            "key": "C",
+            "color": "#d2914f"
+        }
+    ],
+    "rows": [
+        "B..BWWWWWWWWWWWWBBBB",
+        "B..BWYYY...YYYYWB.BB",
+        "BB.BWYRR.RRRRRYWB.BB",
+        "BBBBWYRRRRRR.RYWBBBB",
+        "BB.BWYYYYY...YYWBB.B",
+        "BBBBWWWWWWWWWWWWBBBB",
+        "BBBGGWG.GGGGG.WGGBBB",
+        "BBGGRGGGGR.GGGGRG.BB",
+        "BBGG...GGGGGGGGGGGBB",
+        "BBWWWWWW....WWWWWWBB",
+        "BWWWWWWW....WWW..WWB",
+        "BWWWWWWWW...WWWWWWW.",
+        "BWWWKKKKKKKRK..KWWW.",
+        "BWWWKKKKKRY.KK.KWWWB",
+        "BW.WK...RCY.KRKKW..B",
+        "BW.WKKK.YCY.C.KKW..B",
+        "BW.W.KRCYCYCYCRKW..B",
+        "WWWW.RCYY.YYYCRKWW.W",
+        "WWWWKRCYCYCYC.RKWWWW",
+        "WWWWKRRR...RRRRKWWWW"
+    ]
+}

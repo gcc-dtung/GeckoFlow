@@ -30,17 +30,19 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _BottomAO: 0.3
+    - _BottomAO: 0
+    - _ColorDepth: 1.05
     - _GeckoFace: 0
-    - _Gloss: 36
-    - _GridSeamStrength: 0.14
+    - _Gloss: 72
+    - _GridSeamStrength: 0
     - _GridSeamWidth: 0.055
     - _RimPower: 3
     - _RingBands: 0
-    - _ShowFace: 1
-    - _SideShade: 0.8
+    - _Saturation: 1.14
+    - _ShowFace: 0
+    - _SideShade: 0.62
     - _TopBrightness: 1.06
-    - _TopSheen: 0.14
+    - _TopSheen: 0
     - _ToyShadowStrength: 0
     - _UseVertexColor: 1
     - _Wrap: 0.5
@@ -49,7 +51,7 @@ Material:
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
     - _EyeColor: {r: 0.1, g: 0.08, b: 0.16, a: 1}
     - _EyeHighlight: {r: 1, g: 1, b: 1, a: 0.92}
-    - _RimColor: {r: 1, g: 1, b: 1, a: 0.12}
+    - _RimColor: {r: 1, g: 1, b: 1, a: 0.04}
     - _ShadowTint: {r: 0.5, g: 0.47, b: 0.64, a: 1}
-    - _SpecColor: {r: 1, g: 1, b: 1, a: 0.42}
+    - _SpecColor: {r: 1, g: 1, b: 1, a: 0.16}
   m_BuildTextureStacks: []

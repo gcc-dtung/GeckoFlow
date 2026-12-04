@@ -1,0 +1,161 @@
+{
+    "id": "campaign_01",
+    "pictureId": "cb_001",
+    "hard": false,
+    "introMechanics": [],
+    "traySlots": 4,
+    "tutorial": [
+        {
+            "kind": "drag",
+            "gecko": 3,
+            "message": "Kéo tắc kè vào lỗ cùng màu để đưa lên khay",
+            "highlightColor": "",
+            "duration": 0.0
+        },
+        {
+            "kind": "info",
+            "gecko": 0,
+            "message": "Tắc kè sẽ bò lên ăn các ô cùng màu đang lộ ở đáy tranh!",
+            "highlightColor": "Y",
+            "duration": 3.0
+        },
+        {
+            "kind": "drag",
+            "gecko": 2,
+            "message": "Tiếp tục đưa con tiếp theo vào lỗ cùng màu",
+            "highlightColor": "",
+            "duration": 0.0
+        }
+    ],
+    "board": {
+        "rows": 5,
+        "cols": 5,
+        "walls": [],
+        "holes": [
+            {
+                "r": 0,
+                "c": 0,
+                "colors": [
+                    "P",
+                    "P"
+                ],
+                "kind": "normal",
+                "frozen": 0
+            },
+            {
+                "r": 4,
+                "c": 4,
+                "colors": [
+                    "Y",
+                    "Y"
+                ],
+                "kind": "normal",
+                "frozen": 0
+            }
+        ],
+        "geckos": [
+            {
+                "cells": [
+                    {
+                        "r": 3,
+                        "c": 0
+                    },
+                    {
+                        "r": 3,
+                        "c": 1
+                    }
+                ],
+                "segs": [
+                    {
+                        "color": "P",
+                        "value": 35,
+                        "len": 2
+                    }
+                ],
+                "frozen": 0,
+                "lockColor": "",
+                "keyColor": "",
+                "hidden": 0,
+                "inner": []
+            },
+            {
+                "cells": [
+                    {
+                        "r": 2,
+                        "c": 3
+                    },
+                    {
+                        "r": 2,
+                        "c": 2
+                    },
+                    {
+                        "r": 2,
+                        "c": 1
+                    }
+                ],
+                "segs": [
+                    {
+                        "color": "Y",
+                        "value": 35,
+                        "len": 3
+                    }
+                ],
+                "frozen": 0,
+                "lockColor": "",
+                "keyColor": "",
+                "hidden": 0,
+                "inner": []
+            },
+            {
+                "cells": [
+                    {
+                        "r": 1,
+                        "c": 2
+                    },
+                    {
+                        "r": 1,
+                        "c": 1
+                    }
+                ],
+                "segs": [
+                    {
+                        "color": "P",
+                        "value": 35,
+                        "len": 2
+                    }
+                ],
+                "frozen": 0,
+                "lockColor": "",
+                "keyColor": "",
+                "hidden": 0,
+                "inner": []
+            },
+            {
+                "cells": [
+                    {
+                        "r": 3,
+                        "c": 2
+                    },
+                    {
+                        "r": 4,
+                        "c": 2
+                    }
+                ],
+                "segs": [
+                    {
+                        "color": "Y",
+                        "value": 35,
+                        "len": 2
+                    }
+                ],
+                "frozen": 0,
+                "lockColor": "",
+                "keyColor": "",
+                "hidden": 0,
+                "inner": []
+            }
+        ],
+        "objects": [],
+        "floors": []
+    }
+}

@@ -30,7 +30,7 @@ namespace GeckoGo.Features.Gameplay
         private const float LockYOffset = 0.45f;
         private const float KeyYOffset = 0.48f;
         private const float SpawnerYOffset = 0.35f;
-        private const float HiddenYOffset = 1.05f;
+        private const float HiddenYOffset = 0.45f;
         private const float FloorYOffset = 0.065f;
 
         // Video tham chiếu (Gecko Out level 59): ô sàn tô kín đúng màu tắc kè, không pha trắng, không icon.

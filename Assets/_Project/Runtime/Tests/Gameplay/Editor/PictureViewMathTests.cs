@@ -93,19 +93,17 @@ namespace GeckoGo.Features.Gameplay.Tests
             Assert.LessOrEqual(topLeft.z + halfPixel, pictureRect.yMax + Epsilon);
             Assert.GreaterOrEqual(bottomLeft.z - halfPixel, pictureRect.yMin - Epsilon);
 
-            // Mỗi bên có một ô trống trong khung.
-            Vector3 corridorLeft = PictureGeometry.CellToWorld(fit, 0, PictureModel.LeftCorridorColumn);
-            Vector3 corridorRight = PictureGeometry.CellToWorld(fit, 0, width);
-            Assert.AreEqual(fit.PixelSize, topLeft.x - corridorLeft.x, Epsilon);
-            Assert.AreEqual(fit.PixelSize, corridorRight.x - topRight.x, Epsilon);
-            Assert.GreaterOrEqual(corridorLeft.x - halfPixel, pictureRect.xMin + PictureGeometry.DefaultBorder - Epsilon);
-            Assert.LessOrEqual(corridorRight.x + halfPixel, pictureRect.xMax - PictureGeometry.DefaultBorder + Epsilon);
-            float actualCenterX = (corridorLeft.x + corridorRight.x) * 0.5f;
+            // Trái/phải/trên áp sát tường (không còn hành lang ngoài 3 cạnh đó), chỉ có hành lang dưới tranh.
+            Vector3 leftEdge = PictureGeometry.CellToWorld(fit, 0, PictureModel.LeftCorridorColumn);
+            Vector3 rightEdge = PictureGeometry.CellToWorld(fit, 0, width - 1 + PictureModel.SideCorridorWidth);
+            Assert.GreaterOrEqual(leftEdge.x - halfPixel, pictureRect.xMin + PictureGeometry.DefaultBorder - Epsilon);
+            Assert.LessOrEqual(rightEdge.x + halfPixel, pictureRect.xMax - PictureGeometry.DefaultBorder + Epsilon);
+            float actualCenterX = (leftEdge.x + rightEdge.x) * 0.5f;
             Vector3 corridorBottom = PictureGeometry.CellToWorld(fit, WormSim.DoorRow(height), 0);
-            Vector3 corridorTop = PictureGeometry.CellToWorld(fit, PictureModel.TopCorridorRow, 0);
+            Vector3 topEdge = PictureGeometry.CellToWorld(fit, PictureModel.TopCorridorRow, 0);
             Assert.GreaterOrEqual(corridorBottom.z - halfPixel, pictureRect.yMin + PictureGeometry.DefaultBorder - Epsilon);
-            Assert.LessOrEqual(corridorTop.z + halfPixel, pictureRect.yMax - PictureGeometry.DefaultBorder + Epsilon);
-            float actualCenterZ = (corridorTop.z + corridorBottom.z) * 0.5f;
+            Assert.LessOrEqual(topEdge.z + halfPixel, pictureRect.yMax - PictureGeometry.DefaultBorder + Epsilon);
+            float actualCenterZ = (topEdge.z + corridorBottom.z) * 0.5f;
             Assert.AreEqual(pictureRect.center.x, actualCenterX, Epsilon);
             Assert.AreEqual(pictureRect.center.y, actualCenterZ, Epsilon);
 

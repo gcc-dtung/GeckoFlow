@@ -168,6 +168,88 @@ namespace GeckoGo.Features.Gameplay.Tests
         }
 
         [Test]
+        public void PixeloraArchWall_PhuHaiBenVaDinh_LoHoTranhSachVaHopLe()
+        {
+            Vector2 inner = new Vector2(8f, 6f);
+            const float SideWidth = 4f;
+            const float TopHeight = 5f;
+            const float InnerRadius = 0.14f;
+            const float BottomRadius = 0.35f;
+            const float Height = 0.34f;
+
+            Mesh mesh = new Mesh { name = "Test_PixeloraArchWall" };
+            ProceduralMeshes.FillPixeloraArchWall(
+                mesh, inner, SideWidth, TopHeight, InnerRadius, BottomRadius, Height, 8);
+
+            try
+            {
+                AssertValidMesh(mesh);
+
+                Bounds b = mesh.bounds;
+                Assert.AreEqual(inner.x + (SideWidth * 2f), b.size.x, BoundsEpsilon, "size.x");
+                Assert.AreEqual(Height, b.size.y, BoundsEpsilon, "size.y");
+                Assert.AreEqual(inner.y + TopHeight, b.size.z, BoundsEpsilon, "size.z");
+                Assert.AreEqual(0f, b.min.y, BoundsEpsilon, "min.y");
+                Assert.AreEqual(-inner.y * 0.5f, b.min.z, BoundsEpsilon, "Cạnh đáy mở đúng tại -inner.y/2");
+                Assert.AreEqual((inner.y * 0.5f) + TopHeight, b.max.z, BoundsEpsilon, "Cạnh trên phủ đủ TopHeight");
+
+                float halfInnerX = inner.x * 0.5f;
+                float halfInnerZ = inner.y * 0.5f;
+                Vector3[] verts = mesh.vertices;
+                for (int i = 0; i < verts.Length; i++)
+                {
+                    bool insidePit = Mathf.Abs(verts[i].x) < (halfInnerX - BoundsEpsilon)
+                        && verts[i].z < (halfInnerZ - InnerRadius - BoundsEpsilon);
+                    Assert.IsFalse(insidePit, $"Đỉnh {i} ({verts[i]}) chắn vào vùng hố tranh.");
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(mesh);
+            }
+        }
+
+        [Test]
+        public void OpenBottomUFrame_MoDayVaBoundsHopLe()
+        {
+            Vector2 inner = new Vector2(8f, 6f);
+            const float Border = 0.25f;
+            const float InnerRadius = 0.08f;
+            const float Height = 0.3f;
+
+            Mesh mesh = new Mesh { name = "Test_OpenBottomUFrame" };
+            ProceduralMeshes.FillOpenBottomUFrame(mesh, inner, Border, InnerRadius, Height, 6);
+
+            try
+            {
+                AssertValidMesh(mesh);
+
+                Bounds b = mesh.bounds;
+                Assert.AreEqual(inner.x + (Border * 2f), b.size.x, BoundsEpsilon, "size.x");
+                Assert.AreEqual(Height, b.size.y, BoundsEpsilon, "size.y");
+                Assert.AreEqual(inner.y + Border, b.size.z, BoundsEpsilon, "size.z");
+                Assert.AreEqual(0f, b.min.y, BoundsEpsilon, "min.y");
+                Assert.AreEqual(-inner.y * 0.5f, b.min.z, BoundsEpsilon, "Cạnh đáy phải mở đúng tại -inner.y/2");
+                Assert.AreEqual((inner.y * 0.5f) + Border, b.max.z, BoundsEpsilon, "Cạnh trên có tường dày Border");
+
+                // Không có đỉnh nào lọt vào vùng hở bên trong lòng tranh.
+                float halfInnerX = inner.x * 0.5f;
+                float halfInnerZ = inner.y * 0.5f;
+                Vector3[] verts = mesh.vertices;
+                for (int i = 0; i < verts.Length; i++)
+                {
+                    bool insideOpenBottom = Mathf.Abs(verts[i].x) < (halfInnerX - BoundsEpsilon)
+                        && verts[i].z < (halfInnerZ - InnerRadius - BoundsEpsilon);
+                    Assert.IsFalse(insideOpenBottom, $"Đỉnh {i} ({verts[i]}) chắn vào lòng mở của tường chữ U.");
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(mesh);
+            }
+        }
+
+        [Test]
         public void RoundedRectPlate_BoundsKhopSizeVaHopLe()
         {
             Vector2 size = new Vector2(12.3f, 2f);

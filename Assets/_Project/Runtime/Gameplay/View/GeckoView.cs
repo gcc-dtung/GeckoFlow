@@ -44,33 +44,28 @@ namespace GeckoGo.Features.Gameplay
         private const float BodyScaleRatio = 0.78f;
         private const float TailScaleRatio = 0.62f;
 
-        /// <summary>Tốc độ đuổi cơ bản của thân về vị trí đích khi bước không do kéo (ô / giây).</summary>
-        private const float FollowBaseSpeed = 9f;
+        /// <summary>Số điểm lấy mẫu dày trên mỗi ô thân (khớp <c>snakePointSampleDistance = 0.2</c> của Gecko Out).</summary>
+        private const int SamplesPerCell = 5;
 
-        /// <summary>Tốc độ đuổi cộng thêm theo độ lệch (ô / giây cho mỗi ô lệch).</summary>
-        private const float FollowGain = 16f;
+        /// <summary>Tốc độ trượt dọc đường Bezier (ô / giây, khớp <c>snakeMovementSpeed = 20</c> của Gecko Out).</summary>
+        private const float SnakeMovementSpeed = DragController.StepsPerSecond;
 
-        /// <summary>Độ trễ bám ngón tay của đầu khi kéo (giây, SmoothDamp) – nhỏ = dính tay, lớn = mềm.</summary>
-        private const float DragSmoothTime = 0.03f;
+        /// <summary>Hệ số tăng tốc đuổi khi khoảng cách tới ngón tay lớn (ô / giây cho mỗi ô lệch).</summary>
+        private const float FollowGain = 24f;
 
-        /// <summary>Tốc độ tối đa của đầu khi kéo (ô / giây) – nhỉnh hơn tốc độ bước của DragController để đầu bám kịp mà không vọt.</summary>
-        private const float DragMaxSpeedCells = DragController.StepsPerSecond + 3f;
+        /// <summary>Tốc độ nội suy mượt <c>interpolatedPointsWorld → pointsWorld</c> (khớp <c>snakePointsSmoothSpeed = 20</c> của Gecko Out).</summary>
+        private const float SnakePointsSmoothSpeed = 20f;
 
-        /// <summary>Độ trễ các đốt thân đuổi theo vị trí đích khi kéo (giây) – tạo độ mềm như sợi dây khi kéo nhanh.</summary>
-        private const float JointSmoothTime = 0.04f;
+        /// <summary>Thời gian nắn thân về tâm ô khi thả tay (giây, dùng cho nhánh fallback).</summary>
+        private const float SettleDuration = 0.12f;
 
-        /// <summary>Đoạn kéo dài sau ô cuối (ô) để khi đầu lùi về phía cổ, đuôi có chỗ trượt ra.</summary>
-        private const float TrailSpare = 2f;
-
-        /// <summary>Thời gian nắn thân về tâm ô khi thả tay (giây).</summary>
-        private const float SettleDuration = 0.14f;
-
-        private const float ExitCrawlSpeed = 11f;
-        private const float ExitLipApproach = 0.36f;
-        private const float ExitDepthTravel = 0.4f;
-        private const float ExitPartialShrinkDist = 0.28f;
+        private const float ExitCrawlSpeed = 14.5f;
+        private const float ExitLipApproach = 0.52f;
+        private const float ExitDepthTravel = 0.24f;
+        private const float ExitPartialShrinkDist = 0.24f;
         private const float ExitDetachStartDist = 0.90f;
         private const float ExitDipDepth = 0.95f;
+        private const float ExitSuctionAccelBlend = 0.52f;
         private const float WakeEyesOpenDuration = 0.18f;
         private const float NestedOuterLiftCells = 0.22f;
         private const float NestedRevealThreshold = 0.02f;
@@ -86,9 +81,13 @@ namespace GeckoGo.Features.Gameplay
         private readonly List<Transform> _segmentTransforms = new List<Transform>();
         private readonly List<float> _baseScales = new List<float>();
         private readonly List<Vector3> _path = new List<Vector3>();
-        private readonly List<Vector3> _trail = new List<Vector3>();
+        private readonly List<Vector3> _activeGridPath = new List<Vector3>(32);
+        private readonly List<Vector3> _railWindowBuffer = new List<Vector3>(32);
+        private readonly List<Vector3> _targetWorldPoints = new List<Vector3>(64);
+        private readonly List<Vector3> _interpWorldPoints = new List<Vector3>(64);
+        private readonly List<Vector3> _denseWorldScratch = new List<Vector3>(64);
         private readonly List<Vector3> _settleFrom = new List<Vector3>();
-        private readonly List<Vector3> _jointVelocities = new List<Vector3>();
+        private readonly List<Vector3> _railSliceBuffer = new List<Vector3>(32);
         private readonly List<Color> _displayColors = new List<Color>(16);
         private readonly List<GeckoSkin> _extraSkins = new List<GeckoSkin>();
         private readonly List<LinkedSegmentLayout> _activeSegments = new List<LinkedSegmentLayout>(8);
@@ -109,12 +108,18 @@ namespace GeckoGo.Features.Gameplay
         private int _headIndex;
         private float _offset;
 
-        // Trạng thái kéo theo vết.
+        // Trạng thái kéo chuẩn Gecko Out: PathWalker dọc đường Bezier + pointsWorld -> interpolatedPointsWorld.
         private bool _dragging;
         private GeckoEnd _dragEnd;
-        private Vector3 _dragHead;
-        private Vector3 _dragTarget;
-        private Vector3 _dragVelocity;
+        private Vector3 _lastDragFingerLocal;
+        private Vector3 _dragFingerDir;
+        private bool _hasLastDragFinger;
+        private float _backAlongRailTarget;
+        private bool _hasPreview;
+        private GeckoEnd _previewEnd;
+        private Vector3 _previewLocal;
+        private float _previewLead;
+        private float _previewLeadTarget;
 
         // Trạng thái nắn về lưới sau khi thả tay.
         private bool _settling;
@@ -134,6 +139,7 @@ namespace GeckoGo.Features.Gameplay
         private float _exitTo;
         private float _exitProgress;
         private readonly List<Vector3> _exitVisualStart = new List<Vector3>();
+        private readonly List<Vector3> _exitBezierPath = new List<Vector3>();
 
         private Tween _exitTween;
         private Tween _shakeTween;
@@ -179,6 +185,13 @@ namespace GeckoGo.Features.Gameplay
         /// <summary>Đúng nếu tắc kè đang chạy hoạt ảnh chui vào lỗ.</summary>
         public bool IsExiting => _exiting;
 
+        /// <summary>Ước lượng thời gian (giây) để tắc kè có <paramref name="cellCount"/> đốt chui hết vào lỗ.</summary>
+        public static float EstimateExitDuration(int cellCount)
+        {
+            int count = Mathf.Max(1, cellCount);
+            return Mathf.Clamp((count + ExitDepthTravel) / ExitCrawlSpeed, 0.14f, 0.55f);
+        }
+
         /// <summary>Skin hiển thị thân tắc kè của view này (dùng để đồng bộ tư thế khi bàn giao từ skin phụ).</summary>
         internal GeckoSkin Skin => skin;
 
@@ -220,7 +233,10 @@ namespace GeckoGo.Features.Gameplay
             _exiting = false;
             _isPartialExit = false;
             _dragging = false;
+            ClearPreview();
             _settling = false;
+            _interpWorldPoints.Clear();
+            ClearAllSkinsRailSlice();
             _hasColorOverride = false;
             _isFrozen = false;
             _eyesLocked = false;
@@ -318,7 +334,10 @@ namespace GeckoGo.Features.Gameplay
             }
 
             _dragging = false;
+            ClearPreview();
             _settling = false;
+            _interpWorldPoints.Clear();
+            ClearAllSkinsRailSlice();
             _jointCount = count;
             ResetPathToCells();
             ApplyPathJoints();
@@ -390,7 +409,10 @@ namespace GeckoGo.Features.Gameplay
             _exiting = false;
             _isPartialExit = false;
             _dragging = false;
+            ClearPreview();
             _settling = false;
+            _interpWorldPoints.Clear();
+            ClearAllSkinsRailSlice();
             _hasColorOverride = false;
             _isFrozen = frozen;
             _eyesLocked = false;
@@ -455,27 +477,21 @@ namespace GeckoGo.Features.Gameplay
             _spawnScale = 1f;
 
             _dragEnd = end;
-            _settling = false;
-            _offset = 0f;
-
-            Transform endJoint = GetPartTransform(end == GeckoEnd.Head ? 0 : _jointCount - 1);
-            _dragHead = endJoint != null ? endJoint.localPosition : CellToLocal(_gecko.EndCell(end));
-            _dragTarget = _dragHead;
-            _dragVelocity = Vector3.zero;
-
-            _jointVelocities.Clear();
-            for (int i = 0; i < _jointCount; i++)
+            if (_settling || _path.Count == 0)
             {
-                _jointVelocities.Add(Vector3.zero);
+                _settling = false;
+                ResetPathToCells();
             }
 
+            ClearPreview();
+            _dragFingerDir = Vector3.zero;
+            _hasLastDragFinger = false;
             _dragging = true;
         }
 
         /// <summary>
-        /// Cập nhật vị trí ngón tay khi đang kéo. Đầu được kéo nhắm tới ngón tay nhưng bị kẹp quanh tâm ô đầu hiện tại của model:
-        /// mỗi hướng tối đa <paramref name="limitN"/> / <paramref name="limitE"/> / <paramref name="limitS"/> / <paramref name="limitW"/> ô
-        /// (nửa ô khi ô kế bên đi được, ít hơn khi bị chặn) – không xuyên tường / tắc kè khác.
+        /// Cập nhật vị trí ngón tay khi kéo (chuẩn Gecko Out): bám 1:1 dọc đường Bezier của các ô mở hợp lệ,
+        /// bỏ qua lực tỳ ngang vào tường/vật cản và dẫn đuôi mượt đúng hướng khi lùi.
         /// </summary>
         public void UpdateDrag(Vector3 fingerWorld, float limitN, float limitE, float limitS, float limitW)
         {
@@ -485,15 +501,167 @@ namespace GeckoGo.Features.Gameplay
             }
 
             float cellSize = _board.CellSize;
-            Vector3 center = CellToLocal(_gecko.EndCell(_dragEnd));
+            Cell endCell = _gecko.EndCell(_dragEnd);
+            Vector3 center = CellToLocal(endCell);
             Vector3 finger = transform.parent != null ? transform.parent.InverseTransformPoint(fingerWorld) : fingerWorld;
+            if (_hasLastDragFinger)
+            {
+                Vector3 delta = finger - _lastDragFingerLocal;
+                delta.y = 0f;
+                if (delta.sqrMagnitude > 1e-6f)
+                {
+                    _dragFingerDir = delta.normalized;
+                }
+            }
 
-            float dx = Mathf.Clamp((finger.x - center.x) / cellSize, -limitW, limitE);
-            float dz = Mathf.Clamp((finger.z - center.z) / cellSize, -limitS, limitN);
-            _dragTarget = new Vector3(center.x + (dx * cellSize), center.y, center.z + (dz * cellSize));
+            _lastDragFingerLocal = finger;
+            _hasLastDragFinger = true;
+
+            float dx = (finger.x - center.x) / cellSize;
+            float dz = (finger.z - center.z) / cellSize;
+            float absX = Mathf.Abs(dx);
+            float absZ = Mathf.Abs(dz);
+
+            float limitX = dx >= 0f ? limitE : limitW;
+            float limitZ = dz >= 0f ? limitN : limitS;
+
+            List<Cell> cells = _gecko.Cells;
+            bool hasNeck = cells.Count >= 2;
+            Cell neckCell = hasNeck ? EndOrderedCell(cells, 1) : default;
+            int stepX = dx >= 0f ? 1 : -1;
+            int stepZ = dz >= 0f ? -1 : 1;
+            bool xIsNeck = hasNeck && endCell.R == neckCell.R && (endCell.C + stepX) == neckCell.C;
+            bool zIsNeck = hasNeck && endCell.C == neckCell.C && (endCell.R + stepZ) == neckCell.R;
+            float currentBackOffset = _dragEnd == GeckoEnd.Head ? _offset : -_offset;
+
+            if (currentBackOffset > 0.02f)
+            {
+                if (xIsNeck)
+                {
+                    limitX = Mathf.Max(limitX, 0.5f);
+                }
+                else if (zIsNeck)
+                {
+                    limitZ = Mathf.Max(limitZ, 0.5f);
+                }
+            }
+
+            bool xOpen = limitX > 0.2f;
+            bool zOpen = limitZ > 0.2f;
+
+            // Chỉ bám theo trục đi được (mở); khi ngón tay tỳ vào mép tường/rắn khác thì bỏ qua trục bị chặn.
+            bool chooseX;
+            if (currentBackOffset > 0.02f && xIsNeck && absX > 0.02f && absZ < 0.5f)
+            {
+                chooseX = true;
+            }
+            else if (currentBackOffset > 0.02f && zIsNeck && absZ > 0.02f && absX < 0.5f)
+            {
+                chooseX = false;
+            }
+            else if (xOpen && !zOpen && absX > 0.02f)
+            {
+                chooseX = true;
+            }
+            else if (zOpen && !xOpen && absZ > 0.02f)
+            {
+                chooseX = false;
+            }
+            else if (!xOpen && !zOpen)
+            {
+                _backAlongRailTarget = 0f;
+                _previewLeadTarget = 0f;
+                return;
+            }
+            else if (_hasPreview && _previewLead > 0.02f && _previewEnd == _dragEnd)
+            {
+                Vector3 prevDir = _previewLocal - center;
+                bool previewIsX = Mathf.Abs(prevDir.x) >= Mathf.Abs(prevDir.z);
+                chooseX = previewIsX ? (absX * 1.2f >= absZ) : (absX > absZ * 1.2f);
+            }
+            else
+            {
+                chooseX = absX >= absZ;
+            }
+
+            int dr;
+            int dc;
+            float rawPull;
+            float limit;
+            if (chooseX)
+            {
+                dc = stepX;
+                dr = 0;
+                rawPull = absX;
+                limit = limitX;
+            }
+            else
+            {
+                dr = stepZ;
+                dc = 0;
+                rawPull = absZ;
+                limit = limitZ;
+            }
+
+            if (rawPull <= 0.02f || limit <= 0.2f)
+            {
+                _backAlongRailTarget = 0f;
+                _previewLeadTarget = 0f;
+                return;
+            }
+
+            Cell pullCell = new Cell(endCell.R + dr, endCell.C + dc);
+            bool isNeck = hasNeck && pullCell == neckCell;
+            if (isNeck)
+            {
+                if (currentBackOffset > 0.02f)
+                {
+                    // Đang hoàn tất bước trượt vào ô hiện tại (0.50 → 0.00): bám đúng 1:1 theo tay.
+                    _previewLeadTarget = 0f;
+                    _backAlongRailTarget = Mathf.Clamp(rawPull, 0f, 0.5f);
+                    return;
+                }
+
+                // Chủ động đẩy lùi: xem trước đúng ô lùi hợp lệ ở đầu đối diện trên đường Bezier.
+                _backAlongRailTarget = 0f;
+                if (TryResolveReverseCell(out Cell reverseCell))
+                {
+                    GeckoEnd otherEnd = _dragEnd == GeckoEnd.Head ? GeckoEnd.Tail : GeckoEnd.Head;
+                    Vector3 reverseLocal = CellToLocal(reverseCell);
+                    SetPreviewTarget(otherEnd, reverseLocal, Mathf.Clamp(rawPull, 0f, limit));
+                }
+                else
+                {
+                    _previewLeadTarget = 0f;
+                }
+
+                return;
+            }
+
+            _backAlongRailTarget = 0f;
+            SetPreviewTarget(_dragEnd, CellToLocal(pullCell), Mathf.Clamp(rawPull, 0f, limit));
         }
 
-        /// <summary>Thả tay: nắn các khớp từ vị trí đang kéo về tâm ô của model.</summary>
+        private void SetPreviewTarget(GeckoEnd previewEnd, Vector3 previewLocal, float targetLead)
+        {
+            if (!_hasPreview || _previewLead <= 0.015f)
+            {
+                _hasPreview = true;
+                _previewEnd = previewEnd;
+                _previewLocal = previewLocal;
+                _previewLeadTarget = targetLead;
+            }
+            else if (_previewEnd == previewEnd && SamePoint(_previewLocal, previewLocal))
+            {
+                _previewLeadTarget = targetLead;
+            }
+            else
+            {
+                _previewLeadTarget = 0f;
+            }
+        }
+
+        /// <summary>Thả tay: đưa target về đúng ô lưới để <c>interpolatedPointsWorld</c> tự nắn mượt gọn vào ô.</summary>
         public void EndDrag()
         {
             if (!_dragging)
@@ -502,21 +670,17 @@ namespace GeckoGo.Features.Gameplay
             }
 
             _dragging = false;
+            _backAlongRailTarget = 0f;
+            _previewLeadTarget = 0f;
             if (_exiting || _gecko == null || _gecko.IsGone || _gecko.Cells.Count == 0)
             {
                 return;
             }
 
-            if (_gecko.Cells.Count != _jointCount)
+            if (_gecko.Cells.Count != _jointCount || _path.Count == 0)
             {
                 Refresh();
-                return;
             }
-
-            CaptureJointPositions(_settleFrom);
-            ResetPathToCells();
-            _settleTime = 0f;
-            _settling = true;
         }
 
         /// <summary>
@@ -538,12 +702,6 @@ namespace GeckoGo.Features.Gameplay
                 return;
             }
 
-            if (_dragging)
-            {
-                // Đang kéo: đường thân dựng lại từ ô model mỗi frame (cả đi tới lẫn đi lùi) nên không cần làm gì thêm.
-                return;
-            }
-
             if (_settling)
             {
                 // Bước mới giữa lúc đang nắn: lấy vị trí hiện tại làm điểm bắt đầu nắn tới ô mới.
@@ -561,14 +719,32 @@ namespace GeckoGo.Features.Gameplay
                     return;
                 }
 
-                if (_headIndex > 0)
-                {
-                    _path.RemoveRange(0, _headIndex);
-                    _headIndex = 0;
-                }
+                Vector3 newHead = CellToLocal(cells[0]);
+                bool matchesPreview = _hasPreview && _previewEnd == GeckoEnd.Head && SamePoint(_previewLocal, newHead);
+                float carriedPreview = matchesPreview ? _previewLead : 0f;
+                ClearPreview();
 
-                _path.Insert(0, CellToLocal(cells[0]));
-                _offset += 1f;
+                if (_headIndex > 0 && SamePoint(_path[_headIndex - 1], newHead))
+                {
+                    _headIndex -= 1;
+                    _offset = matchesPreview ? (1f - carriedPreview) : (_offset + 1f);
+                }
+                else
+                {
+                    if (_headIndex > 0)
+                    {
+                        _path.RemoveRange(0, _headIndex);
+                        _headIndex = 0;
+                    }
+
+                    if (_offset < 0f)
+                    {
+                        _offset = 0f;
+                    }
+
+                    _path.Insert(0, newHead);
+                    _offset = matchesPreview ? (1f - carriedPreview) : (_offset + 1f);
+                }
             }
             else
             {
@@ -579,15 +755,34 @@ namespace GeckoGo.Features.Gameplay
                     return;
                 }
 
-                int keep = oldTailIndex + 1;
-                if (_path.Count > keep)
-                {
-                    _path.RemoveRange(keep, _path.Count - keep);
-                }
+                Vector3 newTail = CellToLocal(cells[count - 1]);
+                bool matchesPreview = _hasPreview && _previewEnd == GeckoEnd.Tail && SamePoint(_previewLocal, newTail);
+                float carriedPreview = matchesPreview ? _previewLead : 0f;
+                ClearPreview();
 
-                _path.Add(CellToLocal(cells[count - 1]));
-                _headIndex += 1;
-                _offset -= 1f;
+                int nextTailSlot = oldTailIndex + 1;
+                if (nextTailSlot < _path.Count && SamePoint(_path[nextTailSlot], newTail))
+                {
+                    _headIndex += 1;
+                    _offset = matchesPreview ? -(1f - carriedPreview) : (_offset - 1f);
+                }
+                else
+                {
+                    int keep = oldTailIndex + 1;
+                    if (_path.Count > keep)
+                    {
+                        _path.RemoveRange(keep, _path.Count - keep);
+                    }
+
+                    if (_offset > 0f)
+                    {
+                        _offset = 0f;
+                    }
+
+                    _path.Add(newTail);
+                    _headIndex += 1;
+                    _offset = matchesPreview ? -(1f - carriedPreview) : (_offset - 1f);
+                }
             }
 
             TrimPath();
@@ -632,7 +827,10 @@ namespace GeckoGo.Features.Gameplay
             _path.Clear();
             _path.AddRange(_settleFrom);
             _dragging = false;
+            ClearPreview();
             _settling = false;
+            _interpWorldPoints.Clear();
+            ClearAllSkinsRailSlice();
 
             Vector3 holeLocal = CellToLocal(info.HoleCell);
             if (info.End == GeckoEnd.Head)
@@ -1030,7 +1228,9 @@ namespace GeckoGo.Features.Gameplay
             {
                 SetAllSkinsJointHeightReference(transform.TransformPoint(_path[_exitHoleIndex]).y);
 
-                _offset = Mathf.Lerp(_exitFrom, _exitTo, _exitProgress);
+                // Gia tốc lực hút mượt: đầu vào êm rồi tăng tốc hút dứt khoát khi phần đuôi tụt vào lỗ.
+                float curvedProgress = Mathf.Lerp(_exitProgress, _exitProgress * _exitProgress, ExitSuctionAccelBlend);
+                _offset = Mathf.Lerp(_exitFrom, _exitTo, curvedProgress);
                 if (_hasNestedReveal && !_nestedUnderlayVisible && _nestedUnderlay != null && IsReadyToShowNestedUnderlay())
                 {
                     _nestedUnderlayVisible = true;
@@ -1041,16 +1241,39 @@ namespace GeckoGo.Features.Gameplay
             }
             else if (_dragging)
             {
-                UpdateDragFollow(dt);
+                float targetOffset = _dragEnd == GeckoEnd.Head ? _backAlongRailTarget : -_backAlongRailTarget;
+                _offset = GeckoPathMath.Follow(_offset, targetOffset, dt, SnakeMovementSpeed, FollowGain);
+
+                float activePreviewTarget = Mathf.Abs(_offset) <= 0.02f ? _previewLeadTarget : 0f;
+                _previewLead = GeckoPathMath.Follow(_previewLead, activePreviewTarget, dt, SnakeMovementSpeed, FollowGain * 1.25f);
+                if (_hasPreview && _previewLead <= 0.0005f && activePreviewTarget <= 0.0005f)
+                {
+                    _hasPreview = false;
+                    _previewLead = 0f;
+                }
+
+                ApplyPathJoints(dt, snapDense: false);
             }
             else if (_settling)
             {
+                ClearPreview();
+                ClearAllSkinsRailSlice();
                 UpdateSettle(dt);
             }
             else if (_path.Count > 0)
             {
-                _offset = GeckoPathMath.Follow(_offset, 0f, dt, FollowBaseSpeed, FollowGain);
-                ApplyPathJoints();
+                _offset = GeckoPathMath.Follow(_offset, 0f, dt, SnakeMovementSpeed, FollowGain);
+                if (_hasPreview)
+                {
+                    _previewLead = GeckoPathMath.Follow(_previewLead, 0f, dt, SnakeMovementSpeed, FollowGain);
+                    if (_previewLead <= 0.0005f)
+                    {
+                        _hasPreview = false;
+                        _previewLead = 0f;
+                    }
+                }
+
+                ApplyPathJoints(dt, snapDense: false);
             }
         }
 
@@ -1064,86 +1287,70 @@ namespace GeckoGo.Features.Gameplay
             KillAllTweens();
         }
 
-        /// <summary>
-        /// Đầu bám ngón tay; thân nằm trên đường nối <b>vị trí đầu theo tay → các ô thật của model</b> (bỏ ô đầu nếu đầu đã lùi
-        /// về phía cổ), nên hình luôn khớp model dù đi tới, đi lùi hay đổi hướng nhanh. Các đốt đuổi mượt tới vị trí đó
-        /// (<c>JointSmoothTime</c>) để thân uốn mềm như sợi dây khi kéo nhanh.
-        /// </summary>
-        private void UpdateDragFollow(float dt)
+        private void ClearPreview()
         {
-            if (_board == null || _gecko == null || _gecko.Cells.Count != _jointCount)
-            {
-                return;
-            }
-
-            float cellSize = _board.CellSize;
-            _dragHead = Vector3.SmoothDamp(_dragHead, _dragTarget, ref _dragVelocity, DragSmoothTime, DragMaxSpeedCells * cellSize, dt);
-
-            BuildDragPolyline(cellSize);
-
-            for (int k = 0; k < _jointCount; k++)
-            {
-                int i = _dragEnd == GeckoEnd.Head ? k : _jointCount - 1 - k;
-                Vector3 target = GeckoPathMath.SampleByDistance(_trail, k * cellSize);
-                Vector3 pos;
-                if (k == 0)
-                {
-                    pos = _dragHead;
-                }
-                else
-                {
-                    Transform joint = GetPartTransform(i);
-                    Vector3 current = joint != null ? joint.localPosition : target;
-                    Vector3 vel = i < _jointVelocities.Count ? _jointVelocities[i] : Vector3.zero;
-                    pos = Vector3.SmoothDamp(current, target, ref vel, JointSmoothTime, Mathf.Infinity, dt);
-                    if (i < _jointVelocities.Count)
-                    {
-                        _jointVelocities[i] = vel;
-                    }
-                }
-
-                SetJoint(i, pos, 1f);
-            }
-
-            UpdateHeadRotation();
+            _hasPreview = false;
+            _previewLead = 0f;
+            _previewLeadTarget = 0f;
+            _backAlongRailTarget = 0f;
         }
 
         /// <summary>
-        /// Đường thân khi kéo (thứ tự từ đầu đang kéo): vị trí đầu theo tay, rồi tâm các ô model; ô đầu bị bỏ nếu đầu đã lùi về phía
-        /// ô cổ (tránh thân gập ngược); cuối cùng kéo dài 2 ô sau ô cuối để khi đầu lùi, đuôi có chỗ trượt ra.
+        /// Dự đoán đúng ô tiếp theo mà đầu đối diện sẽ lùi vào (khớp 100% công thức chấm điểm của <see cref="DragController"/>)
+        /// để khi người chơi đẩy lùi rẽ góc, toàn thân và đuôi trượt đúng đường Bezier ngay từ đầu.
         /// </summary>
-        private void BuildDragPolyline(float cellSize)
+        private bool TryResolveReverseCell(out Cell bestCell)
         {
-            _trail.Clear();
-            _trail.Add(_dragHead);
+            bestCell = default;
+            BoardModel model = _board != null ? _board.Board : null;
+            if (model == null || _gecko == null || _gecko.Cells.Count < 2)
+            {
+                return false;
+            }
 
             List<Cell> cells = _gecko.Cells;
             int n = cells.Count;
-            Vector3 e0 = CellToLocal(EndOrderedCell(cells, 0));
-            int start = 0;
-            if (n >= 2)
+            GeckoEnd other = _dragEnd == GeckoEnd.Head ? GeckoEnd.Tail : GeckoEnd.Head;
+            Cell farEnd = _gecko.EndCell(other);
+            Cell farNeck = other == GeckoEnd.Head ? cells[1] : cells[n - 2];
+            int straightR = farEnd.R - farNeck.R;
+            int straightC = farEnd.C - farNeck.C;
+
+            float fingerC = _dragFingerDir.x;
+            float fingerR = -_dragFingerDir.z;
+
+            bool found = false;
+            float bestScore = float.NegativeInfinity;
+            for (int d = 0; d < 4; d++)
             {
-                Vector3 e1 = CellToLocal(EndOrderedCell(cells, 1));
-                Vector3 toHead = _dragHead - e0;
-                toHead.y = 0f;
-                Vector3 toNeck = e1 - e0;
-                toNeck.y = 0f;
-                if (Vector3.Dot(toHead, toNeck) > 0f)
+                int dr = d == 0 ? -1 : d == 2 ? 1 : 0;
+                int dc = d == 1 ? 1 : d == 3 ? -1 : 0;
+                Cell candidate = new Cell(farEnd.R + dr, farEnd.C + dc);
+                if (candidate == farNeck)
                 {
-                    start = 1;
+                    continue;
+                }
+
+                if (model.InBounds(candidate) && model.HoleIdAt(candidate) >= 0)
+                {
+                    continue;
+                }
+
+                if (!model.CheckStep(_gecko, other, candidate).Ok)
+                {
+                    continue;
+                }
+
+                float score = (2f * ((dr * straightR) + (dc * straightC))) + (dr * fingerR) + (dc * fingerC);
+                if (!found || score > bestScore)
+                {
+                    bestCell = candidate;
+                    bestScore = score;
+                    found = true;
                 }
             }
 
-            for (int k = start; k < n; k++)
-            {
-                _trail.Add(CellToLocal(EndOrderedCell(cells, k)));
-            }
-
-            Vector3 last = CellToLocal(EndOrderedCell(cells, n - 1));
-            Vector3 dir = n >= 2 ? last - CellToLocal(EndOrderedCell(cells, n - 2)) : last - _dragHead;
-            dir.y = 0f;
-            dir = dir.sqrMagnitude > 1e-6f ? dir.normalized : Vector3.back;
-            _trail.Add(last + (dir * (TrailSpare * cellSize)));
+            return found;
         }
 
         /// <summary>Ô thứ <paramref name="k"/> tính từ đầu đang kéo.</summary>
@@ -1152,12 +1359,13 @@ namespace GeckoGo.Features.Gameplay
             return _dragEnd == GeckoEnd.Head ? cells[k] : cells[cells.Count - 1 - k];
         }
 
-        /// <summary>Nắn từ vị trí lúc thả tay về tâm ô (ease-out).</summary>
+        /// <summary>Nắn từ vị trí lúc thả tay về tâm ô (ease-out bậc 3 mượt mà).</summary>
         private void UpdateSettle(float dt)
         {
             _settleTime += dt;
             float t = Mathf.Clamp01(_settleTime / SettleDuration);
-            float e = 1f - ((1f - t) * (1f - t));
+            float inv = 1f - t;
+            float e = 1f - (inv * inv * inv);
             float spacing = _board != null ? _board.CellSize : 1f;
 
             for (int i = 0; i < _jointCount; i++)
@@ -1171,11 +1379,21 @@ namespace GeckoGo.Features.Gameplay
             if (t >= 1f)
             {
                 _settling = false;
+                ApplyPathJoints();
             }
         }
 
-        /// <summary>Đặt các khớp theo cửa sổ hiện tại trên đường đi <c>_path</c> (bước không do kéo / chui lỗ).</summary>
+        /// <summary>
+        /// Cập nhật các điểm mật độ cao chuẩn Gecko Out (<c>pointsWorld</c> lấy mẫu 5 điểm/ô trên đường Bezier
+        /// rồi nội suy mượt sang <c>interpolatedPointsWorld</c> ở tốc độ <c>SnakePointsSmoothSpeed = 20</c>),
+        /// hoặc đặt khớp trực tiếp theo <c>_path</c> khi đang chui lỗ.
+        /// </summary>
         private void ApplyPathJoints()
+        {
+            ApplyPathJoints(0f, true);
+        }
+
+        private void ApplyPathJoints(float dt, bool snapDense)
         {
             if (_board == null || _jointCount <= 0 || _path.Count == 0)
             {
@@ -1183,19 +1401,19 @@ namespace GeckoGo.Features.Gameplay
             }
 
             float spacing = _board.CellSize;
-            for (int i = 0; i < _jointCount; i++)
+            if (_exiting)
             {
-                float u = _headIndex + i + _offset;
-                float scaleFactor = 1f;
-                float dip = 0f;
-
-                if (_exiting)
+                ClearAllSkinsRailSlice();
+                for (int i = 0; i < _jointCount; i++)
                 {
+                    float u = _headIndex + i + _offset;
+                    float scaleFactor = 1f;
+                    float dip = 0f;
+
                     if (_isPartialExit)
                     {
                         if (i >= _exitStartJoint && i <= _exitEndJoint)
                         {
-                            // Chỉ đoạn ở đầu mút chui vào lỗ và thu nhỏ về 0 ngay tại miệng lỗ; phần còn lại giữ nguyên kích thước trượt tới ô mới.
                             float dist = _exitEnd == GeckoEnd.Head ? u - _exitHoleIndex : _exitHoleIndex - u;
                             float descent = 1f - GeckoPathMath.HoleShrink(dist, ExitLipApproach);
                             dip = descent * ExitDipDepth * spacing;
@@ -1205,43 +1423,215 @@ namespace GeckoGo.Features.Gameplay
                     }
                     else
                     {
-                        // Thân giữ kích thước khi bò tới miệng, rồi hạ theo từng khớp.
                         float dist = _exitEnd == GeckoEnd.Head ? u - _exitHoleIndex : _exitHoleIndex - u;
                         float descent = 1f - GeckoPathMath.HoleShrink(dist, ExitLipApproach);
                         dip = descent * ExitDipDepth * spacing;
                         scaleFactor = GeckoPathMath.HoleShrink(dist + ExitDepthTravel, ExitDepthTravel);
                         if (_hasNestedReveal)
                         {
-                            // Nâng vỏ ngoài dọc +Y (camera ortho nhìn thẳng xuống nên không lệch màn hình) để vẽ đè lên lớp trong
-                            // không bị z-fighting; độ nâng hạ mượt về 0 khi đốt bắt đầu chìm vào miệng lỗ.
                             dip -= NestedOuterLiftCells * spacing * (1f - descent);
                         }
 
                         u = dist < 0f ? _exitHoleIndex : u;
                     }
+
+                    Vector3 pos = SampleExitSmooth(u, spacing);
+                    pos.y -= dip;
+                    SetJoint(i, pos, scaleFactor);
                 }
 
-                Vector3 pos = GeckoPathMath.Sample(_path, u, Vector3.zero, Vector3.zero, spacing);
-                pos.y -= dip;
-                SetJoint(i, pos, scaleFactor);
-            }
-
-            if (_exiting && _isPartialExit)
-            {
-                // Khi đuôi đoạn đang chui tiến sát miệng lỗ, thu mượt phần nối đuôi về 0 để không kéo sợi ra khỏi lỗ.
-                float tailU = _headIndex + _exitTailJointIndex + _offset;
-                float tailDist = _exitEnd == GeckoEnd.Head ? tailU - _exitHoleIndex : _exitHoleIndex - tailU;
-                float detachWeight = Mathf.Clamp01(Mathf.InverseLerp(ExitLipApproach, ExitDetachStartDist, tailDist));
-                GetSkinAt(_exitingSegIndex)?.SetTailTargetWeight(detachWeight);
-                if (_exitNeighborSegIndex >= 0
-                    && _exitNeighborSegIndex < _activeSegments.Count
-                    && _activeSegments[_exitNeighborSegIndex].TailJoint == LinkedTailJoint.TailToTail)
+                if (_isPartialExit)
                 {
-                    GetSkinAt(_exitNeighborSegIndex)?.SetTailTargetWeight(detachWeight);
+                    float tailU = _headIndex + _exitTailJointIndex + _offset;
+                    float tailDist = _exitEnd == GeckoEnd.Head ? tailU - _exitHoleIndex : _exitHoleIndex - tailU;
+                    float detachWeight = Mathf.Clamp01(Mathf.InverseLerp(ExitLipApproach, ExitDetachStartDist, tailDist));
+                    GetSkinAt(_exitingSegIndex)?.SetTailTargetWeight(detachWeight);
+                    if (_exitNeighborSegIndex >= 0
+                        && _exitNeighborSegIndex < _activeSegments.Count
+                        && _activeSegments[_exitNeighborSegIndex].TailJoint == LinkedTailJoint.TailToTail)
+                    {
+                        GetSkinAt(_exitNeighborSegIndex)?.SetTailTargetWeight(detachWeight);
+                    }
+                }
+
+                UpdateHeadRotation();
+                return;
+            }
+
+            List<Vector3> activePath = _path;
+            int activeHeadIndex = _headIndex;
+            float activeOffset = _offset;
+
+            if (_hasPreview && _previewLead > 0.0005f && Mathf.Abs(_offset) <= 0.02f)
+            {
+                _activeGridPath.Clear();
+                if (_previewEnd == GeckoEnd.Head)
+                {
+                    _activeGridPath.Add(_previewLocal);
+                    for (int k = _headIndex; k < _path.Count; k++)
+                    {
+                        _activeGridPath.Add(_path[k]);
+                    }
+
+                    activePath = _activeGridPath;
+                    activeHeadIndex = 1;
+                    activeOffset = -_previewLead;
+                }
+                else
+                {
+                    int tailIdx = Mathf.Min(_headIndex + _jointCount - 1, _path.Count - 1);
+                    for (int k = 0; k <= tailIdx; k++)
+                    {
+                        _activeGridPath.Add(_path[k]);
+                    }
+
+                    _activeGridPath.Add(_previewLocal);
+                    activePath = _activeGridPath;
+                    activeHeadIndex = _headIndex;
+                    activeOffset = _previewLead;
                 }
             }
 
+            if (_jointCount < 2 || activePath.Count < 2)
+            {
+                ClearAllSkinsRailSlice();
+                for (int i = 0; i < _jointCount; i++)
+                {
+                    Vector3 pos = GeckoPathMath.Sample(activePath, activeHeadIndex + i + activeOffset, Vector3.zero, Vector3.zero, spacing);
+                    SetJoint(i, pos, 1f);
+                }
+
+                UpdateHeadRotation();
+                return;
+            }
+
+            float uStart = activeHeadIndex + activeOffset;
+            float uEnd = activeHeadIndex + (_jointCount - 1) + activeOffset;
+            int count = activePath.Count;
+            int firstIdx = Mathf.Clamp(Mathf.FloorToInt(uStart), 0, count - 1);
+            int lastIdx = Mathf.Clamp(Mathf.CeilToInt(uEnd), 0, count - 1);
+
+            _railWindowBuffer.Clear();
+            float localStart = uStart - firstIdx;
+            float localEnd = uEnd - firstIdx;
+
+            if (uStart < 0f)
+            {
+                _railWindowBuffer.Add(GeckoPathMath.Sample(activePath, -1f, Vector3.zero, Vector3.zero, spacing));
+                localStart += 1f;
+                localEnd += 1f;
+            }
+
+            for (int k = firstIdx; k <= lastIdx; k++)
+            {
+                _railWindowBuffer.Add(activePath[k]);
+            }
+
+            if (uEnd > count - 1)
+            {
+                _railWindowBuffer.Add(GeckoPathMath.Sample(activePath, count, Vector3.zero, Vector3.zero, spacing));
+            }
+
+            int denseCount = ((_jointCount - 1) * SamplesPerCell) + 1;
+            GeckoSkinMath.SampleSlicedBezierPath(_railWindowBuffer, localStart, localEnd, denseCount, _targetWorldPoints);
+
+            if (snapDense || dt <= 0f || _interpWorldPoints.Count != _targetWorldPoints.Count)
+            {
+                _interpWorldPoints.Clear();
+                for (int i = 0; i < _targetWorldPoints.Count; i++)
+                {
+                    _interpWorldPoints.Add(_targetWorldPoints[i]);
+                }
+            }
+            else
+            {
+                float smoothT = 1f - Mathf.Exp(-SnakePointsSmoothSpeed * dt);
+                for (int i = 0; i < _targetWorldPoints.Count; i++)
+                {
+                    _interpWorldPoints[i] = Vector3.Lerp(_interpWorldPoints[i], _targetWorldPoints[i], smoothT);
+                }
+            }
+
+            for (int i = 0; i < _jointCount; i++)
+            {
+                int sampleIdx = Mathf.Min(i * SamplesPerCell, _interpWorldPoints.Count - 1);
+                SetJoint(i, _interpWorldPoints[sampleIdx], 1f);
+            }
+
+            SyncSkinsDenseCenterline();
             UpdateHeadRotation();
+        }
+
+        private void SyncSkinsDenseCenterline()
+        {
+            if (_interpWorldPoints.Count < 2)
+            {
+                ClearAllSkinsRailSlice();
+                return;
+            }
+
+            if (_activeSkinCount <= 1 || _activeSegments.Count != _activeSkinCount)
+            {
+                if (skin == null)
+                {
+                    ClearAllSkinsRailSlice();
+                    return;
+                }
+
+                _denseWorldScratch.Clear();
+                for (int i = 0; i < _interpWorldPoints.Count; i++)
+                {
+                    _denseWorldScratch.Add(transform.TransformPoint(_interpWorldPoints[i]));
+                }
+
+                skin.SetDenseCenterline(_denseWorldScratch);
+                return;
+            }
+
+            for (int s = 0; s < _activeSkinCount; s++)
+            {
+                GeckoSkin segSkin = GetSkinAt(s);
+                if (segSkin == null)
+                {
+                    continue;
+                }
+
+                LinkedSegmentLayout seg = _activeSegments[s];
+                if (seg.TailJoint != LinkedTailJoint.Free || seg.Length < 2)
+                {
+                    segSkin.ClearRailSlice();
+                    continue;
+                }
+
+                int startSample = Mathf.Clamp(seg.StartCell * SamplesPerCell, 0, _interpWorldPoints.Count - 1);
+                int endSample = Mathf.Clamp(seg.EndCell * SamplesPerCell, startSample, _interpWorldPoints.Count - 1);
+                _denseWorldScratch.Clear();
+                if (seg.HeadAtStart)
+                {
+                    for (int i = startSample; i <= endSample; i++)
+                    {
+                        _denseWorldScratch.Add(transform.TransformPoint(_interpWorldPoints[i]));
+                    }
+                }
+                else
+                {
+                    for (int i = endSample; i >= startSample; i--)
+                    {
+                        _denseWorldScratch.Add(transform.TransformPoint(_interpWorldPoints[i]));
+                    }
+                }
+
+                segSkin.SetDenseCenterline(_denseWorldScratch);
+            }
+        }
+
+        private void ClearAllSkinsRailSlice()
+        {
+            skin?.ClearRailSlice();
+            for (int i = 0; i < _extraSkins.Count; i++)
+            {
+                _extraSkins[i]?.ClearRailSlice();
+            }
         }
 
         private void SetJoint(int index, Vector3 localPos, float scaleFactor)
@@ -1423,12 +1813,42 @@ namespace GeckoGo.Features.Gameplay
             callback?.Invoke(_gecko, info);
         }
 
+        private void RebuildExitBezierPath()
+        {
+            _exitBezierPath.Clear();
+            if (_path.Count < 2)
+            {
+                return;
+            }
+
+            int denseCount = ((_path.Count - 1) * SamplesPerCell) + 1;
+            GeckoSkinMath.SampleSlicedBezierPath(_path, 0f, _path.Count - 1, denseCount, _exitBezierPath);
+        }
+
+        private Vector3 SampleExitSmooth(float u, float spacing)
+        {
+            if (_exitBezierPath.Count >= 2 && _path.Count >= 2)
+            {
+                float maxU = _path.Count - 1;
+                if (u >= 0f && u <= maxU)
+                {
+                    float denseU = u * SamplesPerCell;
+                    int lo = Mathf.Clamp(Mathf.FloorToInt(denseU), 0, _exitBezierPath.Count - 1);
+                    int hi = Mathf.Min(lo + 1, _exitBezierPath.Count - 1);
+                    return Vector3.Lerp(_exitBezierPath[lo], _exitBezierPath[hi], denseU - lo);
+                }
+            }
+
+            return GeckoPathMath.Sample(_path, u, Vector3.zero, Vector3.zero, spacing);
+        }
+
         private void StartExitTween()
         {
             KillTween(ref _exitTween);
+            RebuildExitBezierPath();
 
             float travel = Mathf.Abs(_exitTo - _exitFrom);
-            float duration = Mathf.Max(0.01f, travel / ExitCrawlSpeed);
+            float duration = Mathf.Clamp(travel / ExitCrawlSpeed, 0.12f, 0.55f);
             _exitProgress = 0f;
             _offset = _exitFrom;
 
@@ -1683,10 +2103,13 @@ namespace GeckoGo.Features.Gameplay
             _activeSkinCount = 0;
             _jointCount = 0;
             _dragging = false;
+            ClearPreview();
             _settling = false;
+            _interpWorldPoints.Clear();
+            ClearAllSkinsRailSlice();
             _isPartialExit = false;
             _path.Clear();
-            _trail.Clear();
+            _railSliceBuffer.Clear();
             _activeSegments.Clear();
             _activeSegmentColors.Clear();
 

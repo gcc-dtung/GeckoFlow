@@ -1,0 +1,58 @@
+{
+    "id": "cb_017",
+    "name": "ColorBlast #1603",
+    "theme": "ColorBlast",
+    "source": "ColorBlast/Level_1603.bytes",
+    "width": 22,
+    "height": 22,
+    "palette": [
+        {
+            "key": "C",
+            "color": "#d2914f"
+        },
+        {
+            "key": "N",
+            "color": "#613e23"
+        },
+        {
+            "key": "W",
+            "color": "#cccccc"
+        },
+        {
+            "key": "H",
+            "color": "#b2544a"
+        },
+        {
+            "key": "T",
+            "color": "#2faacf"
+        },
+        {
+            "key": "G",
+            "color": "#3fac1d"
+        }
+    ],
+    "rows": [
+        "WWWWWWWWWWWWWWWWWWWWWW",
+        "WWWWWWW....WWWWWWWWWWW",
+        "WWWWWWWW...WWWWWWWWWWW",
+        "WWWWWTTTTTTTTTTTTWWWWW",
+        "WWW..TTGGTTTTTTTTTTWWW",
+        "WWT..TTTGGTTTHHHHTTTWW",
+        "WTTT.TTTGGG...CCCHTTTW",
+        "TTTTT...GGHH..CCCCHTTT",
+        "TTTHHH..GHCCCCHCCCCHTT",
+        "TTHCCHCCHCCCCCCHCCCHTT",
+        "THCCHCCCHCCCCCCHCCCCHT",
+        "THCCHCCCHCCCCCCHCCCCHT",
+        "NHCCHCCCHCCCCCCCHCCCHT",
+        "NHCCHHCCHHCCCCCCHCCCHN",
+        "NHCCHCCCCHCCCCCCHCCCHN",
+        "NNHCCHCCCHCCCCCCHCCHNN",
+        "NNHHCHCCCCHCCCCCHCHNNN",
+        "NNNHCCHCCCHCCCCCHHNNNN",
+        "NNNNHHNHCCHHCCCHNNNNNN",
+        "NNNNNNNNHHHNHHHNNNNNNN",
+        "NNNNNNN....NNNNNNNNNNN",
+        "NNNNNNNN...NNNNNNNNNNN"
+    ]
+}

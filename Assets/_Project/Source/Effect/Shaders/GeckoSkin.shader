@@ -101,12 +101,13 @@ Shader "GeckoGo/GeckoSkin"
             // 0,25 trên vòng UV là đỉnh lưng. Thu hai đầu để dải kết thúc bằng cung tròn.
             float DorsalDistance(float around, float along, float stripLength)
             {
-                // Thân ngắn (2 ô): thu lề hai đầu theo chiều dài để dải vẫn hiện, không tắt hẳn.
-                float headMargin = min(0.28, stripLength * 0.3);
-                float tailMargin = min(0.33, stripLength * 0.3);
+                // Thân ngắn (2 ô): mở rộng dải màu lồng cả chiều dài lẫn bề ngang để tạo mảng lớn bao quanh con số trên lưng.
+                float shortFactor = saturate((1.4 - stripLength) / 0.4);
+                float headMargin = lerp(min(0.28, stripLength * 0.3), min(0.14, stripLength * 0.14), shortFactor);
+                float tailMargin = lerp(min(0.33, stripLength * 0.3), min(0.14, stripLength * 0.14), shortFactor);
                 float capLength = max(tailMargin, 0.12);
                 float end = max(headMargin - along, along - (stripLength - tailMargin));
-                float width = abs(sin((around - 0.25) * 6.283185));
+                float width = abs(sin((around - 0.25) * 6.283185)) / lerp(1.0, 1.38, shortFactor);
                 width += step(0.25, abs(around - 0.25));
                 return stripLength < 0.2 ? 2.0 : length(float2(width, max(0.0, end) / capLength));
             }

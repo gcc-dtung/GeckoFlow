@@ -23,6 +23,19 @@ namespace GeckoGo.Core.Contracts
         StarEarn = 13,
         KeyInsert = 14,
         LockOpen = 15,
-        ChainBreak = 16
+        ChainBreak = 16,
+        GeckoGrab = 17,
+        GeckoStep = 18,
+        MoveBlocked = 19,
+        HoleDive = 20,
+        TrayArrive = 21,
+        PixelEat = 22,
+        IceCrack = 23,
+        IceBreak = 24,
+        RockHit = 25,
+        RockBreak = 26,
+        SpawnerPop = 27,
+        NestedReveal = 28,
+        TrayFull = 29
     }
 }

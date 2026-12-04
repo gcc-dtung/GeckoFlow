@@ -1,0 +1,44 @@
+{
+    "id": "cb_004",
+    "name": "ColorBlast #6",
+    "theme": "ColorBlast",
+    "source": "ColorBlast/Level_6.bytes",
+    "width": 20,
+    "height": 20,
+    "palette": [
+        {
+            "key": "W",
+            "color": "#cccccc"
+        },
+        {
+            "key": "B",
+            "color": "#0073ff"
+        },
+        {
+            "key": "K",
+            "color": "#2f2f2f"
+        }
+    ],
+    "rows": [
+        "WWWBBBBBBBBBBBBBBWWB",
+        "WWWWBBKKKKKBBBBBWWWW",
+        "BWWBBKWWWWWKBBBBBWWW",
+        "BBBBKWWWWWWWKBBBBBBB",
+        "BBBKWWWWWWWWWKKKBBBB",
+        "BBKKKWKWWWKKWWWWKKBB",
+        "BBKWKKWKWWKKWWWWKKBB",
+        "BBKKKKWKWWWWWWWWWKBB",
+        "BBKKKKWKWWWWWWWWWKBB",
+        "BBKKKKWKWWWWWWWWKBBB",
+        "BBKKKKWKWWWWWWKKBBBB",
+        "BBBKKWKBKWWKKKBBBBBB",
+        "WBBBKKBBBKKKBBBBBWWB",
+        "WWWBBBBBKWWWKBBBWWWW",
+        "WWWWBBBBKWKWWKBBBWWW",
+        "BBBBBBBBKWKWWKBBBBBB",
+        "BBBBBBBKWWKWWWKBBBBB",
+        "BBBBBBBKWWKWWWKBBBBB",
+        "WWWWWWWWKKWWWWKWWWWW",
+        "WWWWWWWKKKKKKKWWWWWW"
+    ]
+}

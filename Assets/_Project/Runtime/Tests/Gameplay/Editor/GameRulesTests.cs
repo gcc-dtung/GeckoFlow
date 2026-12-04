@@ -58,11 +58,12 @@ namespace GeckoGo.Features.Gameplay.Tests
         [Test]
         public void Evaluate_KhayDay4OKhongCoMauLo_TraVeTrayFull()
         {
-            // Hàng đáy toàn màu A (0); cả 4 ô khay chứa màu B (1) và C (2) đều không lộ.
+            // Viền ngoài toàn màu A (0); màu B (1) bị bọc kín bên trong và màu C (2) không có -> cả 4 ô khay không ăn được.
             BoardModel board = BuildBoardWithExit();
             PictureModel picture = BuildPicture(
-                "BBB",
-                "AAA"
+                "AAAA",
+                "ABBA",
+                "AAAA"
             );
             TrayModel tray = new TrayModel();
             Assert.IsTrue(tray.TryPush(1, 3, 1, out _));
@@ -91,11 +92,12 @@ namespace GeckoGo.Features.Gameplay.Tests
             // GDD 2.2: báo NoMoves cả khi khay chưa trống, miễn không con nào trên khay ăn được.
             BoardModel board = BuildBlockedBoard();
             PictureModel picture = BuildPicture(
-                "BBB",
-                "AAA"
+                "AAAA",
+                "ABBA",
+                "AAAA"
             );
             TrayModel tray = new TrayModel();
-            Assert.IsTrue(tray.TryPush(1, 3, 10, out _)); // Màu B đang bị bọc bởi hàng A.
+            Assert.IsTrue(tray.TryPush(1, 3, 10, out _)); // Màu B đang bị bọc kín bởi viền A.
 
             Assert.IsFalse(tray.IsEmpty);
             Assert.IsFalse(tray.IsFull);

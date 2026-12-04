@@ -7,6 +7,7 @@ Only Read/Write was enabled in this copy so PictureView can batch the geometry.
 PictureView normalizes the source bounds, applies each level's palette through
 the existing URP pixel material. No filler geometry is added beneath the blocks.
 PictureView uses only uniform scaling and translation of source vertices.
-Original proportions, bevels and normals are preserved. GameplayLayout uses a
-real orthographic camera pitched at 45 degrees; no vertex shear is applied.
+Original proportions, bevels and normals are preserved. GameplayLayout defaults
+to a 90-degree top-down orthographic camera (configurable via cameraPitch); no
+vertex shear is applied.
 The original DataGame project is unchanged.

@@ -6,8 +6,10 @@ Shader "GeckoGo/PicturePixel"
     Properties
     {
         [MainColor] _BaseColor ("Base Color", Color) = (1, 1, 1, 1)
-        _TopBrightness ("Top Brightness", Range(0.5, 1.5)) = 1.08
-        _SideShade ("Side Shade", Range(0.3, 1.0)) = 0.78
+        _TopBrightness ("Top Brightness", Range(0.5, 1.5)) = 1.06
+        _SideShade ("Side Shade", Range(0.25, 1.0)) = 0.62
+        _Saturation ("Color Saturation", Range(0.5, 2.0)) = 1.14
+        _ColorDepth ("Color Richness (Gamma)", Range(0.7, 1.8)) = 1.05
         _GridSeamStrength ("Grid Seam Strength", Range(0, 0.5)) = 0.14
         _GridSeamWidth ("Grid Seam Width", Range(0.01, 0.15)) = 0.055
         _SpecColor ("Specular Color", Color) = (1, 1, 1, 0.42)
@@ -41,6 +43,8 @@ Shader "GeckoGo/PicturePixel"
             half4 _EyeHighlight;
             half _TopBrightness;
             half _SideShade;
+            half _Saturation;
+            half _ColorDepth;
             half _GridSeamStrength;
             half _GridSeamWidth;
             half _Gloss;
@@ -115,17 +119,26 @@ Shader "GeckoGo/PicturePixel"
                 half3 L = SafeNormalize(mainLight.direction);
                 half3 V = SafeNormalize(GetWorldSpaceNormalizeViewDir(IN.positionWS));
 
-                half3 baseCol = IN.color.rgb * _BaseColor.rgb;
+                half3 baseCol = saturate(IN.color.rgb * _BaseColor.rgb);
 
-                // Phân tách mặt trên (+Y) và mặt bên/trước để giữ màu rực rỡ, không xỉn.
-                half topMask = smoothstep(0.35h, 0.75h, nOS.y);
+                // Tăng độ tươi (saturation) và độ đậm (gamma richness) mà vẫn giữ trắng tinh khiết không đổi.
+                half luma = dot(baseCol, half3(0.299h, 0.587h, 0.114h));
+                baseCol = saturate(lerp(half3(luma, luma, luma), baseCol, _Saturation));
+                baseCol = pow(max(baseCol, half3(0.0001h, 0.0001h, 0.0001h)), _ColorDepth);
+
+                // Phân tách mặt trên (+Y) và mép bo/cạnh bên để khối nổi 3D đậm đà, viền khối sắc nét kiểu kẹo bóng.
+                half topMask = smoothstep(0.42h, 0.90h, nOS.y);
                 half frontMask = smoothstep(0.45h, 0.80h, -nOS.z) * (1.0h - topMask);
 
-                // Chiếu sáng kiểu đồ chơi kẹo mềm: giữ độ tươi của màu gốc.
+                // Làm đậm nhẹ sắc độ ở phần mép vát để cạnh bo giữ độ tươi mà vẫn tách khối rõ.
+                half3 deepEdgeCol = pow(max(baseCol, half3(0.0001h, 0.0001h, 0.0001h)), 1.14h);
+                half3 shadedBase = lerp(deepEdgeCol, baseCol, topMask);
+
+                // Chiếu sáng gọn, không tẩy bạc mặt trên.
                 half NdotL = dot(N, L);
-                half wrap = saturate((NdotL + 0.65h) / 1.65h);
+                half wrap = saturate((NdotL + 0.55h) / 1.55h);
                 half shade = lerp(_SideShade, _TopBrightness, topMask);
-                half3 lit = baseCol * shade * lerp(0.86h, 1.06h, wrap);
+                half3 lit = shadedBase * shade * lerp(0.84h, 1.06h, wrap);
 
                 // Mặt trên: đường rãnh ô pixel mềm + ánh bóng đệm nhẹ ở mép trên-trước.
                 float edgeDist = min(min(IN.uv.x, 1.0 - IN.uv.x), min(IN.uv.y, 1.0 - IN.uv.y));
@@ -133,17 +146,18 @@ Shader "GeckoGo/PicturePixel"
                 half seam = 1.0h - smoothstep(_GridSeamWidth - seamAA, _GridSeamWidth + seamAA, edgeDist);
                 lit *= 1.0h - (seam * _GridSeamStrength * topMask);
 
-                // Ánh bóng mềm kiểu gối nhựa trên mặt trên (sáng hơn một chút về phía trước-trên).
+                // Ánh bóng mềm kiểu gối nhựa trên mặt trên.
                 float2 sheenPos = (IN.uv - float2(0.5, 0.34)) / float2(0.42, 0.28);
                 half pillowSheen = saturate(1.0h - dot(sheenPos, sheenPos)) * _TopSheen * topMask;
 
-                // Phản chiếu bóng Blinn-Phong.
+                // Phản chiếu bóng gọn có pha màu gốc để không bị phủ sương trắng bạc lên toàn mặt khối.
                 half3 H = SafeNormalize(L + V);
                 half NdotH = saturate(dot(N, H));
                 half specFactor = NdotH > 0.0h ? pow(NdotH, _Gloss) : 0.0h;
-                half3 spec = specFactor * _SpecColor.rgb * _SpecColor.a;
+                half3 specTint = lerp(_SpecColor.rgb, baseCol * 1.25h, 0.35h);
+                half3 spec = specFactor * specTint * _SpecColor.a;
 
-                // Viền sáng rim nhẹ.
+                // Viền sáng rim nhẹ (nếu bật trên material).
                 half oneMinusNdotV = 1.0h - saturate(dot(N, V));
                 half rimFactor = oneMinusNdotV > 0.0h ? pow(oneMinusNdotV, _RimPower) : 0.0h;
                 half3 rim = rimFactor * _RimColor.rgb * _RimColor.a;

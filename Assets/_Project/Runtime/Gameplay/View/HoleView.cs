@@ -19,13 +19,18 @@ namespace GeckoGo.Features.Gameplay
         private static readonly int SpecColorId = Shader.PropertyToID("_SpecColor");
         private static readonly int RimColorId = Shader.PropertyToID("_RimColor");
 
-        private const float ReceiveCoreScale = 1.32f;
-        private const float ReceiveRingScale = 1.06f;
-        private const float ReceiveDuration = 0.12f;
-        private const float ConsumeDelay = 0.14f;
-        private const float ConsumePunch = 0.18f;
-        private const float ConsumeShrinkDuration = 0.26f;
-        private const float ConsumeVanishAfterglow = 0.52f;
+        private const float ReceiveCoreScale = 1.36f;
+        private const float ReceiveRingScale = 1.09f;
+        private const float ReceiveRingPulseMin = 1.02f;
+        private const float ReceiveRingPulseDuration = 0.11f;
+        private const float ReceiveDuration = 0.10f;
+        private const float SuctionCycleDuration = 0.22f;
+        private const float ShockwaveDuration = 0.26f;
+        private const float ConsumeDelay = 0.10f;
+        private const float ConsumePunch = 0.22f;
+        private const float ConsumeShrinkDuration = 0.24f;
+        private const float ConsumeVanishAfterglow = 0.48f;
+        private const int EntrySparkCount = 6;
         private const int VanishDustCount = 16;
 
         [SerializeField] private Renderer ring;
@@ -44,6 +49,14 @@ namespace GeckoGo.Features.Gameplay
         private Vector3 _coreBaseScale = Vector3.one;
         private bool _scalesCaptured;
         private Sequence _sequence;
+        private Sequence _suctionSequence;
+        private Sequence _shockwaveSequence;
+        private Transform _suctionRing;
+        private Renderer _suctionRingRenderer;
+        private Transform _shockwaveRing;
+        private Renderer _shockwaveRingRenderer;
+        private Mesh _vfxRingMesh;
+        private Material _vfxRingMaterial;
 
         /// <summary>Đúng nếu lỗ đã biến mất khỏi bảng và đang ẩn.</summary>
         public bool IsGone => _isGone;
@@ -58,6 +71,8 @@ namespace GeckoGo.Features.Gameplay
         public void ResetView()
         {
             KillSequence();
+            StopSuctionVfx();
+            StopShockwaveVfx();
             ClearBurst();
             CaptureScales();
             RestoreScales();
@@ -96,7 +111,7 @@ namespace GeckoGo.Features.Gameplay
             ApplyColor(ring, _isUsed ? usedColor : _ringColor);
         }
 
-        /// <summary>Tắc kè bắt đầu chui vào: lòng lỗ nở to, vòng hơi phình.</summary>
+        /// <summary>Tắc kè bắt đầu chui vào: lòng lỗ nở to, vòng nhún nhịp hút và vòng sóng co xoáy vào tâm.</summary>
         public void PlayReceive()
         {
             if (!gameObject.activeInHierarchy)
@@ -105,18 +120,26 @@ namespace GeckoGo.Features.Gameplay
             }
 
             KillSequence();
+            StopSuctionVfx();
             CaptureScales();
             RestoreScales();
+
+            Color effectColor = _isUsed ? usedColor : _ringColor;
+            EmitEntrySparks(effectColor);
+            StartSuctionRing(effectColor);
 
             Sequence seq = DOTween.Sequence().SetLink(gameObject);
             if (core != null)
             {
-                seq.Join(core.transform.DOScale(_coreBaseScale * ReceiveCoreScale, ReceiveDuration).SetEase(Ease.OutQuad));
+                seq.Join(core.transform.DOScale(_coreBaseScale * ReceiveCoreScale, ReceiveDuration).SetEase(Ease.OutBack));
             }
 
             if (ring != null)
             {
                 seq.Join(ring.transform.DOScale(_ringBaseScale * ReceiveRingScale, ReceiveDuration).SetEase(Ease.OutQuad));
+                seq.Append(ring.transform.DOScale(_ringBaseScale * ReceiveRingPulseMin, ReceiveRingPulseDuration)
+                    .SetEase(Ease.InOutSine)
+                    .SetLoops(12, LoopType.Yoyo));
             }
 
             TrackSequence(seq);
@@ -124,11 +147,11 @@ namespace GeckoGo.Features.Gameplay
 
         /// <summary>
         /// Tắc kè đã chui hết: lấp lánh màu <paramref name="effectColor"/> (mặc định màu vòng lỗ) ở miệng lỗ;
-        /// lỗ hết lượt (<paramref name="disappear"/>) thì co nhỏ rồi biến mất, sau đó bung bụi sao cùng màu nở ra rồi mờ.
-        /// Lỗ còn dùng tiếp thì lòng thu về cỡ cũ. Xong thì gọi <paramref name="onComplete"/>.
+        /// bung vòng sóng xung kích nở ra; lỗ hết lượt (<paramref name="disappear"/>) thì co nhỏ rồi biến mất.
         /// </summary>
         public void PlayConsume(bool disappear, Action onComplete, Color? effectColor = null)
         {
+            StopSuctionVfx();
             if (!gameObject.activeInHierarchy)
             {
                 if (disappear)
@@ -145,6 +168,7 @@ namespace GeckoGo.Features.Gameplay
 
             Color burstColor = effectColor ?? (_isUsed ? usedColor : _ringColor);
             PlayBurst(burstColor);
+            PlayShockwaveRing(burstColor);
 
             Sequence seq = DOTween.Sequence().SetLink(gameObject);
             if (disappear)
@@ -250,11 +274,255 @@ namespace GeckoGo.Features.Gameplay
         private void OnDisable()
         {
             KillSequence();
+            StopSuctionVfx();
+            StopShockwaveVfx();
         }
 
         private void OnDestroy()
         {
             KillSequence();
+            StopSuctionVfx();
+            StopShockwaveVfx();
+            if (_vfxRingMesh != null)
+            {
+                Destroy(_vfxRingMesh);
+                _vfxRingMesh = null;
+            }
+
+            if (_vfxRingMaterial != null)
+            {
+                Destroy(_vfxRingMaterial);
+                _vfxRingMaterial = null;
+            }
+        }
+
+        private void EnsureVfxRings()
+        {
+            if (_vfxRingMesh == null)
+            {
+                _vfxRingMesh = ProceduralMeshes.Ring(0.50f, 0.39f, 0.03f, 28, 4);
+                _vfxRingMesh.name = "HoleVfxRingMesh";
+            }
+
+            if (_vfxRingMaterial == null)
+            {
+                Shader shader = Shader.Find("Universal Render Pipeline/Particles/Unlit")
+                    ?? Shader.Find("Universal Render Pipeline/Unlit")
+                    ?? Shader.Find("Sprites/Default");
+                _vfxRingMaterial = new Material(shader) { name = "HoleVfxRingMat" };
+                if (_vfxRingMaterial.HasProperty("_Surface"))
+                {
+                    _vfxRingMaterial.SetFloat("_Surface", 1f);
+                }
+
+                if (_vfxRingMaterial.HasProperty("_Blend"))
+                {
+                    _vfxRingMaterial.SetFloat("_Blend", 0f);
+                }
+
+                if (_vfxRingMaterial.HasProperty("_SrcBlend"))
+                {
+                    _vfxRingMaterial.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                }
+
+                if (_vfxRingMaterial.HasProperty("_DstBlend"))
+                {
+                    _vfxRingMaterial.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                }
+
+                if (_vfxRingMaterial.HasProperty("_ZWrite"))
+                {
+                    _vfxRingMaterial.SetFloat("_ZWrite", 0f);
+                }
+
+                _vfxRingMaterial.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent + 10;
+            }
+
+            if (_suctionRing == null)
+            {
+                CreateVfxRing("SuctionRing", out _suctionRing, out _suctionRingRenderer);
+            }
+
+            if (_shockwaveRing == null)
+            {
+                CreateVfxRing("ShockwaveRing", out _shockwaveRing, out _shockwaveRingRenderer);
+            }
+        }
+
+        private void CreateVfxRing(string objName, out Transform ringTransform, out Renderer ringRenderer)
+        {
+            GameObject go = new GameObject(objName);
+            go.transform.SetParent(transform, false);
+            go.transform.localPosition = new Vector3(0f, 0.16f, 0f);
+            go.transform.localRotation = Quaternion.identity;
+
+            MeshFilter mf = go.AddComponent<MeshFilter>();
+            mf.sharedMesh = _vfxRingMesh;
+
+            MeshRenderer mr = go.AddComponent<MeshRenderer>();
+            mr.sharedMaterial = _vfxRingMaterial;
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            mr.receiveShadows = false;
+            go.SetActive(false);
+
+            ringTransform = go.transform;
+            ringRenderer = mr;
+        }
+
+        private void EmitEntrySparks(Color color)
+        {
+            if (burst == null)
+            {
+                return;
+            }
+
+            ParticleSystem.EmitParams emitParams = default;
+            emitParams.applyShapeToPosition = false;
+            float step = (Mathf.PI * 2f) / EntrySparkCount;
+            float offset = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
+            for (int i = 0; i < EntrySparkCount; i++)
+            {
+                float angle = offset + (i * step);
+                float cosA = Mathf.Cos(angle);
+                float sinA = Mathf.Sin(angle);
+                emitParams.position = new Vector3(cosA * 0.26f, 0.10f, sinA * 0.26f);
+                emitParams.velocity = new Vector3(cosA * 0.85f, 0.18f, sinA * 0.85f);
+                emitParams.startSize = UnityEngine.Random.Range(0.11f, 0.19f);
+                emitParams.startLifetime = UnityEngine.Random.Range(0.18f, 0.26f);
+                emitParams.startColor = Color.Lerp(color, Color.white, 0.42f);
+                burst.Emit(emitParams, 1);
+            }
+        }
+
+        private void StartSuctionRing(Color color)
+        {
+            EnsureVfxRings();
+            if (_suctionRing == null || _suctionRingRenderer == null)
+            {
+                return;
+            }
+
+            Color bright = Color.Lerp(color, Color.white, 0.42f);
+            _suctionRing.gameObject.SetActive(true);
+            _suctionRing.localScale = _ringBaseScale * 1.30f;
+            float alpha = 0f;
+            ApplyRingAlpha(_suctionRingRenderer, bright, alpha);
+
+            Sequence seq = DOTween.Sequence().SetLink(gameObject).SetLoops(-1, LoopType.Restart);
+            seq.AppendCallback(() =>
+            {
+                _suctionRing.localScale = _ringBaseScale * 1.30f;
+                alpha = 0.0f;
+                ApplyRingAlpha(_suctionRingRenderer, bright, alpha);
+            });
+            seq.Append(_suctionRing.DOScale(_ringBaseScale * 0.22f, SuctionCycleDuration).SetEase(Ease.InQuad));
+            seq.Join(DOTween.To(() => alpha, a =>
+            {
+                alpha = a;
+                ApplyRingAlpha(_suctionRingRenderer, bright, a);
+            }, 0.72f, SuctionCycleDuration * 0.35f).SetEase(Ease.OutQuad));
+            seq.Insert(SuctionCycleDuration * 0.45f, DOTween.To(() => alpha, a =>
+            {
+                alpha = a;
+                ApplyRingAlpha(_suctionRingRenderer, bright, a);
+            }, 0f, SuctionCycleDuration * 0.55f).SetEase(Ease.InQuad));
+
+            _suctionSequence = seq;
+        }
+
+        private void PlayShockwaveRing(Color color)
+        {
+            StopShockwaveVfx();
+            EnsureVfxRings();
+            if (_shockwaveRing == null || _shockwaveRingRenderer == null)
+            {
+                return;
+            }
+
+            Color bright = Color.Lerp(color, Color.white, 0.55f);
+            _shockwaveRing.gameObject.SetActive(true);
+            _shockwaveRing.localScale = _ringBaseScale * 0.45f;
+            float alpha = 0.88f;
+            ApplyRingAlpha(_shockwaveRingRenderer, bright, alpha);
+
+            Sequence seq = DOTween.Sequence().SetLink(gameObject);
+            seq.Append(_shockwaveRing.DOScale(_ringBaseScale * 1.72f, ShockwaveDuration).SetEase(Ease.OutQuad));
+            seq.Join(DOTween.To(() => alpha, a =>
+            {
+                alpha = a;
+                ApplyRingAlpha(_shockwaveRingRenderer, bright, a);
+            }, 0f, ShockwaveDuration).SetEase(Ease.InQuad));
+            seq.OnComplete(() =>
+            {
+                _shockwaveSequence = null;
+                if (_shockwaveRing != null)
+                {
+                    _shockwaveRing.gameObject.SetActive(false);
+                }
+            });
+            seq.OnKill(() =>
+            {
+                if (_shockwaveSequence == seq)
+                {
+                    _shockwaveSequence = null;
+                }
+
+                if (_shockwaveRing != null)
+                {
+                    _shockwaveRing.gameObject.SetActive(false);
+                }
+            });
+
+            _shockwaveSequence = seq;
+        }
+
+        private void StopSuctionVfx()
+        {
+            if (_suctionSequence != null)
+            {
+                Sequence s = _suctionSequence;
+                _suctionSequence = null;
+                s.Kill();
+            }
+
+            if (_suctionRing != null)
+            {
+                _suctionRing.gameObject.SetActive(false);
+            }
+        }
+
+        private void StopShockwaveVfx()
+        {
+            if (_shockwaveSequence != null)
+            {
+                Sequence s = _shockwaveSequence;
+                _shockwaveSequence = null;
+                s.Kill();
+            }
+
+            if (_shockwaveRing != null)
+            {
+                _shockwaveRing.gameObject.SetActive(false);
+            }
+        }
+
+        private void ApplyRingAlpha(Renderer targetRenderer, Color color, float alpha)
+        {
+            if (targetRenderer == null)
+            {
+                return;
+            }
+
+            if (_propertyBlock == null)
+            {
+                _propertyBlock = new MaterialPropertyBlock();
+            }
+
+            Color c = new Color(color.r, color.g, color.b, alpha);
+            targetRenderer.GetPropertyBlock(_propertyBlock);
+            _propertyBlock.SetColor(BaseColorId, c);
+            _propertyBlock.SetColor("_Color", c);
+            targetRenderer.SetPropertyBlock(_propertyBlock);
         }
 
         private void TrackSequence(Sequence seq)

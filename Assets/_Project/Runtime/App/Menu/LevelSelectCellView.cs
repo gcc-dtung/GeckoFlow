@@ -14,7 +14,10 @@ namespace GeckoGo.Game
     /// </summary>
     public class LevelSelectCellView : MonoBehaviour
     {
-        private static readonly Color DefaultMechanicBadgeColor = new Color32(0x2F, 0x80, 0xED, 0xFF);
+        private static readonly Color DefaultMechanicBadgeColor = new Color32(0xFF, 0x47, 0x57, 0xFF);
+        private const string NewMechanicLabel = "NEW";
+        private static readonly Vector2 NewBadgeSize = new Vector2(82f, 34f);
+        private static Sprite _newBadgePillSprite;
 
         [SerializeField] private Button button;
         [SerializeField] private Image backgroundImage;
@@ -66,7 +69,8 @@ namespace GeckoGo.Game
             int earnedStars,
             bool isHard,
             MechanicInfo introMechanic,
-            Action<int> onClicked)
+            Action<int> onClicked,
+            bool hasNewMechanic = false)
         {
             EnsureProceduralSprites();
             BindButton();
@@ -103,7 +107,7 @@ namespace GeckoGo.Game
             }
 
             ApplyStars(unlocked, earnedStars);
-            ApplyMechanicBadge(introMechanic);
+            ApplyMechanicBadge(introMechanic, hasNewMechanic || introMechanic != null);
 
             if (hardBadgeRoot != null)
             {
@@ -136,40 +140,96 @@ namespace GeckoGo.Game
             }
         }
 
-        private void ApplyMechanicBadge(MechanicInfo info)
+        private void ApplyMechanicBadge(MechanicInfo info, bool showNewBadge)
         {
-            bool hasMechanic = info != null;
             if (mechanicBadgeRoot != null)
             {
-                mechanicBadgeRoot.SetActive(hasMechanic);
+                mechanicBadgeRoot.SetActive(showNewBadge);
             }
 
-            if (!hasMechanic)
+            if (!showNewBadge)
             {
                 return;
             }
 
-            bool hasIcon = info.icon != null;
+            if (mechanicBadgeRoot != null && mechanicBadgeRoot.transform is RectTransform badgeRect
+                && badgeRect.sizeDelta.x < NewBadgeSize.x - 1f)
+            {
+                badgeRect.sizeDelta = NewBadgeSize;
+            }
+
             if (mechanicIconImage != null)
             {
-                mechanicIconImage.sprite = info.icon;
-                mechanicIconImage.gameObject.SetActive(hasIcon);
+                mechanicIconImage.gameObject.SetActive(false);
             }
 
             if (mechanicBadgeBg != null)
             {
-                Color badgeColor = info.badgeColor.a > 0.01f ? info.badgeColor : DefaultMechanicBadgeColor;
-                mechanicBadgeBg.color = hasIcon ? Color.white : badgeColor;
+                mechanicBadgeBg.sprite = GetNewBadgePillSprite();
+                mechanicBadgeBg.type = Image.Type.Sliced;
+                mechanicBadgeBg.preserveAspect = false;
+                mechanicBadgeBg.color = DefaultMechanicBadgeColor;
             }
 
             if (mechanicInitialText != null)
             {
-                mechanicInitialText.gameObject.SetActive(!hasIcon);
-                if (!hasIcon)
+                mechanicInitialText.gameObject.SetActive(true);
+                mechanicInitialText.enableAutoSizing = true;
+                mechanicInitialText.fontSizeMin = 13f;
+                mechanicInitialText.fontSizeMax = 21f;
+                mechanicInitialText.fontStyle = FontStyles.Bold;
+                mechanicInitialText.alignment = TextAlignmentOptions.Center;
+                mechanicInitialText.margin = Vector4.zero;
+                mechanicInitialText.color = Color.white;
+                mechanicInitialText.SetText(NewMechanicLabel);
+            }
+        }
+
+        private static Sprite GetNewBadgePillSprite()
+        {
+            if (_newBadgePillSprite != null)
+            {
+                return _newBadgePillSprite;
+            }
+
+            const int size = 32;
+            const float radius = 14f;
+            Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                name = "LevelSelect_NewPillTex",
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear,
+                hideFlags = HideFlags.HideAndDontSave,
+            };
+
+            Color32[] pixels = new Color32[size * size];
+            float half = (size - 1) * 0.5f;
+            float inner = half - radius;
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
                 {
-                    mechanicInitialText.SetText(ExtractInitial(info.title, info.id));
+                    float dx = Mathf.Max(0f, Mathf.Abs(x - half) - inner);
+                    float dy = Mathf.Max(0f, Mathf.Abs(y - half) - inner);
+                    float dist = Mathf.Sqrt((dx * dx) + (dy * dy));
+                    float alpha = Mathf.Clamp01(radius + 0.75f - dist);
+                    pixels[(y * size) + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(alpha * 255f));
                 }
             }
+
+            tex.SetPixels32(pixels);
+            tex.Apply(false, true);
+            _newBadgePillSprite = Sprite.Create(
+                tex,
+                new Rect(0f, 0f, size, size),
+                new Vector2(0.5f, 0.5f),
+                100f,
+                0u,
+                SpriteMeshType.FullRect,
+                new Vector4(14f, 14f, 14f, 14f));
+            _newBadgePillSprite.name = "LevelSelect_NewPillSprite";
+            _newBadgePillSprite.hideFlags = HideFlags.HideAndDontSave;
+            return _newBadgePillSprite;
         }
 
         private void EnsureProceduralSprites()

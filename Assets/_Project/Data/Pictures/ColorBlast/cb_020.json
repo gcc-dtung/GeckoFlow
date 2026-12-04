@@ -1,0 +1,66 @@
+{
+    "id": "cb_020",
+    "name": "ColorBlast #54651",
+    "theme": "ColorBlast",
+    "source": "ColorBlast/Level_54651.bytes",
+    "width": 30,
+    "height": 30,
+    "palette": [
+        {
+            "key": "X",
+            "color": "#cf8ab2"
+        },
+        {
+            "key": "T",
+            "color": "#2faacf"
+        },
+        {
+            "key": "P",
+            "color": "#c04983"
+        },
+        {
+            "key": "N",
+            "color": "#613e23"
+        },
+        {
+            "key": "R",
+            "color": "#a00d0d"
+        },
+        {
+            "key": "Y",
+            "color": "#d2a626"
+        }
+    ],
+    "rows": [
+        "TTTTTTTTTTTNNNNNNNNTTTTTTTTTTT",
+        "TTTTTTTTNNNPPPPPPPPNNNTTTTTTTT",
+        "TTTTTTNNPPPXXXXXXXXPPPNNTTTTTT",
+        "TTTTTNPPXXXXXXXYYXXXXXPPNTTTTT",
+        "TTTTNPXXXTXPXXXPPXXTXXXXPNTTTT",
+        "TTTNPXXXTXXXXXXXXXTPXXXXXPNTTT",
+        "TTNPXXXXXXPXXXPXXXPXXXXXXXPNTT",
+        "TTNPXXYXXXXPXXXXXXXXXXXRXXPNTT",
+        "TNPXXXPYXXXXXXXXXXXXXXRPXXXPNT",
+        "TNPXPXXPXXRXXXXXXXXXXXPXXXXPNT",
+        "TNPXXXXXXRXXPPPPPPXXXXXXXPXPNT",
+        "NPXXXXXXXXXPNNNNNNPXXXXXXXXXPN",
+        "NPXXPPXXXXPNNTTTTTNPXXYYXXXXPN",
+        "NPXXXXXXXXPNTTTTTTNPXXPPXXXXPN",
+        "NPXXXXXTXXPNTTTTTTNPXXXXXXRXPN",
+        "NPXXXXTXXXPNTTTTTTNPXXXXXXRXPN",
+        "NPXXXXXXXXPNTTTTTTNPXXXXXXXXPN",
+        "NPXRXXXPPXPNTTTTTNNPXXXXXXXXPN",
+        "NPXPRXXXXXXPNNNNNNPXXXXXTXXXPN",
+        "TNPXPXXXXXXXPPPPPPXXXXXXPTXPNT",
+        "TNPXXXXXXXXXXXXXXXXXXXXXXPXPNT",
+        "TNPXXXXXPXXXXXXXXXPXXXXXXXXPNT",
+        "TTNPXXXXXXXXXTXXXXXXXXXXXXPNTT",
+        "TTNPXXXXXXXXTPXXXXXXYXXPXXPNTT",
+        "TTTNPXXXYYXXPXXXPXXXPYXXXPNTTT",
+        "TTTTNPXXXXXXXXXXXXXXXPXXPNTTTT",
+        "TTTTTNPPXXXXXXXXRRXXXXPPNTTTTT",
+        "TTTTTTNNPPPXXXXXXXXPPPNNTTTTTT",
+        "TTTTTTTTNNNPPPPPPPPNNNTTTTTTTT",
+        "TTTTTTTTTTTNNNNNNNNTTTTTTTTTTT"
+    ]
+}

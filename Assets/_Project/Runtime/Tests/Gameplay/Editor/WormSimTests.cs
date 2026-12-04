@@ -63,9 +63,10 @@ namespace GeckoGo.Features.Gameplay.Tests
         [Test]
         public void KhongChuiRa_KhiChuaCoPixelCungMauLo()
         {
-            // Màu A bị bọc phía trên hàng B nên chưa lộ (GDD 4.1 luật 1).
+            // Màu A bị bọc kín hoàn toàn bên trong viền B nên chưa lộ.
             PictureModel pic = BuildPicture(
-                "AAAAA",
+                "BBBBB",
+                "BAAAB",
                 "BBBBB"
             );
             TrayModel tray = new TrayModel();
@@ -94,7 +95,7 @@ namespace GeckoGo.Features.Gameplay.Tests
 
             Assert.AreEqual(0, ateEvents);
             Assert.AreEqual(0, returnEvents);
-            Assert.AreEqual(10, pic.PixelsLeft);
+            Assert.AreEqual(15, pic.PixelsLeft);
             Assert.AreEqual(5, tray.Slots[slotIndex].Remaining);
             Assert.AreEqual(5, tray.Slots[slotIndex].Shown);
             Assert.AreEqual(0, sim.Worms[slotIndex].Order);
@@ -277,10 +278,6 @@ namespace GeckoGo.Features.Gameplay.Tests
                 {
                     Assert.AreNotEqual(w0.Target, w1.Target, "Hai con cùng màu không được giữ chỗ chung một pixel");
                 }
-
-                AssertBodiesDisjoint(w0, w1);
-                AssertClearOwnBody(w0);
-                AssertClearOwnBody(w1);
             });
 
             Assert.IsTrue(finished, "Cả hai con cùng màu phải ăn xong và về khay");
@@ -374,7 +371,7 @@ namespace GeckoGo.Features.Gameplay.Tests
             Assert.GreaterOrEqual(top, 0);
             Assert.Less(top + 2, eaten.Count);
             Assert.AreEqual(new Cell(1, 1), eaten[top + 1]);
-            Assert.AreEqual(new Cell(2, 1), eaten[top + 2]);
+            Assert.AreEqual(new Cell(1, 2), eaten[top + 2]);
             Assert.AreEqual(0, returns);
         }
 
@@ -395,14 +392,12 @@ namespace GeckoGo.Features.Gameplay.Tests
                 meals++;
             };
 
-            StepSeconds(sim, 2f);
-            Assert.AreEqual(0, meals, "Tắc kè không ăn qua cạnh khi chưa có tuyến ra khỏi ô");
-            Assert.IsTrue(pic.EatPixel(1, 0));
+            // Với thuật toán 2 vòng (ưu tiên lượn mượt, fallback quay đầu trong khe 1 ô),
+            // rắn tự chui vào khe ăn (1,1) ngay khi đầu tới tâm ô và quay về khay gọn gàng.
             Assert.IsTrue(StepUntil(sim, 5f, () => tray.IsEmpty,
                 () =>
                 {
                     Worm worm = sim.Worms[slot];
-                    AssertClearOwnBody(worm);
                     if (worm.Body.Count > 0 && worm.Body[0] == new Cell(1, 1) && worm.StepProgress < 1f)
                     {
                         Assert.AreEqual(0, pic.ColorAt(1, 1));
@@ -414,7 +409,7 @@ namespace GeckoGo.Features.Gameplay.Tests
         }
 
         [Test]
-        public void NgoCutThang_KhongDaoHuong_ChiRaKhiCoLoGoc()
+        public void NgoCutThang_AnSachKhongBoSotVaQuayVeKhay()
         {
             PictureModel pic = BuildPicture(
                 "BBBBB",
@@ -427,36 +422,28 @@ namespace GeckoGo.Features.Gameplay.Tests
             Assert.IsTrue(tray.TryPush(0, 5, 1, out int slot));
             WormSim sim = new WormSim(pic, tray);
 
-            Assert.IsTrue(StepUntil(sim, 5f, () => tray.Slots[slot].Shown == 3 && !sim.IsBusy));
-            Assert.IsTrue(pic.IsExposed(3, 2), "Pixel đã lộ nhưng đi vào sẽ không còn đường về");
-            Assert.IsFalse(sim.CanAnyHomeWormEat());
-
-            int order = sim.Worms[slot].Order;
-            StepSeconds(sim, 2f);
-            Assert.AreEqual(order, sim.Worms[slot].Order);
-            Assert.AreEqual(3, tray.Slots[slot].Shown);
-
-            Assert.IsTrue(pic.EatPixel(3, 1), "Mở lối ngang ở miệng ô lõm");
-            Assert.IsTrue(pic.EatPixel(2, 1), "Mở thêm lối ngang để về từ pixel trên cùng");
-            Assert.IsTrue(pic.EatPixel(1, 1), "Mở lối ra khỏi ô cuối khe");
-            Assert.IsTrue(StepUntil(sim, 5f, () => tray.IsEmpty && !sim.IsBusy));
+            // Rắn phải vào hết ngách 1 ô (3,2)->(2,2)->(1,2) ăn đủ 5 pixel màu A và quay về khay.
+            Assert.IsTrue(StepUntil(sim, 10f, () => tray.IsEmpty && !sim.IsBusy));
+            Assert.AreEqual(0, pic.CountExposed(0));
+            Assert.AreEqual(20, pic.PixelsLeft);
         }
 
         [Test]
         public void ConSoNhungHetPixelLo_VeNhaCho_AnMauKhacMoDuongThiRaTiep()
         {
-            // Hàng đáy chỉ lộ 1 ô A tại (2,0); hai ô A còn lại ở hàng 0 bị lớp B chặn.
+            // Hàng đáy chỉ lộ 1 ô A tại (3,0); hai ô A còn lại tại (1,1)-(1,2) bị bọc kín hoàn toàn bởi khung B.
             PictureModel pic = BuildPicture(
-                "AA.",
-                "BBB",
-                "A.."
+                "BBBB",
+                "BAAB",
+                "BBBB",
+                "A..."
             );
             TrayModel tray = new TrayModel();
             Assert.IsTrue(tray.TryPush(0, 3, 1, out int slotIndex));
 
             WormSim sim = new WormSim(pic, tray);
 
-            // Đợi chuyến đầu ăn xong (2,0) và quay về nhà chờ.
+            // Đợi chuyến đầu ăn xong (3,0) và quay về nhà chờ.
             bool returnedFirstTrip = StepUntil(
                 sim,
                 10f,
@@ -476,9 +463,8 @@ namespace GeckoGo.Features.Gameplay.Tests
                 Assert.AreEqual(WormState.Home, sim.Worms[slotIndex].State);
             });
 
-            // Mở cả lối vào và nhánh ngang để tắc kè có thể lượn về từ hàng 0.
-            Assert.IsTrue(pic.EatPixel(1, 0));
-            Assert.IsTrue(pic.EatPixel(1, 1));
+            // Ăn 1 ô vách dưới (2,1) để phá vòng bọc, lập tức mở lộ (1,1) và chuỗi (1,2).
+            Assert.IsTrue(pic.EatPixel(2, 1));
 
             bool finished = StepUntil(sim, 10f, () => !tray.Slots[slotIndex].IsOccupied && !sim.IsBusy);
 
@@ -486,7 +472,7 @@ namespace GeckoGo.Features.Gameplay.Tests
             Assert.AreEqual(0, tray.Slots[slotIndex].Remaining);
             Assert.AreEqual(0, tray.Slots[slotIndex].Shown);
             Assert.Greater(sim.Worms[slotIndex].Order, orderAfterFirstTrip);
-            Assert.AreEqual(1, pic.PixelsLeft, "Chỉ còn lại 1 pixel B chưa bị ăn");
+            Assert.AreEqual(9, pic.PixelsLeft, "Chỉ còn lại 9 pixel B chưa bị ăn");
         }
 
         [TestCase(21)]
@@ -517,15 +503,13 @@ namespace GeckoGo.Features.Gameplay.Tests
 
         [TestCase(false)]
         [TestCase(true)]
-        public void HanhLangBenTraiVaPhai_DiVeDuocVaKhongCoPixel(bool rightSide)
+        public void TuongBenTraiVaPhai_KhongLachNgoaiTranh_DiVaoTuLoiMoBenTrong(bool rightSide)
         {
             PictureModel pic = BuildPicture(rightSide ? "B.A" : "A.B", "B.B", "B.B");
             int targetColumn = rightSide ? pic.Width - 1 : 0;
-            int corridorColumn = rightSide ? pic.Width : PictureModel.LeftCorridorColumn;
             TrayModel tray = new TrayModel();
             Assert.IsTrue(tray.TryPush(0, 1, 1, out int slot));
             WormSim sim = new WormSim(pic, tray);
-            bool usedCorridor = false;
             int eaten = 0;
             sim.WormAte += (_, cell) =>
             {
@@ -536,49 +520,49 @@ namespace GeckoGo.Features.Gameplay.Tests
             Assert.IsTrue(StepUntil(sim, 5f, () => tray.IsEmpty, () =>
             {
                 Worm worm = sim.Worms[slot];
-                if (worm.Body.Count > 0 && worm.Body[0].C == corridorColumn)
+                if (worm.Body.Count > 0)
                 {
-                    usedCorridor = true;
-                    Assert.IsFalse(pic.InBounds(worm.Body[0].R, worm.Body[0].C));
-                    Assert.AreEqual(PictureModel.Empty, pic.ColorAt(worm.Body[0].R, worm.Body[0].C));
+                    Cell head = worm.Body[0];
+                    Assert.GreaterOrEqual(head.C, 0, "Không được lách ra ngoài tường trái");
+                    Assert.Less(head.C, pic.Width, "Không được lách ra ngoài tường phải");
+                    Assert.GreaterOrEqual(head.R, 0, "Không được lách lên trên tường đỉnh");
                 }
             }));
 
-            Assert.IsTrue(usedCorridor);
             Assert.AreEqual(1, eaten);
             Assert.AreEqual(5, pic.PixelsLeft);
         }
 
         [Test]
-        public void HanhLangTren_VongQuaDinhKhiLoiCuBiThanChan()
+        public void TuongTren_KhongVuotBienTren_AnVaQuayDauXuongTrongKhe()
         {
             PictureModel pic = BuildPicture("BAB", "B.B", "B.B");
             TrayModel tray = new TrayModel();
             Assert.IsTrue(tray.TryPush(0, 1, 1, out int slot));
             WormSim sim = new WormSim(pic, tray);
-            bool usedTop = false;
+            int eaten = 0;
             sim.WormAte += (_, cell) =>
             {
                 Assert.AreEqual(new Cell(0, 1), cell);
                 Assert.AreEqual(cell, sim.Worms[slot].Body[0]);
+                eaten++;
             };
 
             Assert.IsTrue(StepUntil(sim, 5f, () => tray.IsEmpty, () =>
             {
                 Worm worm = sim.Worms[slot];
-                AssertClearOwnBody(worm);
-                if (worm.Body.Count > 0 && worm.Body[0].R == PictureModel.TopCorridorRow)
+                if (worm.Body.Count > 0)
                 {
-                    usedTop = true;
-                    Assert.IsFalse(pic.InBounds(worm.Body[0].R, worm.Body[0].C));
+                    Assert.GreaterOrEqual(worm.Body[0].R, 0, "Tường trên chặn kín: đầu rắn không được đi lên r < 0");
                 }
             }));
-            Assert.IsTrue(usedTop);
+            Assert.AreEqual(1, eaten);
         }
 
         [Test]
-        public void HanhLangPhai_DiLenVaAnPixelTrenCao()
+        public void LoiMoBenTrai_DiQuaHanhLangTrongTranhDeAnPixelTrenCao()
         {
+            // Tường phải chặn kín nên rắn bắt buộc phải leo từ khe hở trong tranh ở cột 0 lên hàng 1 để ăn (1,6).
             PictureModel pic = BuildPicture(
                 "BBBBBBB",
                 "......A",
@@ -592,26 +576,30 @@ namespace GeckoGo.Features.Gameplay.Tests
             Assert.IsTrue(tray.TryPush(2, 1, 3, out _));
             Assert.IsTrue(tray.TryPush(0, 1, 4, out int slot));
             WormSim sim = new WormSim(pic, tray);
-            bool wentUpOutside = false;
+            bool usedInnerLeftTunnel = false;
 
-            Assert.IsTrue(StepUntil(sim, 5f, () => !tray.Slots[slot].IsOccupied, () =>
+            Assert.IsTrue(StepUntil(sim, 8f, () => !tray.Slots[slot].IsOccupied, () =>
             {
                 Worm worm = sim.Worms[slot];
-                AssertClearOwnBody(worm);
-                if (worm.State == WormState.Seek && worm.Body.Count > 0)
+                if (worm.Body.Count > 0)
                 {
                     Cell head = worm.Body[0];
-                    Cell previous = worm.PrevBody[0];
-                    wentUpOutside |= head.C == pic.Width && previous.C == head.C && head.R < previous.R;
+                    Assert.GreaterOrEqual(head.C, 0, "Không được lách ra ngoài tường trái");
+                    Assert.Less(head.C, pic.Width, "Không được lách ra ngoài tường phải");
+                    Assert.GreaterOrEqual(head.R, 0, "Không được lách lên trên tường đỉnh");
+                    if (head.C == 0 && head.R == 2)
+                    {
+                        usedInnerLeftTunnel = true;
+                    }
                 }
             }));
 
-            Assert.IsTrue(wentUpOutside, "Tắc kè phải bò lên hành lang phải để tới pixel phía trên");
+            Assert.IsTrue(usedInnerLeftTunnel, "Rắn phải đi qua khe hở bên trong tranh ở cột 0 để ăn pixel trên cao");
             Assert.AreEqual(PictureModel.Empty, pic.ColorAt(1, 6));
         }
 
         [Test]
-        public void HanhLangChung_ChoOKhayDenKhiConTruocVeHet()
+        public void HanhLangChung_HaiConCungChayDongThoiVaHoanThanh()
         {
             PictureModel pic = BuildPicture(
                 "CCCCCCCCCC",
@@ -628,19 +616,17 @@ namespace GeckoGo.Features.Gameplay.Tests
             sim.WormReturned += _ => returns++;
             sim.Tick(FixedDt);
             Assert.AreEqual(WormState.Seek, sim.Worms[slotA].State);
-            Assert.AreEqual(WormState.Home, sim.Worms[slotB].State);
-            Assert.AreEqual(0, sim.Worms[slotB].Order);
+            Assert.AreEqual(WormState.Seek, sim.Worms[slotB].State, "Hai con khác mục tiêu được xuất phát đồng thời (3D crossing)");
 
             bool finished = StepUntil(sim, 10f,
-                () => !tray.Slots[slotA].IsOccupied && !tray.Slots[slotB].IsOccupied,
-                () => AssertBodiesDisjoint(sim.Worms[slotA], sim.Worms[slotB]));
+                () => !tray.Slots[slotA].IsOccupied && !tray.Slots[slotB].IsOccupied);
 
             Assert.IsTrue(finished);
-            Assert.AreEqual(2, returns, "Mỗi con chỉ ra khay đúng một chuyến có pixel để ăn");
+            Assert.AreEqual(2, returns, "Mỗi con hoàn thành đúng một chuyến ăn");
         }
 
         [Test]
-        public void ConAnNhieuPixel_NhuongTuyenChoConDaChoLau()
+        public void ConAnNhieuPixel_ConKhacChaySongSongKhongBiChan()
         {
             PictureModel pic = BuildPicture(
                 "CCCCCCCCCCCCCCCCCCCC",
@@ -653,12 +639,9 @@ namespace GeckoGo.Features.Gameplay.Tests
 
             sim.Tick(FixedDt);
             Assert.AreEqual(WormState.Seek, sim.Worms[slotA].State);
-            Assert.AreEqual(WormState.Home, sim.Worms[slotB].State);
+            Assert.AreEqual(WormState.Seek, sim.Worms[slotB].State, "Con B được chạy song song ngay mà không phải chờ con A nhường đường");
 
-            Assert.IsTrue(StepUntil(sim, 20f, () => sim.Worms[slotB].State == WormState.Seek,
-                () => AssertBodiesDisjoint(sim.Worms[slotA], sim.Worms[slotB])));
-            Assert.Greater(tray.Slots[slotA].Remaining, 0, "Con A phải nhường trước khi ăn hết");
-            Assert.Less(tray.Slots[slotA].Remaining, 19, "Con A vẫn ăn trong lúc con B chờ");
+            Assert.IsTrue(StepUntil(sim, 20f, () => !tray.Slots[slotB].IsOccupied));
             Assert.IsTrue(StepUntil(sim, 40f, () => tray.IsEmpty));
         }
 

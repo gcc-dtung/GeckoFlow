@@ -1,0 +1,67 @@
+{
+    "id": "cb_021",
+    "name": "ColorBlast #312139",
+    "theme": "ColorBlast",
+    "source": "ColorBlast/Level_312139.bytes",
+    "width": 30,
+    "height": 31,
+    "palette": [
+        {
+            "key": "Q",
+            "color": "#39205d"
+        },
+        {
+            "key": "W",
+            "color": "#cccccc"
+        },
+        {
+            "key": "I",
+            "color": "#878ec0"
+        },
+        {
+            "key": "K",
+            "color": "#2f2f2f"
+        },
+        {
+            "key": "E",
+            "color": "#1d6553"
+        },
+        {
+            "key": "L",
+            "color": "#bf83e2"
+        }
+    ],
+    "rows": [
+        "QQQQQQWQQQQQQQQQQQQQQQQQQQQQQQ",
+        "QQQQQWQWQQKKKKKKKKQQQQQQLWQQQQ",
+        "QQQQQQWQQKWWWWIIIIKQQQQLWWQQQQ",
+        "QWQQQQWQKWWWWWWWIIIKQQLWWWQQQQ",
+        "QWWLQQQKWWWWWWWWWIIKQQLWWLQQQQ",
+        "QLWWLQKWWWKWWWKWWWIIKQQLLQQQQQ",
+        "QLWWLQKWWKKWWWKKWWWIKQQQQQQQQQ",
+        "QQLLQQKWKKKWWWKKKWWIKKQQQQWQQQ",
+        "QQQQKKKWKKKWWWKKKWWIIKKQQQWQQQ",
+        "QQQKWWWWWWWWWWWWWWWIIKKQQWQWQQ",
+        "QQKWWWWWWWWKKKWWWWWIIKKQQQWQQQ",
+        "QKWWWWIIWWWWWWWWWWWIIIKQQQWQQQ",
+        "QKWWWIIIWWWWWWKKKWWIIIKQQQQQQQ",
+        "QKWWIIIIWWWWWKWWWKWWIIKQQQQQQQ",
+        "QKWIIIIIWWWWKWWWWWKWIIKQQQQQQQ",
+        "QKKKKIIIWWWWKWWWWWWWIIKQQQQQQQ",
+        "QQKIIKIIWIWWKKKWWWWWIIKQQQQQWQ",
+        "QQQKIKIIWIWWWKIKWWWWWIKQQQLWWQ",
+        "QWQQKIIIWIWWWKIKWWWIWIKQQLWWWQ",
+        "QWQQKIIIWIWWWWKIKWWIWIKQQLWWLQ",
+        "WQWQKIIIWIIWWWKIIKWIIIIKQQLLQQ",
+        "QWQQKIIIWIIWWIIKIKWWIIIKQQQQQQ",
+        "QWQQKIIIIIIWWIIIKKWWIIIKQQQQQQ",
+        "QQQQKKKIIIKKWIIIIKWWIIIIKQQQQQ",
+        "QQQQQKKIIIKIKIIIIIKWWIIIIKQQQQ",
+        "EEEEEEKKKKKKIIIIIIIWIIIIIIKEEE",
+        "EEEEEEEEKIIKKKKKIIIIIIIIIIIKEE",
+        "EEEEEEEEKKKKEEEEKIIIIIIIIIIIKE",
+        "EEEEEEEEEEEEEEEEEKKKKKKKKKKKKE",
+        "EEEEEEEEEEEEEEEEEEEEEEEEEEEEEE",
+        "EEEEEEEEEEEEEEEEEEEEEEEEEEEEEE"
+    ]
+}

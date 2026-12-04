@@ -442,6 +442,387 @@ namespace GeckoGo.Features.Gameplay
             ApplyBuffers(target);
         }
 
+        /// <summary>
+        /// Tạo khối tường cổng vòm toàn màn hình kiểu Pixelora Flow:
+        /// phủ kín toàn bộ vùng Trái – Trên (sau HUD) – Phải quanh lòng hố tranh <paramref name="innerSize"/>,
+        /// khoét hố sâu từ cạnh đáy (-Z), bo tròn 2 góc trên trong và bo lượn 2 góc đáy của hai trụ tường bên,
+        /// kèm mép vát 3D sắc nét quanh toàn bộ đường viền khoét.
+        /// Tâm XZ của lòng hố nằm ở (0, 0), đáy tường ở y = 0, mặt trên ở y = <paramref name="height"/>.
+        /// </summary>
+        public static void FillPixeloraArchWall(
+            Mesh target,
+            Vector2 innerSize,
+            float sideWidth,
+            float topHeight,
+            float innerCornerRadius,
+            float bottomCornerRadius,
+            float height,
+            int cornerSegments)
+        {
+            if (target == null)
+            {
+                return;
+            }
+
+            float innerW = Mathf.Max(MinExtent * 4f, innerSize.x);
+            float innerH = Mathf.Max(MinExtent * 4f, innerSize.y);
+            float safeSide = Mathf.Max(0.2f, sideWidth);
+            float safeTop = Mathf.Max(0.2f, topHeight);
+            float safeHeight = Mathf.Max(MinExtent, height);
+            int s = Mathf.Clamp(cornerSegments, MinRectCornerSegments, MaxRectCornerSegments);
+
+            float halfInnerW = innerW * 0.5f;
+            float halfInnerH = innerH * 0.5f;
+            float outerHalfW = halfInnerW + safeSide;
+            float outerMaxZ = halfInnerH + safeTop;
+
+            float rTop = Mathf.Clamp(innerCornerRadius, 0f, Mathf.Min(halfInnerW * 0.45f, innerH * 0.35f));
+            float rBot = Mathf.Clamp(bottomCornerRadius, 0f, Mathf.Min(safeSide * 0.85f, innerH * 0.45f));
+
+            // Bề rộng mép vát đủ rõ khi nhìn thẳng 90° từ trên xuống.
+            float bevel = Mathf.Clamp(Mathf.Min(safeHeight * 0.32f, Mathf.Min(safeSide, safeTop) * 0.25f), 0.04f, 0.12f);
+            float shoulderY = Mathf.Max(MinExtent, safeHeight - bevel);
+
+            OuterLoopPts.Clear();
+            OuterLoopNormals.Clear();
+
+            // Dựng một đường biên liên tục P[0..M-1] theo chiều từ đáy phải -> trụ phải -> hố trên -> trụ trái -> đáy trái.
+            // Mọi đoạn P[i] -> P[i+1] luôn có khối tường đặc ở bên phải và khoảng trống (pháp tuyến N[i]) ở bên trái.
+            // 1) Mép ngoài đáy bên phải.
+            OuterLoopPts.Add(new Vector2(outerHalfW, -halfInnerH));
+            OuterLoopNormals.Add(new Vector2(0f, -1f));
+
+            // 2) Bo lồi góc đáy trụ phải: tâm (+halfInnerW + rBot, -halfInnerH + rBot), góc -pi/2 -> -pi.
+            float brCx = halfInnerW + rBot;
+            float brCz = -halfInnerH + rBot;
+            for (int k = 0; k <= s; k++)
+            {
+                float angle = (-Mathf.PI * 0.5f) - (((float)k / s) * (Mathf.PI * 0.5f));
+                float cosA = Mathf.Cos(angle);
+                float sinA = Mathf.Sin(angle);
+                OuterLoopPts.Add(new Vector2(brCx + (rBot * cosA), brCz + (rBot * sinA)));
+                OuterLoopNormals.Add(new Vector2(cosA, sinA));
+            }
+
+            // 3) Bo lõm góc trên phải lòng hố: tâm (+halfInnerW - rTop, +halfInnerH - rTop), góc 0 -> +pi/2.
+            float trCx = halfInnerW - rTop;
+            float trCz = halfInnerH - rTop;
+            for (int k = 0; k <= s; k++)
+            {
+                float angle = ((float)k / s) * (Mathf.PI * 0.5f);
+                float cosA = Mathf.Cos(angle);
+                float sinA = Mathf.Sin(angle);
+                OuterLoopPts.Add(new Vector2(trCx + (rTop * cosA), trCz + (rTop * sinA)));
+                OuterLoopNormals.Add(new Vector2(-cosA, -sinA));
+            }
+
+            // Điểm giữa chính tâm cạnh trên hố (x = 0) để tách 2 quạt tam giác mặt trên không chồng chéo.
+            int topCenterIndex = OuterLoopPts.Count;
+            OuterLoopPts.Add(new Vector2(0f, halfInnerH));
+            OuterLoopNormals.Add(new Vector2(0f, -1f));
+
+            // 4) Bo lõm góc trên trái lòng hố: tâm (-halfInnerW + rTop, +halfInnerH - rTop), góc +pi/2 -> +pi.
+            float tlCx = -halfInnerW + rTop;
+            float tlCz = halfInnerH - rTop;
+            for (int k = 0; k <= s; k++)
+            {
+                float angle = (Mathf.PI * 0.5f) + (((float)k / s) * (Mathf.PI * 0.5f));
+                float cosA = Mathf.Cos(angle);
+                float sinA = Mathf.Sin(angle);
+                OuterLoopPts.Add(new Vector2(tlCx + (rTop * cosA), tlCz + (rTop * sinA)));
+                OuterLoopNormals.Add(new Vector2(-cosA, -sinA));
+            }
+
+            // 5) Bo lồi góc đáy trụ trái: tâm (-halfInnerW - rBot, -halfInnerH + rBot), góc 0 -> -pi/2.
+            float blCx = -halfInnerW - rBot;
+            float blCz = -halfInnerH + rBot;
+            for (int k = 0; k <= s; k++)
+            {
+                float angle = -(((float)k / s) * (Mathf.PI * 0.5f));
+                float cosA = Mathf.Cos(angle);
+                float sinA = Mathf.Sin(angle);
+                OuterLoopPts.Add(new Vector2(blCx + (rBot * cosA), blCz + (rBot * sinA)));
+                OuterLoopNormals.Add(new Vector2(cosA, sinA));
+            }
+
+            // 6) Mép ngoài đáy bên trái.
+            OuterLoopPts.Add(new Vector2(-outerHalfW, -halfInnerH));
+            OuterLoopNormals.Add(new Vector2(0f, -1f));
+
+            ClearBuffers();
+
+            int count = OuterLoopPts.Count;
+            float uvWidth = outerHalfW * 2f;
+            float uvDepth = outerMaxZ + halfInnerH;
+
+            // Vòng chân tường (y = 0) & vai tường đứng (y = shoulderY).
+            int r0 = Vertices.Count;
+            for (int i = 0; i < count; i++)
+            {
+                Vector2 p = OuterLoopPts[i];
+                Vector2 n = OuterLoopNormals[i];
+                AddPlanarVertex(new Vector3(p.x, 0f, p.y), new Vector3(n.x, 0f, n.y), uvWidth, uvDepth);
+            }
+
+            int r1 = Vertices.Count;
+            for (int i = 0; i < count; i++)
+            {
+                Vector2 p = OuterLoopPts[i];
+                Vector2 n = OuterLoopNormals[i];
+                AddPlanarVertex(new Vector3(p.x, shoulderY, p.y), new Vector3(n.x, 0f, n.y), uvWidth, uvDepth);
+            }
+
+            // Dải vát cạnh trên (tách pháp tuyến nghiêng 45° để cạnh vòm bắt sáng 3D sắc nét ở góc cam 90°).
+            int rBevelLow = Vertices.Count;
+            for (int i = 0; i < count; i++)
+            {
+                Vector2 p = OuterLoopPts[i];
+                Vector2 n = OuterLoopNormals[i];
+                Vector3 bn = new Vector3(n.x * 0.70710678f, 0.70710678f, n.y * 0.70710678f);
+                AddPlanarVertex(new Vector3(p.x, shoulderY, p.y), bn, uvWidth, uvDepth);
+            }
+
+            int rBevelHigh = Vertices.Count;
+            for (int i = 0; i < count; i++)
+            {
+                Vector2 p = OuterLoopPts[i] - (OuterLoopNormals[i] * bevel);
+                Vector2 n = OuterLoopNormals[i];
+                Vector3 bn = new Vector3(n.x * 0.55f, 0.83516465f, n.y * 0.55f);
+                AddPlanarVertex(new Vector3(p.x, safeHeight, p.y), bn, uvWidth, uvDepth);
+            }
+
+            // Vòng đỉnh phẳng mặt trên (+Y) nằm đúng cùng đường biên rBevelHigh.
+            int rTopDeck = Vertices.Count;
+            for (int i = 0; i < count; i++)
+            {
+                Vector2 p = OuterLoopPts[i] - (OuterLoopNormals[i] * bevel);
+                AddPlanarVertex(new Vector3(p.x, safeHeight, p.y), Vector3.up, uvWidth, uvDepth);
+            }
+
+            // 2 đỉnh góc ngoài trên phải & trên trái để quạt mặt phẳng trên phủ kín 100% không chồng chéo.
+            int outerTR = Vertices.Count;
+            AddPlanarVertex(new Vector3(outerHalfW, safeHeight, outerMaxZ), Vector3.up, uvWidth, uvDepth);
+            int outerTL = Vertices.Count;
+            AddPlanarVertex(new Vector3(-outerHalfW, safeHeight, outerMaxZ), Vector3.up, uvWidth, uvDepth);
+
+            // Nối thành đứng (r0 -> r1) và mép vát (rBevelLow -> rBevelHigh) hướng pháp tuyến ra ngoài khối tường.
+            ConnectArchSkirt(r0, r1, count);
+            ConnectArchSkirt(rBevelLow, rBevelHigh, count);
+
+            // Quạt mặt trên nửa phải (tâm outerTR) từ i = 0 .. topCenterIndex.
+            for (int i = 0; i < topCenterIndex; i++)
+            {
+                AddTriangle(outerTR, rTopDeck + i, rTopDeck + i + 1);
+            }
+
+            // Tam giác nối đỉnh giữa trên (outerTR -> topCenter -> outerTL).
+            AddTriangle(outerTR, rTopDeck + topCenterIndex, outerTL);
+
+            // Quạt mặt trên nửa trái (tâm outerTL) từ i = topCenterIndex .. count - 1.
+            for (int i = topCenterIndex; i < count - 1; i++)
+            {
+                AddTriangle(outerTL, rTopDeck + i, rTopDeck + i + 1);
+            }
+
+            ApplyBuffers(target);
+        }
+
+        private static void ConnectArchSkirt(int lowerStart, int upperStart, int count)
+        {
+            for (int i = 0; i < count - 1; i++)
+            {
+                int l0 = lowerStart + i;
+                int l1 = lowerStart + i + 1;
+                int u0 = upperStart + i;
+                int u1 = upperStart + i + 1;
+
+                AddTriangle(l0, l1, u1);
+                AddTriangle(l0, u1, u0);
+            }
+        }
+
+        /// <summary>
+        /// Tạo tường chữ U ngược bao kín 3 cạnh Trái - Trên - Phải quanh lòng <paramref name="innerSize"/>,
+        /// mở hoàn toàn cạnh đáy (-Z) để rắn đi thẳng từ khay vào tranh, 2 góc trên bo tròn mượt và có nắp bịt 2 đầu đáy.
+        /// Tâm XZ của lòng nằm ở (0, 0), chân tường ở y = 0, đỉnh tường ở y = <paramref name="height"/>.
+        /// </summary>
+        public static void FillOpenBottomUFrame(
+            Mesh target,
+            Vector2 innerSize,
+            float border,
+            float innerCornerRadius,
+            float height,
+            int cornerSegments)
+        {
+            if (target == null)
+            {
+                return;
+            }
+
+            float innerW = Mathf.Max(MinExtent * 4f, innerSize.x);
+            float innerH = Mathf.Max(MinExtent * 4f, innerSize.y);
+            float safeBorder = Mathf.Max(MinExtent, border);
+            float innerR = Mathf.Clamp(innerCornerRadius, 0f, Mathf.Min(innerW * 0.5f, innerH * 0.5f));
+            float outerR = innerR + safeBorder;
+            float outerW = innerW + (safeBorder * 2f);
+            float outerH = innerH + safeBorder;
+            float safeHeight = Mathf.Max(MinExtent, height);
+            int s = Mathf.Clamp(cornerSegments, MinRectCornerSegments, MaxRectCornerSegments);
+
+            float bevel = Mathf.Min(safeHeight * 0.25f, safeBorder * 0.22f);
+            float shoulderY = safeHeight - bevel;
+
+            OuterLoopPts.Clear();
+            OuterLoopNormals.Clear();
+            InnerLoopPts.Clear();
+            InnerLoopNormals.Clear();
+
+            float halfInnerW = innerW * 0.5f;
+            float halfInnerH = innerH * 0.5f;
+            float topCornerZ = halfInnerH - innerR;
+            float rightCornerX = halfInnerW - innerR;
+            float leftCornerX = -halfInnerW + innerR;
+
+            // Đi ngược chiều kim đồng hồ: chân phải -> góc trên phải (0..pi/2) -> góc trên trái (pi/2..pi) -> chân trái.
+            InnerLoopPts.Add(new Vector2(halfInnerW, -halfInnerH));
+            InnerLoopNormals.Add(new Vector2(1f, 0f));
+            OuterLoopPts.Add(new Vector2(halfInnerW + safeBorder, -halfInnerH));
+            OuterLoopNormals.Add(new Vector2(1f, 0f));
+
+            for (int k = 0; k <= s; k++)
+            {
+                float angle = ((float)k / s) * (Mathf.PI * 0.5f);
+                float cosA = Mathf.Cos(angle);
+                float sinA = Mathf.Sin(angle);
+                Vector2 n = new Vector2(cosA, sinA);
+                InnerLoopPts.Add(new Vector2(rightCornerX + (innerR * cosA), topCornerZ + (innerR * sinA)));
+                InnerLoopNormals.Add(n);
+                OuterLoopPts.Add(new Vector2(rightCornerX + (outerR * cosA), topCornerZ + (outerR * sinA)));
+                OuterLoopNormals.Add(n);
+            }
+
+            for (int k = 0; k <= s; k++)
+            {
+                float angle = (Mathf.PI * 0.5f) + (((float)k / s) * (Mathf.PI * 0.5f));
+                float cosA = Mathf.Cos(angle);
+                float sinA = Mathf.Sin(angle);
+                Vector2 n = new Vector2(cosA, sinA);
+                InnerLoopPts.Add(new Vector2(leftCornerX + (innerR * cosA), topCornerZ + (innerR * sinA)));
+                InnerLoopNormals.Add(n);
+                OuterLoopPts.Add(new Vector2(leftCornerX + (outerR * cosA), topCornerZ + (outerR * sinA)));
+                OuterLoopNormals.Add(n);
+            }
+
+            InnerLoopPts.Add(new Vector2(-halfInnerW, -halfInnerH));
+            InnerLoopNormals.Add(new Vector2(-1f, 0f));
+            OuterLoopPts.Add(new Vector2(-halfInnerW - safeBorder, -halfInnerH));
+            OuterLoopNormals.Add(new Vector2(-1f, 0f));
+
+            ClearBuffers();
+
+            int count = OuterLoopPts.Count;
+
+            int r0 = Vertices.Count;
+            for (int i = 0; i < count; i++)
+            {
+                Vector2 p = OuterLoopPts[i];
+                Vector2 n = OuterLoopNormals[i];
+                AddPlanarVertex(new Vector3(p.x, 0f, p.y), new Vector3(n.x, 0f, n.y), outerW, outerH);
+            }
+
+            int r1 = Vertices.Count;
+            for (int i = 0; i < count; i++)
+            {
+                Vector2 p = OuterLoopPts[i];
+                Vector2 n = OuterLoopNormals[i];
+                AddPlanarVertex(new Vector3(p.x, shoulderY, p.y), new Vector3(n.x, 0f, n.y), outerW, outerH);
+            }
+
+            int r2 = Vertices.Count;
+            for (int i = 0; i < count; i++)
+            {
+                Vector2 p = OuterLoopPts[i] - (OuterLoopNormals[i] * bevel);
+                AddPlanarVertex(new Vector3(p.x, safeHeight, p.y), Vector3.up, outerW, outerH);
+            }
+
+            int r3 = Vertices.Count;
+            for (int i = 0; i < count; i++)
+            {
+                Vector2 p = InnerLoopPts[i] + (InnerLoopNormals[i] * bevel);
+                AddPlanarVertex(new Vector3(p.x, safeHeight, p.y), Vector3.up, outerW, outerH);
+            }
+
+            int r4 = Vertices.Count;
+            for (int i = 0; i < count; i++)
+            {
+                Vector2 p = InnerLoopPts[i];
+                Vector2 n = InnerLoopNormals[i];
+                AddPlanarVertex(new Vector3(p.x, shoulderY, p.y), new Vector3(-n.x, 0f, -n.y), outerW, outerH);
+            }
+
+            int r5 = Vertices.Count;
+            for (int i = 0; i < count; i++)
+            {
+                Vector2 p = InnerLoopPts[i];
+                Vector2 n = InnerLoopNormals[i];
+                AddPlanarVertex(new Vector3(p.x, 0f, p.y), new Vector3(-n.x, 0f, -n.y), outerW, outerH);
+            }
+
+            ConnectOpenStrip(r0, r1, count);
+            ConnectOpenStrip(r1, r2, count);
+            ConnectOpenStrip(r2, r3, count);
+            ConnectOpenStrip(r3, r4, count);
+            ConnectOpenStrip(r4, r5, count);
+
+            // Bịt kín 2 mặt cắt cuối ở cạnh đáy (-Z) tại đầu phải (i = 0) và đầu trái (i = count - 1).
+            AddWallEndCap(r0, r1, r2, r3, r4, r5, 0, reverseWinding: true, outerW, outerH);
+            AddWallEndCap(r0, r1, r2, r3, r4, r5, count - 1, reverseWinding: false, outerW, outerH);
+
+            ApplyBuffers(target);
+        }
+
+        private static void ConnectOpenStrip(int ringAStart, int ringBStart, int count)
+        {
+            for (int i = 0; i < count - 1; i++)
+            {
+                int a0 = ringAStart + i;
+                int a1 = ringAStart + i + 1;
+                int b0 = ringBStart + i;
+                int b1 = ringBStart + i + 1;
+
+                AddTriangle(a0, b0, b1);
+                AddTriangle(a0, b1, a1);
+            }
+        }
+
+        private static void AddWallEndCap(
+            int r0, int r1, int r2, int r3, int r4, int r5,
+            int index, bool reverseWinding, float width, float depth)
+        {
+            int capBase = Vertices.Count;
+            AddPlanarVertex(Vertices[r0 + index], Vector3.back, width, depth);
+            AddPlanarVertex(Vertices[r1 + index], Vector3.back, width, depth);
+            AddPlanarVertex(Vertices[r2 + index], Vector3.back, width, depth);
+            AddPlanarVertex(Vertices[r3 + index], Vector3.back, width, depth);
+            AddPlanarVertex(Vertices[r4 + index], Vector3.back, width, depth);
+            AddPlanarVertex(Vertices[r5 + index], Vector3.back, width, depth);
+
+            if (reverseWinding)
+            {
+                AddTriangle(capBase + 5, capBase + 4, capBase + 3);
+                AddTriangle(capBase + 5, capBase + 3, capBase + 2);
+                AddTriangle(capBase + 5, capBase + 2, capBase + 1);
+                AddTriangle(capBase + 5, capBase + 1, capBase + 0);
+            }
+            else
+            {
+                AddTriangle(capBase + 0, capBase + 1, capBase + 2);
+                AddTriangle(capBase + 0, capBase + 2, capBase + 3);
+                AddTriangle(capBase + 0, capBase + 3, capBase + 4);
+                AddTriangle(capBase + 0, capBase + 4, capBase + 5);
+            }
+        }
+
         /// <summary>Uốn tiết diện tường thẳng một góc 90° quanh mép trong của khung.</summary>
         internal static Mesh BendWallTileCorner(Mesh straightTile, Quaternion sourceRotation, float innerRadius)
         {

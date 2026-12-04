@@ -11,7 +11,7 @@ namespace GeckoGo.Features.Gameplay
     public class WormView : MonoBehaviour
     {
         private const float WormBaseHeight = 0.35f;
-        private const float WormOrderHeightStep = 0.001f;
+        private const float WormSlotHeightStep = 0.045f;
         private const float SkinBaseClearanceRatio = 0.04f;
         // Nâng cả thân / chân lên trên vòng lỗ khay (đỉnh vòng ~0,40) để chân sau không bị vòng lỗ che lúc mới chui ra.
         // Camera ortho nhìn thẳng xuống nên nâng độ cao không làm lệch vị trí trên màn hình.
@@ -26,6 +26,8 @@ namespace GeckoGo.Features.Gameplay
         private const int MaxTrailSegments = 4;
 
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+        private static readonly int UseVertexColorId = Shader.PropertyToID("_UseVertexColor");
+        private static readonly int ShowFaceId = Shader.PropertyToID("_ShowFace");
         private static readonly int DefaultMaxVisibleSegments = new WormConfig().MaxVisibleSegments;
         private static readonly Color MissingPaletteColor = Color.magenta;
         private static MaterialPropertyBlock _sharedPropBlock;
@@ -44,6 +46,18 @@ namespace GeckoGo.Features.Gameplay
         [Tooltip("Số khớp tối thiểu hiển thị (đầu + đốt). Thân thật ngắn hơn (vừa chui ra lỗ khay) thì nối thêm đốt ảo theo vết đuôi để luôn thấy đủ 4 chân. Chỉ là hình ảnh.")]
         [SerializeField, Range(1, MaxTrailSegments + 1)] private int minVisibleJoints = 3;
 
+        [Header("Khối chạy về miệng rắn")]
+        [Tooltip("Bật: khối pixel tự chạy (kèm 2 chân chạy) từ tranh lao vào miệng rắn trên khay thay vì sâu bò lên tranh.")]
+        [SerializeField] private bool runBlocksToMouth = false;
+        [Tooltip("Material cho khối chibi chạy (nên gán M_PicturePixel để giữ đúng màu & mặt chibi).")]
+        [SerializeField] private Material runnerMaterial;
+        [Tooltip("Tốc độ chạy của khối pixel về miệng rắn (đơn vị thế giới / giây).")]
+        [SerializeField, Min(1f)] private float runnerSpeed = 6.4f;
+        [Tooltip("Độ nhảy vòm lên khi khối lao vào miệng rắn.")]
+        [SerializeField, Min(0f)] private float runnerDiveArcHeight = 1.45f;
+        [Tooltip("Tốc độ guồng 2 chân khi chạy (rad/giây).")]
+        [SerializeField, Min(1f)] private float runnerStrideFreq = 30f;
+
         private WormSim _sim;
         private TrayModel _tray;
         private PictureView _picture;
@@ -52,6 +66,38 @@ namespace GeckoGo.Features.Gameplay
         private int _maxVisibleSegments;
 
         private WormVisualPool[] _pools;
+        private readonly List<PixelRunner> _runnerPool = new List<PixelRunner>(64);
+        private readonly float[] _lastEatPulseTime = new float[TrayModel.MaxSlots];
+        private Mesh _runnerBodyMesh;
+        private Mesh _runnerFootMesh;
+        private ParticleSystem _runnerDustFx;
+        private Material _runnerDustMat;
+
+        private sealed class PixelRunner
+        {
+            public Transform Root;
+            public Transform Body;
+            public Transform LeftFoot;
+            public Transform RightFoot;
+            public MeshRenderer BodyRenderer;
+            public MeshRenderer LeftFootRenderer;
+            public MeshRenderer RightFootRenderer;
+            public readonly List<Vector3> Waypoints = new List<Vector3>(32);
+            public readonly List<float> CumulativeDist = new List<float>(32);
+            public float TotalPathLength;
+            public bool Active;
+            public int SlotIndex;
+            public Vector3 StartPos;
+            public Vector3 StagePos;
+            public Vector3 EndPos;
+            public float Elapsed;
+            public float RunDuration;
+            public float LeapDuration;
+            public float BaseScale;
+            public float StridePhase;
+            public float DustTimer;
+            public float FloorY;
+        }
 
         private sealed class WormVisualPool
         {
@@ -80,6 +126,13 @@ namespace GeckoGo.Features.Gameplay
             WormConfig config = null,
             TrayView trayView = null)
         {
+            if (_sim != null)
+            {
+                _sim.RunnerLaunched -= OnRunnerLaunched;
+            }
+
+            HideAllRunners();
+
             _sim = sim;
             _tray = tray;
             _picture = picture;
@@ -88,6 +141,11 @@ namespace GeckoGo.Features.Gameplay
             _maxVisibleSegments = config != null && config.MaxVisibleSegments > 0
                 ? config.MaxVisibleSegments
                 : DefaultMaxVisibleSegments;
+
+            if (_trayView != null)
+            {
+                _trayView.KeepHeadOpenInTray = runBlocksToMouth;
+            }
 
             if (skinTemplate != null && skinTemplate.transform.IsChildOf(transform))
             {
@@ -100,15 +158,50 @@ namespace GeckoGo.Features.Gameplay
                 return;
             }
 
+            _sim.SimultaneousRunnerMode = runBlocksToMouth;
+            _sim.RunnerLaunched += OnRunnerLaunched;
             EnsurePools(_sim.Worms.Count, _maxVisibleSegments);
             HideAllPools();
             ResetCachedColors();
+        }
+
+        private void OnDestroy()
+        {
+            if (_sim != null)
+            {
+                _sim.RunnerLaunched -= OnRunnerLaunched;
+            }
+
+            if (_runnerBodyMesh != null)
+            {
+                Destroy(_runnerBodyMesh);
+                _runnerBodyMesh = null;
+            }
+
+            if (_runnerFootMesh != null)
+            {
+                Destroy(_runnerFootMesh);
+                _runnerFootMesh = null;
+            }
+
+            if (_runnerDustMat != null)
+            {
+                Destroy(_runnerDustMat);
+                _runnerDustMat = null;
+            }
         }
 
         private void LateUpdate()
         {
             if (_sim == null || _tray == null || _picture == null || _pools == null)
             {
+                return;
+            }
+
+            if (runBlocksToMouth)
+            {
+                HideAllPools();
+                UpdateRunners(Time.deltaTime);
                 return;
             }
 
@@ -164,7 +257,7 @@ namespace GeckoGo.Features.Gameplay
 
                 int drawCount = bodyCount < _maxVisibleSegments ? bodyCount : _maxVisibleSegments;
                 float y = _picture.SurfaceY + (WormBaseHeight - PictureGeometry.PixelHeight)
-                    + (WormOrderHeightStep * worm.Order);
+                    + (WormSlotHeightStep * slotIndex);
                 float t = Mathf.Clamp01(worm.StepProgress);
                 IReadOnlyList<Cell> prevBody = worm.PrevBody;
                 PictureGeometry.FitResult fit = _picture.CurrentFit;
@@ -361,7 +454,7 @@ namespace GeckoGo.Features.Gameplay
                     float skinY = _picture.SurfaceY
                         + SkinLiftAboveTray
                         + (SkinBaseClearanceRatio * pixelSize)
-                        + (WormOrderHeightStep * worm.Order);
+                        + (WormSlotHeightStep * slotIndex);
                     pool.Skin.transform.position = new Vector3(0f, skinY, 0f);
                     pool.Skin.SetJointHeightReference(useMouth ? y : (float?)null);
 
@@ -687,6 +780,575 @@ namespace GeckoGo.Features.Gameplay
             }
 
             return MissingPaletteColor;
+        }
+
+        private void OnRunnerLaunched(int slotIndex, Cell pixelCell, IReadOnlyList<Cell> gridPath)
+        {
+            if (!runBlocksToMouth || _picture == null || _tray == null)
+            {
+                return;
+            }
+
+            if (slotIndex < 0 || slotIndex >= _tray.Slots.Count)
+            {
+                return;
+            }
+
+            float pixelSize = _picture.PixelSize;
+            if (pixelSize <= 0f)
+            {
+                return;
+            }
+
+            Vector3 startPos = _picture.CellToWorld(pixelCell.R, pixelCell.C);
+            startPos.y = _picture.SurfaceY;
+
+            Vector3 endPos;
+            if (_trayView != null && _trayView.TryGetMouthWorldPosition(slotIndex, out Vector3 mouthPos))
+            {
+                endPos = mouthPos;
+            }
+            else if (_trayView != null)
+            {
+                endPos = _trayView.SlotWorldPosition(slotIndex);
+            }
+            else
+            {
+                endPos = startPos + Vector3.back * 2f;
+            }
+
+            Color blockColor = ResolvePaletteColor(_tray.Slots[slotIndex].Color);
+            SpawnRunner(slotIndex, startPos, endPos, pixelSize, blockColor, gridPath);
+        }
+
+        private void SpawnRunner(int slotIndex, Vector3 startPos, Vector3 endPos, float pixelSize, Color color, IReadOnlyList<Cell> gridPath)
+        {
+            PixelRunner runner = AcquireRunner();
+            if (runner == null)
+            {
+                return;
+            }
+
+            float floorY = startPos.y;
+            runner.Waypoints.Clear();
+            runner.CumulativeDist.Clear();
+
+            // Dựng chuỗi điểm chạy đúng theo đường BFS qua các ô trống & hành lang (tuyệt đối không cắt qua khối tĩnh).
+            float jitterScale = pixelSize * 0.14f;
+            if (gridPath != null && gridPath.Count > 0)
+            {
+                for (int i = 0; i < gridPath.Count; i++)
+                {
+                    Cell c = gridPath[i];
+                    Vector3 wp = _picture.CellToWorld(c.R, c.C);
+                    wp.y = floorY;
+                    if (i > 0 && i < gridPath.Count - 1)
+                    {
+                        wp.x += UnityEngine.Random.Range(-jitterScale, jitterScale);
+                        wp.z += UnityEngine.Random.Range(-jitterScale, jitterScale);
+                    }
+
+                    if (runner.Waypoints.Count == 0 || (wp - runner.Waypoints[runner.Waypoints.Count - 1]).sqrMagnitude > 0.0004f)
+                    {
+                        runner.Waypoints.Add(wp);
+                    }
+                }
+            }
+            else
+            {
+                runner.Waypoints.Add(startPos);
+            }
+
+            // Điểm lấy đà ngay trên hành lang phía trước miệng rắn (giữ trục Z >= hành lang để không cắt ngang khung).
+            Vector3 lastWp = runner.Waypoints[runner.Waypoints.Count - 1];
+            Vector3 stagePos = new Vector3(
+                endPos.x + UnityEngine.Random.Range(-0.20f, 0.20f),
+                floorY,
+                Mathf.Min(lastWp.z, endPos.z + 0.90f));
+            if ((stagePos - lastWp).sqrMagnitude > 0.001f)
+            {
+                runner.Waypoints.Add(stagePos);
+            }
+            else
+            {
+                stagePos = lastWp;
+            }
+
+            // Tính độ dài tích lũy dọc đường đi.
+            float totalLen = 0f;
+            runner.CumulativeDist.Add(0f);
+            for (int i = 1; i < runner.Waypoints.Count; i++)
+            {
+                totalLen += Vector3.Distance(runner.Waypoints[i - 1], runner.Waypoints[i]);
+                runner.CumulativeDist.Add(totalLen);
+            }
+
+            runner.TotalPathLength = totalLen;
+            runner.Active = true;
+            runner.SlotIndex = slotIndex;
+            runner.StartPos = runner.Waypoints[0];
+            runner.StagePos = stagePos;
+            runner.EndPos = endPos;
+            runner.FloorY = floorY;
+            runner.Elapsed = 0f;
+            runner.RunDuration = Mathf.Clamp(totalLen / Mathf.Max(1f, runnerSpeed), 0.14f, 1.35f);
+            runner.LeapDuration = 0.28f;
+            runner.BaseScale = Mathf.Max(0.22f, pixelSize * 1.06f);
+            runner.StridePhase = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
+            runner.DustTimer = UnityEngine.Random.Range(0f, 0.05f);
+
+            ApplyRunnerColor(runner, color);
+
+            runner.Root.position = runner.StartPos;
+            runner.Root.rotation = Quaternion.identity;
+            runner.Root.localScale = Vector3.one * runner.BaseScale;
+            runner.Root.gameObject.SetActive(true);
+        }
+
+        private static void SampleWaypoints(PixelRunner r, float dist, out Vector3 position, out Vector3 tangent)
+        {
+            int count = r.Waypoints.Count;
+            if (count == 0)
+            {
+                position = r.StartPos;
+                tangent = Vector3.back;
+                return;
+            }
+
+            if (count == 1 || r.TotalPathLength <= 0.0001f)
+            {
+                position = r.Waypoints[0];
+                tangent = Vector3.back;
+                return;
+            }
+
+            float clamped = Mathf.Clamp(dist, 0f, r.TotalPathLength);
+            int seg = 0;
+            while (seg < count - 2 && r.CumulativeDist[seg + 1] < clamped)
+            {
+                seg++;
+            }
+
+            float d0 = r.CumulativeDist[seg];
+            float d1 = r.CumulativeDist[seg + 1];
+            float span = d1 - d0;
+            float f = span > 0.0001f ? Mathf.Clamp01((clamped - d0) / span) : 0f;
+            Vector3 p0 = r.Waypoints[seg];
+            Vector3 p1 = r.Waypoints[seg + 1];
+            position = Vector3.Lerp(p0, p1, f);
+            Vector3 dir = p1 - p0;
+            dir.y = 0f;
+            tangent = dir.sqrMagnitude > DirectionEpsilonSqr ? dir.normalized : Vector3.back;
+        }
+
+        private void UpdateRunners(float dt)
+        {
+            if (dt <= 0f || _runnerPool.Count == 0)
+            {
+                return;
+            }
+
+            const float standUpDuration = 0.09f;
+
+            for (int i = 0; i < _runnerPool.Count; i++)
+            {
+                PixelRunner r = _runnerPool[i];
+                if (!r.Active || r.Root == null)
+                {
+                    continue;
+                }
+
+                r.Elapsed += dt;
+
+                // Cập nhật đích theo miệng rắn (nếu bố cục thay đổi).
+                if (_trayView != null && _trayView.TryGetMouthWorldPosition(r.SlotIndex, out Vector3 liveMouth))
+                {
+                    r.EndPos = liveMouth;
+                }
+
+                // Pha 0: Bật đứng dậy + squash-stretch tại chỗ trước khi lao chạy.
+                if (r.Elapsed < standUpDuration)
+                {
+                    float s = r.Elapsed / standUpDuration;
+                    float wave = Mathf.Sin(s * Mathf.PI);
+                    float popY = wave * 0.28f * r.BaseScale;
+                    float stretchY = 1f + (wave * 0.26f);
+                    float squashXZ = 1f - (wave * 0.12f);
+                    r.Root.position = new Vector3(r.StartPos.x, r.StartPos.y + popY, r.StartPos.z);
+                    r.Root.localScale = new Vector3(r.BaseScale * squashXZ, r.BaseScale * stretchY, r.BaseScale * squashXZ);
+                    continue;
+                }
+
+                float afterStand = r.Elapsed - standUpDuration;
+
+                // Pha 1: Chạy lon ton dọc theo chuỗi ô trống (tránh khối tĩnh) về sát phía trên miệng rắn.
+                if (afterStand < r.RunDuration)
+                {
+                    float u = r.RunDuration > 0.001f ? afterStand / r.RunDuration : 1f;
+                    SampleWaypoints(r, u * r.TotalPathLength, out Vector3 pos, out Vector3 tangent);
+
+                    r.StridePhase += dt * runnerStrideFreq;
+                    float strideSin = Mathf.Sin(r.StridePhase);
+                    float stepHop = Mathf.Abs(strideSin) * 0.15f * r.BaseScale;
+                    pos.y = r.FloorY + stepHop;
+
+                    Quaternion targetFacing = tangent.sqrMagnitude > DirectionEpsilonSqr
+                        ? Quaternion.LookRotation(-tangent, Vector3.up)
+                        : Quaternion.identity;
+                    float waddleRoll = strideSin * 18f;
+                    Quaternion targetRot = targetFacing * Quaternion.Euler(-14f, 0f, waddleRoll);
+                    r.Root.position = pos;
+                    r.Root.rotation = Quaternion.Slerp(r.Root.rotation, targetRot, Mathf.Clamp01(dt * 20f));
+                    r.Root.localScale = Vector3.one * r.BaseScale;
+
+                    ApplyRunnerFeet(r, strideSin);
+
+                    r.DustTimer -= dt;
+                    if (r.DustTimer <= 0f)
+                    {
+                        r.DustTimer = 0.075f;
+                        EmitRunnerDust(new Vector3(pos.x, r.FloorY + 0.04f, pos.z) - (tangent * (0.18f * r.BaseScale)), r.BaseScale);
+                    }
+
+                    continue;
+                }
+
+                // Pha 2A: Nhún lấy đà nhanh (crouch anticipation) trước khi bật nhảy vào miệng rắn.
+                const float crouchDuration = 0.065f;
+                float afterRun = afterStand - r.RunDuration;
+                Vector3 diveDir = r.EndPos - r.StagePos;
+                diveDir.y = 0f;
+                Quaternion diveFacing = diveDir.sqrMagnitude > DirectionEpsilonSqr
+                    ? Quaternion.LookRotation(-diveDir.normalized, Vector3.up)
+                    : Quaternion.identity;
+
+                if (afterRun < crouchDuration)
+                {
+                    float c = afterRun / crouchDuration;
+                    float squash = Mathf.Sin(c * Mathf.PI);
+                    float sy = 1f - (squash * 0.28f);
+                    float sxz = 1f + (squash * 0.18f);
+                    r.Root.position = new Vector3(r.StagePos.x, r.FloorY - (squash * 0.05f * r.BaseScale), r.StagePos.z);
+                    r.Root.rotation = diveFacing * Quaternion.Euler(10f * squash, 0f, 0f);
+                    r.Root.localScale = new Vector3(r.BaseScale * sxz, r.BaseScale * sy, r.BaseScale * sxz);
+                    ApplyRunnerFeet(r, 0f);
+                    continue;
+                }
+
+                // Pha 2B: Bật nhảy vòm cao qua mép khung, co 2 chân về sau rồi chúi đầu lao tọt vào miệng rắn.
+                float leapElapsed = afterRun - crouchDuration;
+                float lt = r.LeapDuration > 0.001f ? leapElapsed / r.LeapDuration : 1f;
+                if (lt >= 1f)
+                {
+                    r.Active = false;
+                    r.Root.gameObject.SetActive(false);
+                    _sim?.NotifyRunnerArrived(r.SlotIndex);
+                    PulseSlotEatThrottled(r.SlotIndex);
+                    continue;
+                }
+
+                // Quỹ đạo parabol rõ nét (đỉnh cao ở lt = 0.45 để thấy rõ cú bật nhảy từ camera nghiêng 45°).
+                float arc = 4f * lt * (1f - lt);
+                Vector3 leapPos = Vector3.Lerp(r.StagePos, r.EndPos, lt);
+                leapPos.y = Mathf.Lerp(r.FloorY, r.EndPos.y, lt) + (arc * runnerDiveArcHeight);
+
+                float takeoffStretch = lt < 0.35f ? Mathf.Sin((lt / 0.35f) * Mathf.PI) : 0f;
+                float divePitch = Mathf.Lerp(-12f, -118f, lt * lt);
+                r.Root.position = leapPos;
+                r.Root.rotation = diveFacing * Quaternion.Euler(divePitch, 0f, 0f);
+
+                float scaleMult = lt > 0.62f ? Mathf.Lerp(1f, 0.16f, (lt - 0.62f) / 0.38f) : 1f;
+                float sxzLeap = scaleMult * (1f - (takeoffStretch * 0.15f));
+                float syLeap = scaleMult * (1f + (takeoffStretch * 0.28f));
+                r.Root.localScale = new Vector3(r.BaseScale * sxzLeap, r.BaseScale * syLeap, r.BaseScale * sxzLeap);
+
+                // Tư thế nhảy trên không: cả 2 chân cùng đá/co ngược về sau.
+                if (r.LeftFoot != null)
+                {
+                    r.LeftFoot.localPosition = new Vector3(-0.28f, 0.12f, -0.06f);
+                    r.LeftFoot.localRotation = Quaternion.Euler(52f, 0f, 0f);
+                }
+
+                if (r.RightFoot != null)
+                {
+                    r.RightFoot.localPosition = new Vector3(0.28f, 0.12f, -0.06f);
+                    r.RightFoot.localRotation = Quaternion.Euler(52f, 0f, 0f);
+                }
+            }
+        }
+
+        private static void ApplyRunnerFeet(PixelRunner r, float strideSin)
+        {
+            float legSwing = strideSin * 50f;
+            float legShift = strideSin * 0.15f;
+            if (r.LeftFoot != null)
+            {
+                r.LeftFoot.localPosition = new Vector3(-0.28f, 0.08f, -0.18f + legShift);
+                r.LeftFoot.localRotation = Quaternion.Euler(legSwing, 0f, 0f);
+            }
+
+            if (r.RightFoot != null)
+            {
+                r.RightFoot.localPosition = new Vector3(0.28f, 0.08f, -0.18f - legShift);
+                r.RightFoot.localRotation = Quaternion.Euler(-legSwing, 0f, 0f);
+            }
+        }
+
+        private void EmitRunnerDust(Vector3 worldPos, float baseScale)
+        {
+            EnsureRunnerDustFx();
+            if (_runnerDustFx == null)
+            {
+                return;
+            }
+
+            ParticleSystem.EmitParams ep = new ParticleSystem.EmitParams
+            {
+                position = worldPos,
+                velocity = new Vector3(
+                    UnityEngine.Random.Range(-0.28f, 0.28f),
+                    UnityEngine.Random.Range(0.25f, 0.55f),
+                    UnityEngine.Random.Range(0.15f, 0.45f)),
+                startSize = baseScale * UnityEngine.Random.Range(0.22f, 0.36f),
+                startLifetime = UnityEngine.Random.Range(0.20f, 0.32f),
+                startColor = new Color(0.86f, 0.88f, 1f, 0.72f),
+            };
+            _runnerDustFx.Emit(ep, 1);
+        }
+
+        private void EnsureRunnerDustFx()
+        {
+            if (_runnerDustFx != null)
+            {
+                return;
+            }
+
+            GameObject go = new GameObject("RunnerFootstepDust");
+            go.transform.SetParent(container != null ? container : transform, false);
+            ParticleSystem ps = go.AddComponent<ParticleSystem>();
+            ParticleSystem.MainModule main = ps.main;
+            main.loop = false;
+            main.playOnAwake = false;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.maxParticles = 160;
+            main.startSpeed = 0f;
+            main.gravityModifier = 0f;
+
+            ParticleSystem.EmissionModule emission = ps.emission;
+            emission.enabled = false;
+
+            ParticleSystem.ColorOverLifetimeModule col = ps.colorOverLifetime;
+            col.enabled = true;
+            Gradient grad = new Gradient();
+            grad.SetKeys(
+                new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(new Color(0.85f, 0.88f, 1f), 1f) },
+                new[] { new GradientAlphaKey(0.75f, 0f), new GradientAlphaKey(0f, 1f) });
+            col.color = grad;
+
+            ParticleSystem.SizeOverLifetimeModule sz = ps.sizeOverLifetime;
+            sz.enabled = true;
+            sz.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.EaseInOut(0f, 0.7f, 1f, 1.35f));
+
+            ParticleSystemRenderer psr = go.GetComponent<ParticleSystemRenderer>();
+            Shader shader = Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Particles/Standard Unlit");
+            if (shader != null)
+            {
+                _runnerDustMat = new Material(shader);
+                _runnerDustMat.name = "RunnerDustMat";
+                _runnerDustMat.SetColor("_BaseColor", Color.white);
+                psr.sharedMaterial = _runnerDustMat;
+            }
+
+            _runnerDustFx = ps;
+        }
+
+        private void PulseSlotEatThrottled(int slotIndex)
+        {
+            if (_trayView == null || slotIndex < 0 || slotIndex >= _lastEatPulseTime.Length)
+            {
+                return;
+            }
+
+            float now = Time.unscaledTime;
+            if (now - _lastEatPulseTime[slotIndex] < 0.09f)
+            {
+                return;
+            }
+
+            _lastEatPulseTime[slotIndex] = now;
+            _trayView.PulseSlotEat(slotIndex);
+        }
+
+        private PixelRunner AcquireRunner()
+        {
+            for (int i = 0; i < _runnerPool.Count; i++)
+            {
+                if (!_runnerPool[i].Active)
+                {
+                    return _runnerPool[i];
+                }
+            }
+
+            EnsureRunnerMeshes();
+            Material mat = ResolveRunnerMaterial();
+            Transform parent = container != null ? container : transform;
+
+            GameObject rootGo = new GameObject("PixelChibiRunner");
+            rootGo.transform.SetParent(parent, false);
+            rootGo.SetActive(false);
+
+            GameObject bodyGo = new GameObject("Body");
+            bodyGo.transform.SetParent(rootGo.transform, false);
+            bodyGo.transform.localPosition = new Vector3(0f, 0.22f, 0f);
+            MeshFilter bodyMf = bodyGo.AddComponent<MeshFilter>();
+            bodyMf.sharedMesh = _runnerBodyMesh;
+            MeshRenderer bodyMr = bodyGo.AddComponent<MeshRenderer>();
+            if (mat != null)
+            {
+                bodyMr.sharedMaterial = mat;
+            }
+
+            GameObject leftFootGo = new GameObject("LeftFoot");
+            leftFootGo.transform.SetParent(rootGo.transform, false);
+            leftFootGo.transform.localPosition = new Vector3(-0.28f, 0.08f, -0.18f);
+            MeshFilter leftMf = leftFootGo.AddComponent<MeshFilter>();
+            leftMf.sharedMesh = _runnerFootMesh;
+            MeshRenderer leftMr = leftFootGo.AddComponent<MeshRenderer>();
+            if (mat != null)
+            {
+                leftMr.sharedMaterial = mat;
+            }
+
+            GameObject rightFootGo = new GameObject("RightFoot");
+            rightFootGo.transform.SetParent(rootGo.transform, false);
+            rightFootGo.transform.localPosition = new Vector3(0.28f, 0.08f, -0.18f);
+            MeshFilter rightMf = rightFootGo.AddComponent<MeshFilter>();
+            rightMf.sharedMesh = _runnerFootMesh;
+            MeshRenderer rightMr = rightFootGo.AddComponent<MeshRenderer>();
+            if (mat != null)
+            {
+                rightMr.sharedMaterial = mat;
+            }
+
+            PixelRunner runner = new PixelRunner
+            {
+                Root = rootGo.transform,
+                Body = bodyGo.transform,
+                LeftFoot = leftFootGo.transform,
+                RightFoot = rightFootGo.transform,
+                BodyRenderer = bodyMr,
+                LeftFootRenderer = leftMr,
+                RightFootRenderer = rightMr,
+            };
+            _runnerPool.Add(runner);
+            return runner;
+        }
+
+        private void EnsureRunnerMeshes()
+        {
+            if (_runnerBodyMesh == null)
+            {
+                _runnerBodyMesh = BuildRunnerPartMesh(new Vector3(1f, 0.74f, 1f), 0.17f, 3, true, 0.22f, 0.96f, "PixelRunnerBody");
+            }
+
+            if (_runnerFootMesh == null)
+            {
+                _runnerFootMesh = BuildRunnerPartMesh(new Vector3(0.35f, 0.28f, 0.44f), 0.11f, 2, false, 0f, 0.96f, "PixelRunnerFoot");
+            }
+        }
+
+        private static Mesh BuildRunnerPartMesh(Vector3 size, float radius, int segs, bool bottomFace, float yOffsetForUv, float totalHeight, string meshName)
+        {
+            Mesh raw = ProceduralMeshes.RoundedBox(size, radius, segs, bottomFace);
+            raw.name = meshName;
+            Vector3[] verts = raw.vertices;
+            Vector3[] norms = raw.normals;
+            Vector2[] uvs = new Vector2[verts.Length];
+            for (int i = 0; i < verts.Length; i++)
+            {
+                Vector3 p = verts[i];
+                if (norms[i].y > 0.35f)
+                {
+                    uvs[i] = new Vector2(p.x + 0.5f, p.z + 0.5f);
+                }
+                else
+                {
+                    uvs[i] = new Vector2(p.x + 0.5f, Mathf.Clamp01((p.y + yOffsetForUv) / totalHeight));
+                }
+            }
+
+            raw.uv = uvs;
+            return raw;
+        }
+
+        private Material ResolveRunnerMaterial()
+        {
+            if (runnerMaterial != null)
+            {
+                return runnerMaterial;
+            }
+
+            if (_picture != null)
+            {
+                MeshRenderer picMr = _picture.GetComponentInChildren<MeshRenderer>(true);
+                if (picMr != null && picMr.sharedMaterial != null)
+                {
+                    return picMr.sharedMaterial;
+                }
+            }
+
+            return segmentTemplate != null ? segmentTemplate.sharedMaterial : null;
+        }
+
+        private static void ApplyRunnerColor(PixelRunner runner, Color color)
+        {
+            if (_sharedPropBlock == null)
+            {
+                _sharedPropBlock = new MaterialPropertyBlock();
+            }
+
+            if (runner.BodyRenderer != null)
+            {
+                runner.BodyRenderer.GetPropertyBlock(_sharedPropBlock);
+                _sharedPropBlock.SetColor(BaseColorId, color);
+                _sharedPropBlock.SetFloat(UseVertexColorId, 0f);
+                _sharedPropBlock.SetFloat(ShowFaceId, 1f);
+                runner.BodyRenderer.SetPropertyBlock(_sharedPropBlock);
+            }
+
+            if (runner.LeftFootRenderer != null)
+            {
+                runner.LeftFootRenderer.GetPropertyBlock(_sharedPropBlock);
+                _sharedPropBlock.SetColor(BaseColorId, color);
+                _sharedPropBlock.SetFloat(UseVertexColorId, 0f);
+                _sharedPropBlock.SetFloat(ShowFaceId, 0f);
+                runner.LeftFootRenderer.SetPropertyBlock(_sharedPropBlock);
+            }
+
+            if (runner.RightFootRenderer != null)
+            {
+                runner.RightFootRenderer.GetPropertyBlock(_sharedPropBlock);
+                _sharedPropBlock.SetColor(BaseColorId, color);
+                _sharedPropBlock.SetFloat(UseVertexColorId, 0f);
+                _sharedPropBlock.SetFloat(ShowFaceId, 0f);
+                runner.RightFootRenderer.SetPropertyBlock(_sharedPropBlock);
+            }
+        }
+
+        private void HideAllRunners()
+        {
+            for (int i = 0; i < _runnerPool.Count; i++)
+            {
+                PixelRunner r = _runnerPool[i];
+                if (r != null)
+                {
+                    r.Active = false;
+                    if (r.Root != null)
+                    {
+                        r.Root.gameObject.SetActive(false);
+                    }
+                }
+            }
         }
     }
 }

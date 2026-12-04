@@ -22,6 +22,12 @@ namespace GeckoGo.Features.Gameplay
 
         [ThreadStatic]
         private static List<Vector3> _dedupBuffer;
+        [ThreadStatic]
+        private static List<Vector3> _sliceCurveBuffer;
+        [ThreadStatic]
+        private static List<float> _sliceArcBuffer;
+        [ThreadStatic]
+        private static List<float> _sliceVertexArcBuffer;
 
         /// <summary>
         /// Từ danh sách khớp nối (từ đầu đến đuôi), dựng đường tâm mượt có bo cung tròn tại chỗ rẽ
@@ -120,6 +126,342 @@ namespace GeckoGo.Features.Gameplay
             }
 
             AppendStraightSegment(segmentStart, clean[count - 1], effectiveMaxStep, outPoints);
+        }
+
+        /// <summary>
+        /// Dựng đường tâm đã bo góc tròn trên toàn bộ đường ray <paramref name="railPoints"/> rồi cắt đúng đoạn
+        /// từ <paramref name="localStart"/> đến <paramref name="localEnd"/> (theo chỉ số đỉnh đường ray).
+        /// Giữ nguyên toàn bộ đỉnh góc cua nằm giữa đầu và đuôi với bán kính bo cố định, đồng thời mở/đóng mượt
+        /// bán kính ở góc đầu/đuôi để không bao giờ bị giật hay cắt chéo góc khi rắn trượt qua ô.
+        /// </summary>
+        public static void BuildSlicedCenterline(
+            IReadOnlyList<Vector3> railPoints,
+            float localStart,
+            float localEnd,
+            float cornerRadius,
+            int cornerSamples,
+            float maxStep,
+            List<Vector3> outPoints)
+        {
+            if (outPoints == null)
+            {
+                return;
+            }
+
+            outPoints.Clear();
+            int count = railPoints?.Count ?? 0;
+            if (count == 0)
+            {
+                return;
+            }
+
+            if (count == 1)
+            {
+                outPoints.Add(railPoints[0]);
+                return;
+            }
+
+            float clampedStart = Mathf.Clamp(localStart, 0f, count - 1);
+            float clampedEnd = Mathf.Clamp(localEnd, clampedStart, count - 1);
+            float firstSegLen = Vector3.Distance(railPoints[0], railPoints[1]);
+            float effectiveMaxStep = maxStep > DuplicateEpsilon
+                ? maxStep
+                : Mathf.Max(DuplicateEpsilon, firstSegLen * DefaultStepRatio);
+            float safeCornerRadius = Mathf.Max(0f, cornerRadius);
+            int safeCornerSamples = Mathf.Max(1, cornerSamples);
+
+            List<Vector3> fullCurve = GetBuffer(ref _sliceCurveBuffer);
+            List<float> vertexArcs = GetBuffer(ref _sliceVertexArcBuffer);
+
+            Vector3 segmentStart = railPoints[0];
+            fullCurve.Add(segmentStart);
+            float runningLen = 0f;
+            vertexArcs.Add(0f);
+
+            const float EndCornerBlendSpan = 0.45f;
+            for (int i = 1; i < count - 1; i++)
+            {
+                Vector3 prev = railPoints[i - 1];
+                Vector3 curr = railPoints[i];
+                Vector3 next = railPoints[i + 1];
+
+                float headWeight = i == 1
+                    ? SmoothStep01((1f - clampedStart) / EndCornerBlendSpan)
+                    : 1f;
+                float tailWeight = i == count - 2
+                    ? SmoothStep01((clampedEnd - (count - 2)) / EndCornerBlendSpan)
+                    : 1f;
+                float effectiveRadius = safeCornerRadius * Mathf.Min(headWeight, tailWeight);
+
+                if (TryComputeCornerArc(
+                    prev,
+                    curr,
+                    next,
+                    effectiveRadius,
+                    out Vector3 tangentIn,
+                    out Vector3 tangentOut,
+                    out Vector3 arcCenter,
+                    out float arcRadius,
+                    out Vector3 dirIn,
+                    out Vector3 dirOut,
+                    out float arcAngle))
+                {
+                    int beforeStraight = fullCurve.Count;
+                    AppendStraightSegment(segmentStart, tangentIn, effectiveMaxStep, fullCurve);
+                    runningLen += AccumulateAppendedLength(fullCurve, beforeStraight);
+                    float arcStartLen = runningLen;
+
+                    int beforeArc = fullCurve.Count;
+                    AppendArc(arcCenter, arcRadius, dirIn, dirOut, arcAngle, safeCornerSamples, fullCurve);
+                    runningLen += AccumulateAppendedLength(fullCurve, beforeArc);
+                    vertexArcs.Add(0.5f * (arcStartLen + runningLen));
+                    segmentStart = tangentOut;
+                }
+                else
+                {
+                    int beforeStraight = fullCurve.Count;
+                    AppendStraightSegment(segmentStart, curr, effectiveMaxStep, fullCurve);
+                    runningLen += AccumulateAppendedLength(fullCurve, beforeStraight);
+                    vertexArcs.Add(runningLen);
+                    segmentStart = curr;
+                }
+            }
+
+            int beforeFinal = fullCurve.Count;
+            AppendStraightSegment(segmentStart, railPoints[count - 1], effectiveMaxStep, fullCurve);
+            runningLen += AccumulateAppendedLength(fullCurve, beforeFinal);
+            vertexArcs.Add(runningLen);
+
+            if (fullCurve.Count < 2 || runningLen <= DuplicateEpsilon)
+            {
+                outPoints.Add(fullCurve[0]);
+                return;
+            }
+
+            List<float> arcLengths = GetBuffer(ref _sliceArcBuffer);
+            ComputeArcLengths(fullCurve, arcLengths);
+
+            float sStart = MapParamToArc(vertexArcs, clampedStart);
+            float sEnd = MapParamToArc(vertexArcs, clampedEnd);
+            if (sEnd <= sStart + DuplicateEpsilon)
+            {
+                SamplePolyline(fullCurve, arcLengths, sStart, out Vector3 singlePt, out _, out _);
+                outPoints.Add(singlePt);
+                return;
+            }
+
+            float minPointGap = Mathf.Max(DuplicateEpsilon, effectiveMaxStep * 0.08f);
+            SamplePolyline(fullCurve, arcLengths, sStart, out Vector3 startPt, out _, out _);
+            SamplePolyline(fullCurve, arcLengths, sEnd, out Vector3 endPt, out _, out _);
+
+            outPoints.Add(startPt);
+            for (int i = 0; i < fullCurve.Count; i++)
+            {
+                float d = arcLengths[i];
+                if (d <= sStart + minPointGap)
+                {
+                    continue;
+                }
+
+                if (d >= sEnd - minPointGap)
+                {
+                    break;
+                }
+
+                outPoints.Add(fullCurve[i]);
+            }
+
+            if ((endPt - outPoints[outPoints.Count - 1]).sqrMagnitude >= DuplicateEpsilonSqr)
+            {
+                outPoints.Add(endPt);
+            }
+        }
+
+        /// <summary>
+        /// Dựng đường Quadratic Bezier mượt qua trung điểm các đoạn lưới (chuẩn Gecko Out: bán kính bo tối đa 0.5 ô
+        /// không bao giờ chạm tường kề) rồi lấy đúng <paramref name="sampleCount"/> điểm đều nhau dọc đoạn
+        /// [<paramref name="localStart"/>..<paramref name="localEnd"/>] để dùng cho <c>pointsWorld</c> / <c>interpolatedPointsWorld</c>.
+        /// </summary>
+        public static void SampleSlicedBezierPath(
+            IReadOnlyList<Vector3> railPoints,
+            float localStart,
+            float localEnd,
+            int sampleCount,
+            List<Vector3> outPoints)
+        {
+            if (outPoints == null)
+            {
+                return;
+            }
+
+            outPoints.Clear();
+            int count = railPoints?.Count ?? 0;
+            if (count == 0 || sampleCount <= 0)
+            {
+                return;
+            }
+
+            if (count == 1 || sampleCount == 1)
+            {
+                outPoints.Add(railPoints[0]);
+                return;
+            }
+
+            float clampedStart = Mathf.Clamp(localStart, 0f, count - 1);
+            float clampedEnd = Mathf.Clamp(localEnd, clampedStart, count - 1);
+
+            List<Vector3> fullCurve = GetBuffer(ref _sliceCurveBuffer);
+            List<float> vertexArcs = GetBuffer(ref _sliceVertexArcBuffer);
+
+            Vector3 segmentStart = railPoints[0];
+            fullCurve.Add(segmentStart);
+            float runningLen = 0f;
+            vertexArcs.Add(0f);
+
+            const float EndCornerBlendSpan = 0.45f;
+            const int BezierSubdivisions = 8;
+
+            for (int i = 1; i < count - 1; i++)
+            {
+                Vector3 prev = railPoints[i - 1];
+                Vector3 curr = railPoints[i];
+                Vector3 next = railPoints[i + 1];
+
+                float headWeight = i == 1
+                    ? SmoothStep01((1f - clampedStart) / EndCornerBlendSpan)
+                    : 1f;
+                float tailWeight = i == count - 2
+                    ? SmoothStep01((clampedEnd - (count - 2)) / EndCornerBlendSpan)
+                    : 1f;
+                float cornerFrac = 0.5f * Mathf.Min(headWeight, tailWeight);
+
+                Vector3 inVec = prev - curr;
+                Vector3 outVec = next - curr;
+                float inLen = inVec.magnitude;
+                float outLen = outVec.magnitude;
+                bool isTurn = cornerFrac > 0.001f && inLen > DuplicateEpsilon && outLen > DuplicateEpsilon
+                    && Vector3.Dot(inVec / inLen, outVec / outLen) > StraightCosThreshold;
+
+                if (isTurn)
+                {
+                    Vector3 anchorIn = Vector3.Lerp(curr, prev, cornerFrac);
+                    Vector3 anchorOut = Vector3.Lerp(curr, next, cornerFrac);
+
+                    if ((anchorIn - segmentStart).sqrMagnitude >= DuplicateEpsilonSqr)
+                    {
+                        runningLen += Vector3.Distance(segmentStart, anchorIn);
+                        fullCurve.Add(anchorIn);
+                    }
+
+                    float arcStartLen = runningLen;
+                    Vector3 prevPt = anchorIn;
+                    for (int s = 1; s <= BezierSubdivisions; s++)
+                    {
+                        float t = (float)s / BezierSubdivisions;
+                        float u = 1f - t;
+                        Vector3 pt = (u * u * anchorIn) + (2f * u * t * curr) + (t * t * anchorOut);
+                        runningLen += Vector3.Distance(prevPt, pt);
+                        fullCurve.Add(pt);
+                        prevPt = pt;
+                    }
+
+                    vertexArcs.Add(0.5f * (arcStartLen + runningLen));
+                    segmentStart = anchorOut;
+                }
+                else
+                {
+                    if ((curr - segmentStart).sqrMagnitude >= DuplicateEpsilonSqr)
+                    {
+                        runningLen += Vector3.Distance(segmentStart, curr);
+                        fullCurve.Add(curr);
+                    }
+
+                    vertexArcs.Add(runningLen);
+                    segmentStart = curr;
+                }
+            }
+
+            Vector3 finalPt = railPoints[count - 1];
+            if ((finalPt - segmentStart).sqrMagnitude >= DuplicateEpsilonSqr)
+            {
+                runningLen += Vector3.Distance(segmentStart, finalPt);
+                fullCurve.Add(finalPt);
+            }
+
+            vertexArcs.Add(runningLen);
+
+            if (fullCurve.Count < 2 || runningLen <= DuplicateEpsilon)
+            {
+                for (int i = 0; i < sampleCount; i++)
+                {
+                    outPoints.Add(fullCurve[0]);
+                }
+
+                return;
+            }
+
+            List<float> arcLengths = GetBuffer(ref _sliceArcBuffer);
+            ComputeArcLengths(fullCurve, arcLengths);
+
+            float sStart = MapParamToArc(vertexArcs, clampedStart);
+            float sEnd = MapParamToArc(vertexArcs, clampedEnd);
+            float span = Mathf.Max(0f, sEnd - sStart);
+
+            for (int i = 0; i < sampleCount; i++)
+            {
+                float dist = sStart + (span * ((float)i / (sampleCount - 1)));
+                SamplePolyline(fullCurve, arcLengths, dist, out Vector3 pt, out _, out _);
+                outPoints.Add(pt);
+            }
+        }
+
+        private static float AccumulateAppendedLength(List<Vector3> points, int startIndex)
+        {
+            float sum = 0f;
+            int from = Mathf.Max(1, startIndex);
+            for (int i = from; i < points.Count; i++)
+            {
+                sum += Vector3.Distance(points[i - 1], points[i]);
+            }
+
+            return sum;
+        }
+
+        private static float MapParamToArc(List<float> vertexArcs, float param)
+        {
+            int last = vertexArcs.Count - 1;
+            if (last <= 0)
+            {
+                return 0f;
+            }
+
+            if (param <= 0f)
+            {
+                return vertexArcs[0];
+            }
+
+            if (param >= last)
+            {
+                return vertexArcs[last];
+            }
+
+            int idx = Mathf.FloorToInt(param);
+            float frac = param - idx;
+            return Mathf.Lerp(vertexArcs[idx], vertexArcs[idx + 1], frac);
+        }
+
+        private static List<T> GetBuffer<T>(ref List<T> buffer)
+        {
+            if (buffer == null)
+            {
+                buffer = new List<T>(64);
+            }
+            else
+            {
+                buffer.Clear();
+            }
+
+            return buffer;
         }
 
         /// <summary>

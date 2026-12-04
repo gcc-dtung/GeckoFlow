@@ -23,24 +23,26 @@ namespace GeckoGo.Features.Gameplay
         private const float PopUpDuration = 0.08f;
         private const float PopDownDuration = 0.14f;
 
-        private const float HeadEmergeDuration = 0.20f;
-        private const float HeadSinkDuration = 0.16f;
+        private const float HeadEmergeDuration = 0.18f;
+        private const float HeadSinkDuration = 0.12f;
+        private const float HeadBackOffsetZ = 0.22f;
 
-        // Lỗ khay xuất hiện = ngược lại lúc lỗ trên bảng biến mất (HoleView.PlayConsume): bung hạt màu lỗ,
-        // vòng nở từ 0 vượt 18 % rồi về cỡ gốc, lòng lỗ nở theo; đầu tắc kè trồi lên khi lỗ gần mở xong.
-        private const float HoleOpenPunch = 0.18f;
-        private const float HoleOpenGrowDuration = 0.26f;
-        private const float HoleOpenSettleDuration = 0.08f;
-        private const float HeadEmergeDelay = 0.22f;
+        // Lỗ khay bật mở nhanh, nảy giòn ngay khi vệt sao chổi chạm vào ô.
+        private const float HoleOpenPunch = 0.22f;
+        private const float HoleOpenGrowDuration = 0.16f;
+        private const float HoleOpenSettleDuration = 0.06f;
+        private const float HeadEmergeDelay = 0.06f;
+        private const float ShockwaveDuration = 0.26f;
 
-        // Lỗ khay đóng (hết số) giống lỗ bảng biến mất: đầu chui xuống, bung hạt, vòng phình 18 % rồi co về 0.
-        private const float HoleClosePunchDuration = 0.08f;
-        private const float HoleCloseShrinkDuration = 0.26f;
+        // Lỗ khay đóng (hết số): đầu rụt gọn vào lỗ, bung hạt, vòng phình nhẹ rồi co về 0.
+        private const float HoleClosePunchDuration = 0.07f;
+        private const float HoleCloseShrinkDuration = 0.20f;
 
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         private static readonly int RingBandsId = Shader.PropertyToID("_RingBands");
         private static readonly int SpecColorId = Shader.PropertyToID("_SpecColor");
         private static readonly int RimColorId = Shader.PropertyToID("_RimColor");
+        private static readonly int MouthOpenId = Animator.StringToHash("MouthOpen");
         private static readonly Quaternion CameraFacingRotation = Quaternion.Euler(90f, 0f, 0f);
         private static MaterialPropertyBlock _sharedPropBlock;
 
@@ -76,12 +78,21 @@ namespace GeckoGo.Features.Gameplay
         private Color _holeColor = Color.white;
         private Vector3 _headBasePosition = Vector3.zero;
         private Vector3 _headBaseScale = Vector3.one;
+        private Vector3 _countBaseScale = Vector3.one;
         private bool _scalesCaptured;
         private bool _isOccupied;
         private bool _isLocked;
+        private Animator _emergeHeadAnimator;
+        private bool _mouthOpen;
 
         private Tween _punchTween;
+        private Tween _countPunchTween;
         private Sequence _popSequence;
+        private Sequence _shockwaveSequence;
+        private Transform _shockwaveRing;
+        private Renderer _shockwaveRenderer;
+        private Mesh _shockwaveMesh;
+        private Material _shockwaveMaterial;
 
         private void Awake()
         {
@@ -92,11 +103,24 @@ namespace GeckoGo.Features.Gameplay
         private void OnDisable()
         {
             KillTweens();
+            StopShockwave();
         }
 
         private void OnDestroy()
         {
             KillTweens();
+            StopShockwave();
+            if (_shockwaveMesh != null)
+            {
+                Destroy(_shockwaveMesh);
+                _shockwaveMesh = null;
+            }
+
+            if (_shockwaveMaterial != null)
+            {
+                Destroy(_shockwaveMaterial);
+                _shockwaveMaterial = null;
+            }
         }
 
         /// <summary>Đặt trạng thái khóa hoặc mở khóa của ô khay.</summary>
@@ -114,6 +138,7 @@ namespace GeckoGo.Features.Gameplay
             if (locked)
             {
                 _isOccupied = false;
+                SetMouthOpen(false);
                 KillTweens();
                 SetCurledVisible(false);
                 SetCountVisible(false);
@@ -132,6 +157,7 @@ namespace GeckoGo.Features.Gameplay
             AlignCountText();
 
             _isOccupied = false;
+            SetMouthOpen(false);
             KillTweens();
             SetCurledVisible(false);
             SetCountVisible(false);
@@ -181,6 +207,18 @@ namespace GeckoGo.Features.Gameplay
             {
                 gecko.gameObject.SetActive(visible);
             }
+
+            if (visible && _mouthOpen)
+            {
+                ApplyMouthOpenAnimator();
+            }
+        }
+
+        /// <summary>Mở hoặc ngậm miệng đầu tắc kè đang ở trên khay (dùng state MouthOpen của AC_GeckoHead).</summary>
+        public void SetMouthOpen(bool open)
+        {
+            _mouthOpen = open;
+            ApplyMouthOpenAnimator();
         }
 
         public bool TryGetHoleWorldPosition(out Vector3 position)
@@ -189,13 +227,46 @@ namespace GeckoGo.Features.Gameplay
             return trayHole != null;
         }
 
-        /// <summary>
-        /// Tắc kè vừa vào khay: hiện lỗ màu <paramref name="color"/> trong ô, rồi đầu tắc kè trồi lên từ lỗ và hiện số
-        /// <paramref name="shown"/>. Không có model đầu thì giống <see cref="SetOccupied"/> + <see cref="Punch"/>.
-        /// </summary>
-        public void PlayArrive(Color color, int shown)
+        /// <summary>Vị trí miệng đầu tắc kè trên khay (đích để các khối pixel chạy vào).</summary>
+        public bool TryGetMouthWorldPosition(out Vector3 position)
         {
-            SetOccupied(color, shown);
+            if (emergeHead != null)
+            {
+                float s = Mathf.Max(0.1f, transform.lossyScale.x);
+                position = emergeHead.position + (emergeHead.forward * (0.22f * s)) + (Vector3.up * (0.18f * s));
+                return true;
+            }
+
+            return TryGetHoleWorldPosition(out position);
+        }
+
+        private void ApplyMouthOpenAnimator()
+        {
+            if (emergeHead == null)
+            {
+                return;
+            }
+
+            if (_emergeHeadAnimator == null)
+            {
+                _emergeHeadAnimator = emergeHead.GetComponentInChildren<Animator>(true);
+            }
+
+            if (_emergeHeadAnimator != null && _emergeHeadAnimator.isActiveAndEnabled)
+            {
+                _emergeHeadAnimator.SetBool(MouthOpenId, _mouthOpen);
+            }
+        }
+
+        /// <summary>
+        /// Tắc kè vừa vào khay: bung sóng xung kích + hạt màu, mở lỗ đàn hồi, trượt nảy đầu tắc kè theo hướng +Z
+        /// (rõ ràng trên camera 90° top-down) và nảy số đếm <paramref name="shown"/>.
+        /// Khi <paramref name="showHeadImmediately"/> = <c>false</c> (rắn chuẩn bị bò thẳng lên tranh ăn ngay),
+        /// bỏ qua hoạt ảnh đầu để tránh nhấp nháy.
+        /// </summary>
+        public void PlayArrive(Color color, int shown, bool showHeadImmediately = true)
+        {
+            SetOccupied(color, shown, showGecko: showHeadImmediately);
             if (!UsesEmerge || !gameObject.activeInHierarchy)
             {
                 Punch();
@@ -205,8 +276,8 @@ namespace GeckoGo.Features.Gameplay
             KillTweens();
             SetCountVisible(false);
 
-            emergeHead.localPosition = _headBasePosition + (Vector3.down * emergeDepth);
             PlayHoleBurst(color);
+            PlayImpactShockwave(color);
 
             Sequence seq = DOTween.Sequence();
             if (trayHoleRing != null)
@@ -214,20 +285,46 @@ namespace GeckoGo.Features.Gameplay
                 Transform ringTransform = trayHoleRing.transform;
                 ringTransform.localScale = Vector3.zero;
                 seq.Append(ringTransform.DOScale(_holeRingBaseScale * (1f + HoleOpenPunch), HoleOpenGrowDuration).SetEase(Ease.OutBack));
-                seq.Append(ringTransform.DOScale(_holeRingBaseScale, HoleOpenSettleDuration).SetEase(Ease.InQuad));
+                seq.Append(ringTransform.DOScale(_holeRingBaseScale, HoleOpenSettleDuration).SetEase(Ease.OutQuad));
             }
 
             if (trayHoleCore != null)
             {
                 Transform coreTransform = trayHoleCore.transform;
                 coreTransform.localScale = Vector3.zero;
-                // Lòng lỗ nở cùng nhịp với vòng (lòng nằm dưới mép trong của vòng, nở chậm hơn sẽ lộ khoảng nền giữa vòng).
                 seq.Insert(0f, coreTransform.DOScale(_holeCoreBaseScale * (1f + HoleOpenPunch), HoleOpenGrowDuration).SetEase(Ease.OutBack));
-                seq.Insert(HoleOpenGrowDuration, coreTransform.DOScale(_holeCoreBaseScale, HoleOpenSettleDuration).SetEase(Ease.InQuad));
+                seq.Insert(HoleOpenGrowDuration, coreTransform.DOScale(_holeCoreBaseScale, HoleOpenSettleDuration).SetEase(Ease.OutQuad));
             }
 
-            seq.Insert(HeadEmergeDelay, emergeHead.DOLocalMove(_headBasePosition, HeadEmergeDuration).SetEase(Ease.OutSine));
-            seq.InsertCallback(HeadEmergeDelay + (HeadEmergeDuration * 0.5f), () => SetCountVisible(true));
+            if (showHeadImmediately && emergeHead != null)
+            {
+                emergeHead.gameObject.SetActive(true);
+                emergeHead.localPosition = _headBasePosition + new Vector3(0f, -0.04f, -HeadBackOffsetZ);
+                emergeHead.localScale = new Vector3(_headBaseScale.x * 0.25f, _headBaseScale.y * 0.25f, _headBaseScale.z * 0.12f);
+
+                Vector3 stretchScale = new Vector3(_headBaseScale.x * 1.16f, _headBaseScale.y, _headBaseScale.z * 1.24f);
+                seq.Insert(HeadEmergeDelay, emergeHead.DOLocalMove(_headBasePosition, HeadEmergeDuration).SetEase(Ease.OutBack));
+                seq.Insert(HeadEmergeDelay, emergeHead.DOScale(stretchScale, HeadEmergeDuration * 0.55f).SetEase(Ease.OutQuad));
+                seq.Insert(HeadEmergeDelay + (HeadEmergeDuration * 0.55f),
+                    emergeHead.DOScale(_headBaseScale, HeadEmergeDuration * 0.60f).SetEase(Ease.OutBack));
+            }
+
+            if (countText != null)
+            {
+                Transform countTransform = countText.transform;
+                float countDelay = HeadEmergeDelay + 0.04f;
+                seq.InsertCallback(countDelay, () =>
+                {
+                    if (countText != null && _isOccupied)
+                    {
+                        countText.gameObject.SetActive(true);
+                        countTransform.localScale = Vector3.zero;
+                    }
+                });
+                seq.Insert(countDelay, countTransform.DOScale(_countBaseScale * 1.24f, 0.12f).SetEase(Ease.OutQuad));
+                seq.Insert(countDelay + 0.12f, countTransform.DOScale(_countBaseScale, 0.08f).SetEase(Ease.OutQuad));
+            }
+
             seq.SetLink(gameObject);
             seq.OnKill(() =>
             {
@@ -242,11 +339,46 @@ namespace GeckoGo.Features.Gameplay
                     RestoreHolePartScales();
                     emergeHead.localPosition = _headBasePosition;
                     emergeHead.localScale = _headBaseScale;
+                    if (countText != null)
+                    {
+                        countText.transform.localScale = _countBaseScale;
+                    }
+
                     SetCountVisible(true);
                 }
             });
 
             _popSequence = seq;
+        }
+
+        /// <summary>Nhún nảy nhẹ riêng chữ số đếm khi trừ pixel về khay.</summary>
+        public void PunchCount()
+        {
+            if (countText == null || !countText.gameObject.activeInHierarchy)
+            {
+                return;
+            }
+
+            CaptureBaseScalesIfNeeded();
+            KillCountPunchTween();
+            Transform t = countText.transform;
+            t.localScale = _countBaseScale;
+            Tween tw = null;
+            tw = t.DOPunchScale(_countBaseScale * 0.26f, 0.18f, 4, 0.6f)
+                .SetLink(gameObject)
+                .OnKill(() =>
+                {
+                    if (_countPunchTween == tw)
+                    {
+                        _countPunchTween = null;
+                    }
+
+                    if (t != null)
+                    {
+                        t.localScale = _countBaseScale;
+                    }
+                });
+            _countPunchTween = tw;
         }
 
         /// <summary>Cập nhật kích thước theo khay; hoạt ảnh nhún cũng dùng đúng kích thước này.</summary>
@@ -293,6 +425,7 @@ namespace GeckoGo.Features.Gameplay
             CaptureBaseScalesIfNeeded();
 
             _isOccupied = false;
+            SetMouthOpen(false);
             KillTweens();
             SetCountVisible(false);
             ApplyColor(baseRenderer, _isLocked ? lockedBaseColor : emptyBaseColor);
@@ -354,6 +487,11 @@ namespace GeckoGo.Features.Gameplay
             {
                 _headBasePosition = emergeHead.localPosition;
                 _headBaseScale = emergeHead.localScale;
+            }
+
+            if (countText != null)
+            {
+                _countBaseScale = countText.transform.localScale;
             }
 
             _scalesCaptured = true;
@@ -444,7 +582,7 @@ namespace GeckoGo.Features.Gameplay
             }
         }
 
-        /// <summary>Hết số: đầu chui xuống lỗ, lỗ khép lại rồi ẩn.</summary>
+        /// <summary>Hết số: đầu rụt gọn vào trong lỗ theo -Z + co đàn hồi, rồi lỗ bung hạt khép lại.</summary>
         private void PlayEmergeClose()
         {
             if (!gameObject.activeInHierarchy || !trayHole.gameObject.activeSelf)
@@ -456,10 +594,17 @@ namespace GeckoGo.Features.Gameplay
             Sequence seq = DOTween.Sequence();
             if (emergeHead.gameObject.activeSelf)
             {
-                seq.Append(emergeHead.DOLocalMove(_headBasePosition + (Vector3.down * emergeDepth), HeadSinkDuration).SetEase(Ease.InSine));
+                Vector3 sinkPos = _headBasePosition + new Vector3(0f, -0.04f, -HeadBackOffsetZ);
+                Vector3 sinkScale = new Vector3(_headBaseScale.x * 0.22f, _headBaseScale.y * 0.22f, _headBaseScale.z * 0.10f);
+                seq.Append(emergeHead.DOLocalMove(sinkPos, HeadSinkDuration).SetEase(Ease.InBack));
+                seq.Join(emergeHead.DOScale(sinkScale, HeadSinkDuration).SetEase(Ease.InQuad));
             }
             // Burst nằm ngoài TrayHole (con của ô khay) nên hạt không bị co / ẩn theo lỗ.
-            seq.AppendCallback(() => PlayHoleBurst(_holeColor));
+            seq.AppendCallback(() =>
+            {
+                PlayHoleBurst(_holeColor);
+                PlayImpactShockwave(_holeColor);
+            });
             seq.Append(trayHole.DOScale(_holeBaseScale * (1f + HoleOpenPunch), HoleClosePunchDuration).SetEase(Ease.OutQuad));
             seq.Append(trayHole.DOScale(Vector3.zero, HoleCloseShrinkDuration).SetEase(Ease.InBack));
             seq.SetLink(gameObject);
@@ -512,7 +657,151 @@ namespace GeckoGo.Features.Gameplay
         private void KillTweens()
         {
             KillPunchTween();
+            KillCountPunchTween();
             KillPopSequence();
+        }
+
+        private void KillCountPunchTween()
+        {
+            if (_countPunchTween != null)
+            {
+                Tween toKill = _countPunchTween;
+                _countPunchTween = null;
+                toKill.Kill();
+            }
+        }
+
+        private void PlayImpactShockwave(Color color)
+        {
+            StopShockwave();
+            EnsureShockwaveRing();
+            if (_shockwaveRing == null || _shockwaveRenderer == null)
+            {
+                return;
+            }
+
+            Color bright = Color.Lerp(color, Color.white, 0.52f);
+            _shockwaveRing.gameObject.SetActive(true);
+            _shockwaveRing.localScale = _holeBaseScale * 0.38f;
+            float alpha = 0.88f;
+            ApplyShockwaveColor(bright, alpha);
+
+            Sequence seq = DOTween.Sequence().SetLink(gameObject);
+            seq.Append(_shockwaveRing.DOScale(_holeBaseScale * 1.68f, ShockwaveDuration).SetEase(Ease.OutQuad));
+            seq.Join(DOTween.To(() => alpha, a =>
+            {
+                alpha = a;
+                ApplyShockwaveColor(bright, a);
+            }, 0f, ShockwaveDuration).SetEase(Ease.InQuad));
+            seq.OnComplete(() =>
+            {
+                _shockwaveSequence = null;
+                if (_shockwaveRing != null)
+                {
+                    _shockwaveRing.gameObject.SetActive(false);
+                }
+            });
+            seq.OnKill(() =>
+            {
+                if (_shockwaveSequence == seq)
+                {
+                    _shockwaveSequence = null;
+                }
+
+                if (_shockwaveRing != null)
+                {
+                    _shockwaveRing.gameObject.SetActive(false);
+                }
+            });
+            _shockwaveSequence = seq;
+        }
+
+        private void EnsureShockwaveRing()
+        {
+            if (_shockwaveMesh == null)
+            {
+                _shockwaveMesh = ProceduralMeshes.Ring(0.54f, 0.42f, 0.03f, 28, 4);
+                _shockwaveMesh.name = "TrayShockwaveRingMesh";
+            }
+
+            if (_shockwaveMaterial == null)
+            {
+                Shader shader = Shader.Find("Universal Render Pipeline/Particles/Unlit")
+                    ?? Shader.Find("Universal Render Pipeline/Unlit")
+                    ?? Shader.Find("Sprites/Default");
+                _shockwaveMaterial = new Material(shader) { name = "TrayShockwaveRingMat" };
+                if (_shockwaveMaterial.HasProperty("_Surface"))
+                {
+                    _shockwaveMaterial.SetFloat("_Surface", 1f);
+                }
+
+                if (_shockwaveMaterial.HasProperty("_SrcBlend"))
+                {
+                    _shockwaveMaterial.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                }
+
+                if (_shockwaveMaterial.HasProperty("_DstBlend"))
+                {
+                    _shockwaveMaterial.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                }
+
+                if (_shockwaveMaterial.HasProperty("_ZWrite"))
+                {
+                    _shockwaveMaterial.SetFloat("_ZWrite", 0f);
+                }
+
+                _shockwaveMaterial.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent + 12;
+            }
+
+            if (_shockwaveRing == null)
+            {
+                GameObject go = new GameObject("TrayShockwaveRing");
+                go.transform.SetParent(transform, false);
+                go.transform.localPosition = new Vector3(0f, 0.22f, 0f);
+                go.transform.localRotation = Quaternion.identity;
+                go.AddComponent<MeshFilter>().sharedMesh = _shockwaveMesh;
+                MeshRenderer mr = go.AddComponent<MeshRenderer>();
+                mr.sharedMaterial = _shockwaveMaterial;
+                mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                mr.receiveShadows = false;
+                go.SetActive(false);
+                _shockwaveRing = go.transform;
+                _shockwaveRenderer = mr;
+            }
+        }
+
+        private void StopShockwave()
+        {
+            if (_shockwaveSequence != null)
+            {
+                Sequence s = _shockwaveSequence;
+                _shockwaveSequence = null;
+                s.Kill();
+            }
+
+            if (_shockwaveRing != null)
+            {
+                _shockwaveRing.gameObject.SetActive(false);
+            }
+        }
+
+        private void ApplyShockwaveColor(Color color, float alpha)
+        {
+            if (_shockwaveRenderer == null)
+            {
+                return;
+            }
+
+            if (_sharedPropBlock == null)
+            {
+                _sharedPropBlock = new MaterialPropertyBlock();
+            }
+
+            Color c = new Color(color.r, color.g, color.b, alpha);
+            _shockwaveRenderer.GetPropertyBlock(_sharedPropBlock);
+            _sharedPropBlock.SetColor(BaseColorId, c);
+            _sharedPropBlock.SetColor("_Color", c);
+            _shockwaveRenderer.SetPropertyBlock(_sharedPropBlock);
         }
 
         private void KillPunchTween()

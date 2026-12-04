@@ -1,0 +1,50 @@
+{
+    "id": "cb_006",
+    "name": "ColorBlast #104",
+    "theme": "ColorBlast",
+    "source": "ColorBlast/Level_104.bytes",
+    "width": 26,
+    "height": 26,
+    "palette": [
+        {
+            "key": "B",
+            "color": "#0073ff"
+        },
+        {
+            "key": "R",
+            "color": "#a00d0d"
+        },
+        {
+            "key": "Y",
+            "color": "#d2a626"
+        }
+    ],
+    "rows": [
+        "....RYYYYYYYYYYYYYYYYR....",
+        "...RRYYYYYYYYYYYYYYYYRR...",
+        "..RRRBBBBBBBBBBBBBBBBRRR..",
+        ".RRRBBBBBBBBBBBBBBBBBBRRR.",
+        "RRRBBBBR....YY....RBBBBRRR",
+        "YYBBBBRR.....Y....RRBBBBYY",
+        "YYBBBRRRR........RRRRBBBYY",
+        "YYBBRRRRRR..BB..RRRRRRBBYY",
+        "YYBB..RRRRRBBBBRRRRR..BBYY",
+        "YYBB...RRRBBBBBBRRR...BBYY",
+        "YYBB....RBBBRRBBBR....BBYY",
+        "YYBB....BBBRRRRBBB....BBYY",
+        "YYBBYY.BBBRRRRRRBBB..YBBYY",
+        "YYBBY..BBBRRRRRRBBB.YYBBYY",
+        "YYBB....BBBRRRRBBB....BBYY",
+        "YYBB....RBBBRRBBBR....BBYY",
+        "YYBB...RRRBBBBBBRRR...BBYY",
+        "YYBB..RRRRRBBBBRRRRR..BBYY",
+        "YYBBRRRRRR..BB..RRRRRRBBYY",
+        "YYBBBRRRR........RRRRBBBYY",
+        "YYBBBBRR....Y.....RRBBBBYY",
+        "RRRBBBBR....YY....RBBBBRRR",
+        ".RRRBBBBBBBBBBBBBBBBBBRRR.",
+        "..RRRBBBBBBBBBBBBBBBBRRR..",
+        "...RRYYYYYYYYYYYYYYYYRR...",
+        "....RYYYYYYYYYYYYYYYYR...."
+    ]
+}

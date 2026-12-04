@@ -1,0 +1,35 @@
+{
+    "id": "cb_001",
+    "name": "ColorBlast #1",
+    "theme": "ColorBlast",
+    "source": "ColorBlast/Level_1.bytes",
+    "width": 16,
+    "height": 15,
+    "palette": [
+        {
+            "key": "P",
+            "color": "#c04983"
+        },
+        {
+            "key": "Y",
+            "color": "#d2a626"
+        }
+    ],
+    "rows": [
+        "PPPPPPPPYYYYYYYY",
+        "PPP..........YYY",
+        "P..............Y",
+        "P..PPP..YY..YY.Y",
+        "P.PPPPP.YY..YY.Y",
+        "P.PP.PP.YY..YY.Y",
+        "P.PP.PP.YY.YY..Y",
+        "P.PP.PP.YYYY...Y",
+        "P.PP.PP.YYYYY..Y",
+        "P.PPPPP.YY..YY.Y",
+        "P.PPPPP.YY..YY.Y",
+        "P..PPP..YY..YY.Y",
+        "P..............Y",
+        "PPP..........YYY",
+        "PPPPPPPPYYYYYYYY"
+    ]
+}

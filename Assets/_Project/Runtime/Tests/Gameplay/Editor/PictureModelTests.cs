@@ -61,7 +61,7 @@ namespace GeckoGo.Features.Gameplay.Tests
         }
 
         [Test]
-        public void LoPixel_HangDuoiCungLo_PixelBenTrongKhongLo()
+        public void LoPixel_HangDuoiCungLo_PixelBenTrongVaCanhBiTuongChanKhongLo()
         {
             PictureModel pic = BuildPicture(
                 "AAA",
@@ -73,16 +73,17 @@ namespace GeckoGo.Features.Gameplay.Tests
             Assert.AreEqual(3, pic.Height);
             Assert.AreEqual(9, pic.PixelsLeft);
 
-            // Toàn bộ hàng dưới cùng (r = 2) đều lộ.
+            // Chỉ toàn bộ hàng dưới cùng (r = 2) lộ ra ban đầu (3 cạnh trái/trên/phải có tường chặn).
             for (int c = 0; c < pic.Width; c++)
             {
                 Assert.IsTrue(pic.IsExposed(2, c), $"Ô hàng dưới (2,{c}) phải lộ");
             }
 
-            // Các hàng trên không kề ô trống nào nên chưa lộ.
+            // Các hàng trên và hai cạnh bên bị tường chắn nên chưa lộ.
             Assert.IsFalse(pic.IsExposed(1, 1), "Pixel giữa không được lộ");
             Assert.IsFalse(pic.IsExposed(0, 0), "Pixel góc trên trái không được lộ");
             Assert.IsFalse(pic.IsExposed(1, 0), "Pixel cạnh trái (không ở hàng đáy) không được lộ");
+            Assert.IsFalse(pic.IsExposed(1, 2), "Pixel cạnh phải (không ở hàng đáy) không được lộ");
 
             // Ngoài biên trả về false / Empty.
             Assert.IsFalse(pic.InBounds(-1, 0));
@@ -109,13 +110,13 @@ namespace GeckoGo.Features.Gameplay.Tests
             Assert.IsFalse(pic.IsOpen(2, 1));
             Assert.IsFalse(pic.IsOpen(3, 2));
 
-            // Pixel B nằm giữa túi và các pixel vách quanh túi (không ở hàng đáy) đều chưa lộ.
+            // Pixel B nằm giữa túi và các vách trên/trái/phải bị tường chặn đều chưa lộ.
             Assert.IsFalse(pic.IsExposed(2, 2), "Pixel nằm trong túi kín không được lộ");
             Assert.IsFalse(pic.IsExposed(0, 2), "Vách trên của túi kín không được lộ");
             Assert.IsFalse(pic.IsExposed(2, 0), "Vách trái của túi kín không được lộ");
             Assert.IsFalse(pic.IsExposed(2, 4), "Vách phải của túi kín không được lộ");
 
-            // Chỉ hàng đáy lộ.
+            // Chỉ 5 pixel hàng đáy lộ.
             Assert.AreEqual(5, pic.CountExposed(0));
             Assert.AreEqual(0, pic.CountExposed(1));
         }
@@ -142,17 +143,12 @@ namespace GeckoGo.Features.Gameplay.Tests
             Assert.IsTrue(pic.IsOpen(2, 1));
             Assert.IsTrue(pic.IsOpen(3, 1));
 
-            // Các pixel kề đường trống này (kể cả ở hàng trên, bên trái, cột trụ giữa) đều phải lộ.
+            // Các pixel kề đường trống này (kể cả hàng trên, cạnh bên, cột trụ B giữa) đều phải lộ.
             Assert.IsTrue(pic.IsExposed(0, 1));
             Assert.IsTrue(pic.IsExposed(0, 2));
             Assert.IsTrue(pic.IsExposed(0, 3));
-            Assert.IsTrue(pic.IsExposed(2, 0));
-            Assert.IsTrue(pic.IsExposed(3, 0));
             Assert.IsTrue(pic.IsExposed(2, 2));
             Assert.IsTrue(pic.IsExposed(3, 2));
-            Assert.IsTrue(pic.IsExposed(2, 4));
-
-            // Góc trên trái (0,0) chỉ kề chéo với (1,1), không kề 4 hướng nên chưa lộ.
             Assert.IsFalse(pic.IsExposed(0, 0));
             Assert.IsFalse(pic.IsExposed(0, 4));
         }
@@ -172,8 +168,8 @@ namespace GeckoGo.Features.Gameplay.Tests
                 eventCount++;
             };
 
-            Assert.IsFalse(pic.EatPixel(1, 1), "Không được ăn pixel chưa lộ");
-            Assert.IsFalse(pic.EatPixel(0, 1), "Không được ăn pixel hàng trên chưa lộ");
+            Assert.IsFalse(pic.EatPixel(1, 1), "Không được ăn pixel bị bọc kín chưa lộ");
+            Assert.IsFalse(pic.EatPixel(0, 1), "Không được ăn pixel hàng trên bị tường chặn chưa lộ");
             Assert.IsFalse(pic.EatPixel(-1, 0), "Ngoài biên phải trả về false");
 
             Assert.AreEqual(1, pic.ColorAt(1, 1));
@@ -193,7 +189,7 @@ namespace GeckoGo.Features.Gameplay.Tests
                 "AAAAA"
             );
 
-            // Trước khi phá vách, túi trống bị kín và B chưa lộ.
+            // Trước khi phá vách, túi trống bị kín và B bên trong chưa lộ.
             Assert.IsFalse(pic.IsOpen(3, 2));
             Assert.IsFalse(pic.IsOpen(1, 1));
             Assert.IsFalse(pic.IsExposed(2, 2));
@@ -214,19 +210,9 @@ namespace GeckoGo.Features.Gameplay.Tests
             Assert.IsTrue(pic.IsOpen(1, 2));
             Assert.IsTrue(pic.IsOpen(1, 3));
 
-            // Pixel B ở giữa túi và các vách kề túi đều trở thành lộ.
+            // Pixel B ở giữa túi và vách quanh túi đều trở thành lộ.
             Assert.IsTrue(pic.IsExposed(2, 2));
-            Assert.IsTrue(pic.IsExposed(0, 1));
             Assert.IsTrue(pic.IsExposed(0, 2));
-            Assert.IsTrue(pic.IsExposed(0, 3));
-            Assert.IsTrue(pic.IsExposed(1, 0));
-            Assert.IsTrue(pic.IsExposed(2, 0));
-            Assert.IsTrue(pic.IsExposed(3, 0));
-            Assert.IsTrue(pic.IsExposed(1, 4));
-            Assert.IsTrue(pic.IsExposed(2, 4));
-            Assert.IsTrue(pic.IsExposed(3, 4));
-
-            // Góc trên trái / phải vẫn chưa kề 4 hướng ô trống nào.
             Assert.IsFalse(pic.IsExposed(0, 0));
             Assert.IsFalse(pic.IsExposed(0, 4));
 
@@ -250,8 +236,8 @@ namespace GeckoGo.Features.Gameplay.Tests
             };
 
             Assert.AreEqual(9, pic.PixelsLeft);
-            Assert.AreEqual(1, pic.CountExposed(0), "Ban đầu chỉ (2,1) màu A lộ");
-            Assert.AreEqual(2, pic.CountExposed(1), "Ban đầu (2,0) và (2,2) màu B lộ");
+            Assert.AreEqual(1, pic.CountExposed(0), "Ban đầu chỉ (2,1) màu A ở hàng đáy lộ");
+            Assert.AreEqual(2, pic.CountExposed(1), "Ban đầu (2,0) và (2,2) màu B ở hàng đáy lộ");
 
             // Ăn (2,1) màu A -> lộ thêm (1,1) màu B.
             Assert.IsTrue(pic.EatPixel(2, 1));

@@ -13,18 +13,18 @@ namespace GeckoGo.Features.Gameplay
     /// </summary>
     public class DragController : MonoBehaviour
     {
-        private const int MaxStepsPerFrame = 3;
+        private const int MaxStepsPerFrame = 5;
 
         /// <summary>Đường vòng tối đa (ô) khi tự tìm đường tới ô ngón tay chỉ.</summary>
         private const int MaxPathLength = 24;
 
         /// <summary>
-        /// Tốc độ bò tối đa khi kéo (ô / giây): ngón tay vượt xa thì tắc kè bò dần tới, không dịch chuyển tức thời.
-        /// Ngân sách bước tích lũy theo thời gian, tối đa 1 bước dự trữ nên kéo chậm từng ô vẫn phản hồi ngay.
+        /// Tốc độ bò tối đa khi kéo (ô / giây): khớp <c>GameSettings.snakeMovementSpeed = 20</c> của Gecko Out.
+        /// Ngân sách bước tích lũy theo thời gian, giữ dự trữ nhỏ để kéo nhanh vẫn bám sát tay.
         /// </summary>
-        public const float StepsPerSecond = 12f;
+        public const float StepsPerSecond = 20f;
 
-        private const float MaxStepBudget = 1f;
+        private const float MaxStepBudget = 2f;
 
         /// <summary>Khi đang bò theo đường tới ô xa, đầu nhắm về ô kế tiếp trên đường một đoạn bằng tỉ lệ này của 1 ô.</summary>
         private const float PathAimLead = 0.5f;
@@ -197,6 +197,7 @@ namespace GeckoGo.Features.Gameplay
             int geckoId = _board.GeckoIdAt(touchedCell);
             if (geckoId < 0 || geckoId >= _board.Geckos.Count)
             {
+                TryBeginRemoteDrag(screenPos, worldPoint, touchedCell);
                 return;
             }
 
@@ -244,10 +245,16 @@ namespace GeckoGo.Features.Gameplay
 
             // Nửa thân gần đầu (< Count / 2) kéo đầu; nửa còn lại kéo đuôi (GDD 3.3).
             _dragEnd = touchedIndex < (gecko.Cells.Count * 0.5f) ? GeckoEnd.Head : GeckoEnd.Tail;
+            StartDragSession(gecko, _dragEnd, worldPoint, view);
+        }
+
+        private void StartDragSession(Gecko gecko, GeckoEnd end, Vector3 worldPoint, GeckoView view)
+        {
+            _dragEnd = end;
             _dragGecko = gecko;
-            TryScreenToBoardPlane(screenPos, out _lastFingerWorld);
+            _lastFingerWorld = worldPoint;
             _fingerMoveDir = Vector3.zero;
-            _stepBudget = MaxStepBudget;
+            _stepBudget = 1f;
             _hasReportedBlockCell = false;
 
             if (view != null)
@@ -259,6 +266,101 @@ namespace GeckoGo.Features.Gameplay
             _boardView.SetHighlightedGecko(gecko);
 
             Grabbed?.Invoke(gecko);
+        }
+
+        /// <summary>
+        /// Khi chạm vào ô trống hoặc ô lỗ: tìm con tắc kè hợp lệ có đường đi ngắn nhất trên toàn bảng tới ô đó
+        /// (ưu tiên đầu nếu cùng độ dài) rồi bắt đầu kéo con đó về phía ngón tay.
+        /// </summary>
+        private void TryBeginRemoteDrag(Vector2 screenPos, Vector3 worldPoint, Cell touchedCell)
+        {
+            if (_board.IsWall(touchedCell))
+            {
+                return;
+            }
+
+            IReadOnlyList<IBoardMechanic> mechanics = _board.Mechanics;
+            for (int i = 0; i < mechanics.Count; i++)
+            {
+                if (mechanics[i].IsCellBlocked(_board, touchedCell))
+                {
+                    return;
+                }
+            }
+
+            int holeId = _board.HoleIdAt(touchedCell);
+            Hole targetHole = holeId >= 0 && holeId < _board.Holes.Count ? _board.Holes[holeId] : null;
+            bool isActiveHole = targetHole != null && !targetHole.IsGone;
+            if (isActiveHole)
+            {
+                if (!_board.IsHoleOpen(targetHole))
+                {
+                    return;
+                }
+
+                if (_board.HasTraySpace != null && !_board.HasTraySpace())
+                {
+                    return;
+                }
+            }
+
+            int boardMaxPath = Mathf.Max(MaxPathLength, _board.Rows * _board.Cols);
+            Gecko bestGecko = null;
+            GeckoEnd bestEnd = GeckoEnd.Head;
+            int bestDist = int.MaxValue;
+            GeckoView bestView = null;
+
+            IReadOnlyList<Gecko> geckos = _board.Geckos;
+            for (int i = 0; i < geckos.Count; i++)
+            {
+                Gecko candidate = geckos[i];
+                if (!IsGrabAllowed(candidate, CanGrab) || _board.GetMoveBlock(candidate) != StepBlock.None)
+                {
+                    continue;
+                }
+
+                GeckoView view = _boardView.GetGeckoView(candidate.Id);
+                if (view != null && view.IsExiting)
+                {
+                    continue;
+                }
+
+                int endCount = candidate.Cells.Count > 1 ? 2 : 1;
+                for (int e = 0; e < endCount; e++)
+                {
+                    GeckoEnd end = e == 0 ? GeckoEnd.Head : GeckoEnd.Tail;
+                    if (isActiveHole
+                        && (targetHole.CurrentColor != candidate.EndColor(end) || !_board.CanExit(candidate, end)))
+                    {
+                        continue;
+                    }
+
+                    int limit = bestGecko != null ? bestDist : boardMaxPath;
+                    if (!_pathfinder.TryGetPathLength(_board, candidate, end, touchedCell, limit, out int dist))
+                    {
+                        continue;
+                    }
+
+                    bool isBetter = bestGecko == null
+                        || dist < bestDist
+                        || (dist == bestDist && end == GeckoEnd.Head && bestEnd == GeckoEnd.Tail);
+                    if (isBetter)
+                    {
+                        bestGecko = candidate;
+                        bestEnd = end;
+                        bestDist = dist;
+                        bestView = view;
+                    }
+                }
+            }
+
+            if (bestGecko == null)
+            {
+                return;
+            }
+
+            StartDragSession(bestGecko, bestEnd, worldPoint, bestView);
+            UpdateDrag(screenPos);
         }
 
         private void UpdateDrag(Vector2 screenPos)
@@ -307,7 +409,8 @@ namespace GeckoGo.Features.Gameplay
                 }
 
                 // Như Gecko Out: ô ngón tay chỉ tới được (kể cả phải vòng qua vật cản) thì đi theo đường ngắn nhất.
-                if (_pathfinder.TryFirstStep(_board, _dragGecko, _dragEnd, target, MaxPathLength, out Cell pathNext))
+                int maxPath = Mathf.Max(MaxPathLength, _board.Rows * _board.Cols);
+                if (_pathfinder.TryFirstStep(_board, _dragGecko, _dragEnd, target, maxPath, out Cell pathNext))
                 {
                     StepResult pathResult = _board.TryStep(_dragGecko, _dragEnd, pathNext);
                     if (pathResult.Ok)
@@ -317,7 +420,7 @@ namespace GeckoGo.Features.Gameplay
                         _stepBudget -= 1f;
                         Moved?.Invoke(_dragGecko);
 
-                        if (pathResult.EntersHole || TryAutoEnterHole(_dragEnd))
+                        if (pathResult.EntersHole)
                         {
                             EndDrag();
                             return;
@@ -354,14 +457,14 @@ namespace GeckoGo.Features.Gameplay
                 // Kéo đầu (hoặc đuôi) ngược vào ô cổ → cả con đi lùi: bước bằng đầu bên kia (giống Gecko Out).
                 if (TryGetNeck(out Cell neckCell) && primaryNext == neckCell)
                 {
-                    int reverse = TryReverseStep();
+                    int reverse = TryReverseStep(target);
                     if (reverse > 0)
                     {
                         _hasReportedBlockCell = false;
                         steps++;
                         _stepBudget -= 1f;
                         Moved?.Invoke(_dragGecko);
-                        if (reverse == 2 || TryAutoEnterHole(OtherEnd))
+                        if (reverse == 2)
                         {
                             EndDrag();
                             return;
@@ -373,7 +476,11 @@ namespace GeckoGo.Features.Gameplay
                     break;
                 }
 
-                StepResult primaryResult = _board.TryStep(_dragGecko, _dragEnd, primaryNext);
+                // Chỉ cho chui vào lỗ khi ô ngón tay đang chỉ (target) chính là ô lỗ đó.
+                bool skipPrimaryHole = IsNonTargetHole(primaryNext, target);
+                StepResult primaryResult = skipPrimaryHole
+                    ? default
+                    : _board.TryStep(_dragGecko, _dragEnd, primaryNext);
                 if (primaryResult.Ok)
                 {
                     _hasReportedBlockCell = false;
@@ -381,7 +488,7 @@ namespace GeckoGo.Features.Gameplay
                     _stepBudget -= 1f;
                     Moved?.Invoke(_dragGecko);
 
-                    if (primaryResult.EntersHole || TryAutoEnterHole(_dragEnd))
+                    if (primaryResult.EntersHole)
                     {
                         EndDrag();
                         return;
@@ -391,7 +498,8 @@ namespace GeckoGo.Features.Gameplay
                 }
 
                 StepResult secondaryResult = default;
-                if (hasSecondary)
+                bool skipSecondaryHole = hasSecondary && IsNonTargetHole(secondaryNext, target);
+                if (hasSecondary && !skipSecondaryHole)
                 {
                     secondaryResult = _board.TryStep(_dragGecko, _dragEnd, secondaryNext);
                     if (secondaryResult.Ok)
@@ -401,7 +509,7 @@ namespace GeckoGo.Features.Gameplay
                         _stepBudget -= 1f;
                         Moved?.Invoke(_dragGecko);
 
-                        if (secondaryResult.EntersHole || TryAutoEnterHole(_dragEnd))
+                        if (secondaryResult.EntersHole)
                         {
                             EndDrag();
                             return;
@@ -470,7 +578,8 @@ namespace GeckoGo.Features.Gameplay
                 return worldPoint;
             }
 
-            if (_pathfinder.TryFirstStep(_board, _dragGecko, _dragEnd, target, MaxPathLength, out Cell next))
+            int maxPath = Mathf.Max(MaxPathLength, _board.Rows * _board.Cols);
+            if (_pathfinder.TryFirstStep(_board, _dragGecko, _dragEnd, target, maxPath, out Cell next))
             {
                 Vector3 endWorld = _boardView.CellToWorld(endCell);
                 Vector3 nextWorld = _boardView.CellToWorld(next);
@@ -522,60 +631,9 @@ namespace GeckoGo.Features.Gameplay
             return _board.CheckStep(_dragGecko, _dragEnd, next).Ok ? OpenLimit : BlockedWiggle;
         }
 
-        /// <summary>
-        /// Như Gecko Out: đầu <paramref name="movedEnd"/> vừa bước vào 1 trong 4 ô sát một lỗ nó vào được (cùng màu, lỗ mở, khay còn chỗ…)
-        /// thì tự chui vào luôn, không cần kéo vào đúng ô lỗ. Lỗ cùng màu nhưng không vào được (khay đầy, lỗ đóng…) thì rung + báo lý do
-        /// 1 lần; lỗ khác màu thì bỏ qua (đi ngang qua không bị làm phiền). Trả về <c>true</c> nếu đã chui vào.
-        /// </summary>
-        private bool TryAutoEnterHole(GeckoEnd movedEnd)
+        private bool IsNonTargetHole(Cell cell, Cell target)
         {
-            if (_dragGecko == null || _dragGecko.IsGone || _dragGecko.Cells.Count == 0)
-            {
-                return false;
-            }
-
-            Cell endCell = _dragGecko.EndCell(movedEnd);
-            for (int d = 0; d < 4; d++)
-            {
-                int dr = d == 0 ? -1 : d == 2 ? 1 : 0;
-                int dc = d == 1 ? 1 : d == 3 ? -1 : 0;
-                Cell holeCell = new Cell(endCell.R + dr, endCell.C + dc);
-                if (!_board.InBounds(holeCell) || _board.HoleIdAt(holeCell) < 0)
-                {
-                    continue;
-                }
-
-                StepResult check = _board.CheckStep(_dragGecko, movedEnd, holeCell);
-                if (check.Ok && check.EntersHole)
-                {
-                    StepResult result = _board.TryStep(_dragGecko, movedEnd, holeCell);
-                    if (result.Ok)
-                    {
-                        Moved?.Invoke(_dragGecko);
-                        return true;
-                    }
-
-                    continue;
-                }
-
-                if (check.Block != StepBlock.HoleWrongColor && IsReportableBlock(check.Block)
-                    && (!_hasReportedBlockCell || _lastReportedBlockCell != holeCell || _lastReportedBlockReason != check.Block))
-                {
-                    _hasReportedBlockCell = true;
-                    _lastReportedBlockCell = holeCell;
-                    _lastReportedBlockReason = check.Block;
-
-                    GeckoView view = _boardView.GetGeckoView(_dragGecko.Id);
-                    if (view != null)
-                    {
-                        view.Shake();
-                    }
-
-                    Blocked?.Invoke(_dragGecko, check.Block);
-                }
-            }
-
-            return false;
+            return cell != target && _board.InBounds(cell) && _board.HoleIdAt(cell) >= 0;
         }
 
         private bool TryGetNeck(out Cell neck)
@@ -598,7 +656,7 @@ namespace GeckoGo.Features.Gameplay
         /// Đi lùi 1 ô: đầu bên kia bước sang ô trống kề nó. Ưu tiên đi thẳng theo hướng thân, sau đó tới hướng ngón tay đang
         /// di chuyển. Trả về 0 nếu không đi được, 1 nếu đi được, 2 nếu đầu bên kia vừa chui vào lỗ.
         /// </summary>
-        private int TryReverseStep()
+        private int TryReverseStep(Cell target)
         {
             List<Cell> cells = _dragGecko.Cells;
             int n = cells.Count;
@@ -628,7 +686,7 @@ namespace GeckoGo.Features.Gameplay
                 int dr = d == 0 ? -1 : d == 2 ? 1 : 0;
                 int dc = d == 1 ? 1 : d == 3 ? -1 : 0;
                 Cell candidate = new Cell(farEnd.R + dr, farEnd.C + dc);
-                if (candidate == farNeck)
+                if (candidate == farNeck || IsNonTargetHole(candidate, target))
                 {
                     continue;
                 }
@@ -700,7 +758,9 @@ namespace GeckoGo.Features.Gameplay
                 int dr = d == 0 ? -1 : d == 2 ? 1 : 0;
                 int dc = d == 1 ? 1 : d == 3 ? -1 : 0;
                 Cell candidate = new Cell(farEnd.R + dr, farEnd.C + dc);
-                if (candidate != farNeck && _board.CheckStep(_dragGecko, other, candidate).Ok)
+                if (candidate != farNeck
+                    && (!_board.InBounds(candidate) || _board.HoleIdAt(candidate) < 0)
+                    && _board.CheckStep(_dragGecko, other, candidate).Ok)
                 {
                     return true;
                 }

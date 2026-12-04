@@ -1,0 +1,74 @@
+{
+    "id": "cb_030",
+    "name": "ColorBlast #2243",
+    "theme": "ColorBlast",
+    "source": "ColorBlast/Level_2243.bytes",
+    "width": 32,
+    "height": 30,
+    "palette": [
+        {
+            "key": "W",
+            "color": "#cccccc"
+        },
+        {
+            "key": "K",
+            "color": "#2f2f2f"
+        },
+        {
+            "key": "T",
+            "color": "#2faacf"
+        },
+        {
+            "key": "C",
+            "color": "#d2914f"
+        },
+        {
+            "key": "Y",
+            "color": "#d2a626"
+        },
+        {
+            "key": "X",
+            "color": "#cf8ab2"
+        },
+        {
+            "key": "B",
+            "color": "#0073ff"
+        },
+        {
+            "key": "R",
+            "color": "#a00d0d"
+        }
+    ],
+    "rows": [
+        "WWWWWWWWWWTTYYTTTYYTXTTTTTTTWWWW",
+        "WWWWWWWWWTTYYYYKYYYYTTXTWWWWWWWW",
+        "WWWWWWTTTTTYKKYKYKKYTTTTTTWWWWWW",
+        "TTTWTTKTKKKKCYYKYYCKKKKTKWWWWWWW",
+        "TTXTTKYKKYYYYYCCCYYYYYKKYKWWWWWW",
+        "TXXXTKCYYYCCCCCCCCCCCYYYCKWWWWWW",
+        "TTXTTTKCCCWWWCCCCCWWWCCCKWWTTTTT",
+        "TTTTTTTKCWWWWWWCWWWWWWCKTTTTWTTT",
+        "TTTTTTKCCWWWWWWWWWWWWWCCKTTWWWTT",
+        "TTTTTKCCWWWWWWWWWWWWWWWCCKTTWTTT",
+        "TWTTTKCWWWWWWKWWWKWWWWWWCKTTTTTT",
+        "WWWXTKCCWWXXWWWKWWWXXWWCCKTTTKKK",
+        "TWTXTKCCWXXXXKWKWKXXXXWCCKTKKKYY",
+        "TTTTTKKCWXXXXWKWKWXXXXWCKKKKRYYY",
+        "TTTXTTKCCWXXWWWWWWWXXWCCKKRRRRKK",
+        "TXWWWWWKCCCCWWWWWWWCCCCKRRRRKKKT",
+        "WWWWWWWWKCCCCCCCCCCCCCKRRRKKKTTT",
+        "WWWWWWWWWKKCCCCCCCCCKKRRKKKTTTTT",
+        "TTTTWWWKKBBKKKKKKKKKBKKKKTTTTXTT",
+        "TTTTTKKKBBBBBBBBKBBBBBBKKKTTXXXT",
+        "TTTKKWWKKKKBBBBKBBBBKKKKWKTTTXTT",
+        "TKKKRKKKYYYKKKKBKKKKYYYKWKTTTTTT",
+        "KKRRRRKKYYYYKKBKBKKYYYYKKTTTTTTT",
+        "YYYRKKKKKYYYYKBKKBYYYYKKTTTTXTTT",
+        "YYKKKXTKCKKKKKKKKKKKKKCKTTTTTTXT",
+        "KKKTTTTTKCCCCCCKCCCCCCKTTTXTTTTX",
+        "WTTTWXWTTKCCCCCKCCCCCKTTWWWXTWWT",
+        "WWWWWWXWWWKKKKKKKKKKKWWWXWWWWWWW",
+        "WWXWWWWWWWWWKKKWKKKWWWWWWWWWWWWW",
+        "WWWWWWWWWWWWWKKWKKWWWWWWWWWWWWWW"
+    ]
+}

@@ -8,6 +8,7 @@ Shader "GeckoGo/PictureBacking"
         _ShadowWidthX ("Inner Shadow Width X", Range(0.01, 0.3)) = 0.08
         _ShadowWidthZ ("Inner Shadow Width Z", Range(0.01, 0.3)) = 0.11
         _TopShadowBoost ("Top Shadow Boost", Range(0, 1)) = 0.45
+        _BottomShadowScale ("Bottom Shadow Scale", Range(0, 1)) = 0.75
         _CenterGlow ("Center Subtle Lift", Range(0, 0.2)) = 0.04
     }
 
@@ -29,6 +30,7 @@ Shader "GeckoGo/PictureBacking"
             half _ShadowWidthX;
             half _ShadowWidthZ;
             half _TopShadowBoost;
+            half _BottomShadowScale;
             half _CenterGlow;
         CBUFFER_END
         ENDHLSL
@@ -80,7 +82,7 @@ Shader "GeckoGo/PictureBacking"
                 float dyTop = 1.0 - IN.uv.y;
 
                 half sx = smoothstep(0.0, _ShadowWidthX, dx);
-                half syB = smoothstep(0.0, _ShadowWidthZ * 0.75, dyBottom);
+                half syB = _BottomShadowScale > 0.001h ? smoothstep(0.0, _ShadowWidthZ * _BottomShadowScale, dyBottom) : 1.0h;
                 half syT = smoothstep(0.0, _ShadowWidthZ * (1.0 + _TopShadowBoost), dyTop);
 
                 half innerMask = sx * syB * syT;

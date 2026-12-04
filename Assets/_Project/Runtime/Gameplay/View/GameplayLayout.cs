@@ -4,7 +4,7 @@ using UnityEngine;
 namespace GeckoGo.Features.Gameplay
 {
     /// <summary>
-    /// Quản lý bố cục màn chơi và camera orthographic nghiêng thật trên mặt phẳng gameplay.
+    /// Quản lý bố cục màn chơi và camera orthographic (mặc định 90° nhìn thẳng từ trên xuống, hỗ trợ chỉnh góc nghiêng).
     /// Tự động tính lại khi kích thước màn hình hoặc vùng an toàn (<see cref="Screen.safeArea"/>) thay đổi.
     /// </summary>
     public class GameplayLayout : MonoBehaviour
@@ -14,7 +14,7 @@ namespace GeckoGo.Features.Gameplay
         private const float CameraFarClip = 100f;
 
         [SerializeField] private Camera gameplayCamera;
-        [SerializeField, Range(30f, 90f)] private float cameraPitch = 45f;
+        [SerializeField, Range(30f, 90f)] private float cameraPitch = 90f;
 
         private LayoutMath.LayoutResult _current;
         private int _lastScreenWidth;
@@ -37,6 +37,9 @@ namespace GeckoGo.Features.Gameplay
 
         /// <summary>Camera gameplay đang được điều khiển.</summary>
         public Camera GameplayCamera => gameplayCamera;
+
+        /// <summary>Góc nghiêng hiện tại của camera gameplay (độ, 90° = nhìn thẳng từ trên xuống).</summary>
+        public float CameraPitch => cameraPitch;
 
         /// <summary>Phát ra sau mỗi lần <see cref="Recalculate"/> cập nhật bố cục và camera.</summary>
         public event Action Changed;

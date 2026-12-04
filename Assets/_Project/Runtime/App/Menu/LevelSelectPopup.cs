@@ -26,8 +26,11 @@ namespace GeckoGo.Game
         [SerializeField] private ScrollRect scrollRect;
         [SerializeField] private RectTransform gridContent;
         [SerializeField] private LevelSelectCellView cellTemplate;
+        [Tooltip("Cho phép chọn chơi thử bất kỳ màn nào trong LevelDatabase (tắt khi build phát hành).")]
+        [SerializeField] private bool allowSelectAnyLevel = true;
 
         private readonly List<LevelSelectCellView> _pool = new List<LevelSelectCellView>();
+        private readonly List<LevelData> _levelDataCache = new List<LevelData>();
 
         private LevelDatabase _levels;
         private MechanicInfoDatabase _mechanicInfos;
@@ -141,21 +144,30 @@ namespace GeckoGo.Game
                 _onCellSelectedAction = HandleCellSelected;
             }
 
+            _levelDataCache.Clear();
+            for (int i = 0; i < levelCount; i++)
+            {
+                _levelDataCache.Add(TryGetLevelData(i));
+            }
+
+            bool[] newMechanicFlags = LevelSelectRules.ComputeNewMechanicFlags(_levelDataCache);
+
             for (int i = 0; i < levelCount; i++)
             {
                 LevelSelectCellView cell = GetOrCreateCell(i);
                 cell.name = $"LevelCell_{i + 1}";
                 cell.gameObject.SetActive(true);
 
-                bool unlocked = LevelSelectRules.IsUnlocked(i, highestCompleted);
+                bool unlocked = allowSelectAnyLevel || LevelSelectRules.IsUnlocked(i, highestCompleted);
                 bool isCurrent = unlocked && i == currentLevel;
                 int earnedStars = _gameplay != null ? _gameplay.GetLevelStars(i) : 0;
 
-                LevelData levelData = TryGetLevelData(i);
+                LevelData levelData = _levelDataCache[i];
                 bool isHard = levelData != null && levelData.hard;
                 MechanicInfo introMechanic = ResolvePrimaryIntroMechanic(levelData);
+                bool hasNewMechanic = i < newMechanicFlags.Length && newMechanicFlags[i];
 
-                cell.Bind(i, unlocked, isCurrent, earnedStars, isHard, introMechanic, _onCellSelectedAction);
+                cell.Bind(i, unlocked, isCurrent, earnedStars, isHard, introMechanic, _onCellSelectedAction, hasNewMechanic);
             }
 
             DeactivateUnusedCells(levelCount);
@@ -248,7 +260,7 @@ namespace GeckoGo.Game
             }
 
             int highestCompleted = _gameplay != null ? _gameplay.HighestCompletedLevel : -1;
-            if (!LevelSelectRules.IsUnlocked(levelIndex, highestCompleted))
+            if (!allowSelectAnyLevel && !LevelSelectRules.IsUnlocked(levelIndex, highestCompleted))
             {
                 return;
             }

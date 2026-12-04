@@ -299,6 +299,29 @@ namespace GeckoGo.Features.Gameplay.Tests
             Assert.AreEqual(expected, LevelSelectRules.IsUnlocked(index, highestCompleted));
         }
 
+        [Test]
+        public void LevelSelectRules_ComputeNewMechanicFlags_NhanDienLanDauVaIntroMechanics()
+        {
+            LevelData lvl1 = CreateLevelData("l1", hard: false); // Cơ bản, không có mechanic mới.
+            LevelData lvl2 = CreateLevelData("l2", hard: false);
+            lvl2.board.geckos[0].frozen = 3; // Lần đầu xuất hiện băng (không cần khai báo introMechanics).
+
+            LevelData lvl3 = CreateLevelData("l3", hard: false);
+            lvl3.board.geckos[0].frozen = 2; // Lặp lại băng -> không còn là NEW.
+
+            LevelData lvl4 = CreateLevelData("l4", hard: false);
+            lvl4.introMechanics.Add(MechanicKeys.Rock); // Khai báo tường minh introMechanics -> NEW.
+
+            LevelData lvl5 = CreateLevelData("l5", hard: false);
+            lvl5.board.geckos[0].hidden = 2; // Lần đầu xuất hiện giấu màu -> NEW.
+
+            LevelData lvl6 = CreateLevelData("l6", hard: false);
+            lvl6.board.holes[0].frozen = 2; // Lỗ đóng băng tách biệt với tắc kè đóng băng -> NEW.
+
+            bool[] flags = LevelSelectRules.ComputeNewMechanicFlags(new[] { lvl1, lvl2, lvl3, lvl4, lvl5, lvl6 });
+            Assert.AreEqual(new[] { false, true, false, true, true, true }, flags);
+        }
+
         private void OnLevelCompleted(LevelCompletedEvent evt)
         {
             _completedEvents.Add(evt);

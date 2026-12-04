@@ -44,6 +44,22 @@ namespace GeckoGo.Features.Gameplay
         }
 
         /// <summary>
+        /// Tìm độ dài đường đi ngắn nhất (số bước) cho đầu <paramref name="end"/> của <paramref name="gecko"/>
+        /// tới <paramref name="target"/> mà không cấp phát bộ nhớ.
+        /// </summary>
+        public bool TryGetPathLength(BoardModel board, Gecko gecko, GeckoEnd end, Cell target, int maxLength, out int length)
+        {
+            length = 0;
+            if (!RunBfs(board, gecko, end, target, maxLength, out _, out int targetIdx, out _))
+            {
+                return false;
+            }
+
+            length = _dist[targetIdx];
+            return length > 0;
+        }
+
+        /// <summary>
         /// Tìm toàn bộ đường ngắn nhất (gồm cả ô xuất phát và ô đích) cho đầu <paramref name="end"/> của <paramref name="gecko"/>
         /// tới <paramref name="target"/> và ghi vào <paramref name="result"/> (tái dùng danh sách, không cấp phát mảng phụ).
         /// Dùng cho bàn tay hướng dẫn tutorial vẽ đường kéo từ đầu tắc kè tới lỗ cùng màu.
@@ -172,7 +188,7 @@ namespace GeckoGo.Features.Gameplay
                     }
 
                     Cell cell = new Cell(nr, nc);
-                    if (!IsPassable(board, gecko, cell, ni, ni == targetIdx, d + 1, n))
+                    if (!IsPassable(board, gecko, end, cell, ni, ni == targetIdx, d + 1, n, dir))
                     {
                         continue;
                     }
@@ -186,15 +202,34 @@ namespace GeckoGo.Features.Gameplay
             return _dist[targetIdx] >= 0;
         }
 
-        private bool IsPassable(BoardModel board, Gecko gecko, Cell cell, int index, bool isTarget, int stepsToReach, int bodyLength)
+        private bool IsPassable(
+            BoardModel board,
+            Gecko gecko,
+            GeckoEnd end,
+            Cell cell,
+            int index,
+            bool isTarget,
+            int stepsToReach,
+            int bodyLength,
+            int dir)
         {
             if (board.IsWall(cell))
             {
                 return false;
             }
 
+            IReadOnlyList<IBoardMechanic> mechanics = board.Mechanics;
+            for (int i = 0; i < mechanics.Count; i++)
+            {
+                if (mechanics[i].IsCellBlocked(board, cell))
+                {
+                    return false;
+                }
+            }
+
             // Lỗ chỉ được làm đích (chui vào), không đi xuyên qua.
-            if (board.HoleIdAt(cell) >= 0 && !isTarget)
+            bool isHole = board.HoleIdAt(cell) >= 0;
+            if (isHole && !isTarget)
             {
                 return false;
             }
@@ -203,6 +238,17 @@ namespace GeckoGo.Features.Gameplay
             if (occupant >= 0 && occupant != gecko.Id)
             {
                 return false;
+            }
+
+            if (!isHole)
+            {
+                for (int i = 0; i < mechanics.Count; i++)
+                {
+                    if (mechanics[i].CheckEnterCell(board, gecko, end, cell, dir) != StepBlock.None)
+                    {
+                        return false;
+                    }
+                }
             }
 
             int k = _bodyIndex[index];

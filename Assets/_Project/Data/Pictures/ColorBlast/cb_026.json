@@ -1,0 +1,70 @@
+{
+    "id": "cb_026",
+    "name": "ColorBlast #5390",
+    "theme": "ColorBlast",
+    "source": "ColorBlast/Level_5390.bytes",
+    "width": 30,
+    "height": 30,
+    "palette": [
+        {
+            "key": "B",
+            "color": "#0073ff"
+        },
+        {
+            "key": "N",
+            "color": "#613e23"
+        },
+        {
+            "key": "C",
+            "color": "#d2914f"
+        },
+        {
+            "key": "Q",
+            "color": "#39205d"
+        },
+        {
+            "key": "G",
+            "color": "#3fac1d"
+        },
+        {
+            "key": "M",
+            "color": "#c4aa70"
+        },
+        {
+            "key": "W",
+            "color": "#cccccc"
+        }
+    ],
+    "rows": [
+        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+        "BBBBBBBBBBBBBBBQQBBBBBBBBBBBBB",
+        "BBBBWBBBBBWBBBQCCQQQBBBBWBBBBB",
+        "BBBBBBBBBBBBBBQCCCCCQBBBBBBBBB",
+        "BBWBBBBBBBBQBQCCCCCCQBBBBBWBBB",
+        "BBBBBBWBBBQCQCNCCCNNQBBBBBBBBB",
+        "BBBBBBBBBQCCCCNCCNNQBBBBBBBBBB",
+        "BBBBBBBBBQCCCCNCCNQBBBBBBBBBWB",
+        "BBBBWBBBQCCCQCCNCNQBBBBWBBBBBB",
+        "BBBBBBBBQCCCQCCCNCCQBBBBBBBBBB",
+        "BBBBBBBBBQCCCNCCCNCQBBBBBBBBBB",
+        "BBWBBBBBBBQQQCCCCCNCQBBBBBGBGG",
+        "BBBBBBBBBQCWWNCCBCNCQBBGGGGGGG",
+        "BBBBBBBBQNWNNCCBCCCNQGGGGGGGGG",
+        "BGGBGGQQQCNCCCQCCCCNQQQGGGGGGG",
+        "GGGGGQMMMQNQQQCBCCCQMMMQQGGGGG",
+        "GGGQQMMNNQCWWCNCCCQMMMMMMQQGGG",
+        "GGQMMNNMMQCQWWNCCCQMMMMMMMMQGG",
+        "GGQMMMMMQWQCQQCCCQMMNNMMMMQQGG",
+        "GGQQMMMMMQMQWWQQQMNNMMMMQQNQGG",
+        "GGQNQQMMMMMMQQMMMNMMMMQQNCNQGG",
+        "GQNNCNQQQMMMMMMMMMQQQQNNNCNNQG",
+        "GQNNCNNCNQQQQQQQQQCNNCNNNCNNQG",
+        "GQNNCNNCNNCNNNCNNNCNNCNNNCNNQG",
+        "GQNNCNNCNNCNNNCNNNCNNCNNNCNNQG",
+        "GQNCCNNCNNCNNNCNNNCNNCCNNCNNQG",
+        "GQNCCNCCNNCNNNCNNNCNNCCNNCNNQG",
+        "GQNCCNCCNNCNNNCNNNCNNCNNNCNNQG",
+        "GQNCCNCCNNCNNNCNNNCNNCNNNCNNQG",
+        "GQNCCNCCNNCNNNCNNNCNNCNNNCNNQG"
+    ]
+}

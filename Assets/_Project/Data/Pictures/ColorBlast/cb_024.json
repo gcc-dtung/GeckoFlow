@@ -1,0 +1,70 @@
+{
+    "id": "cb_024",
+    "name": "ColorBlast #2526",
+    "theme": "ColorBlast",
+    "source": "ColorBlast/Level_2526.bytes",
+    "width": 30,
+    "height": 30,
+    "palette": [
+        {
+            "key": "T",
+            "color": "#2faacf"
+        },
+        {
+            "key": "F",
+            "color": "#046000"
+        },
+        {
+            "key": "G",
+            "color": "#3fac1d"
+        },
+        {
+            "key": "W",
+            "color": "#cccccc"
+        },
+        {
+            "key": "X",
+            "color": "#cf8ab2"
+        },
+        {
+            "key": "K",
+            "color": "#2f2f2f"
+        },
+        {
+            "key": "Y",
+            "color": "#d2a626"
+        }
+    ],
+    "rows": [
+        "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+        "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+        "TTTTTXXXTTTTTTTTTTTTTTTTTTTTTT",
+        "TTTTXXXXXTTTTTTTTTTTTTTTTTTTTT",
+        "TTTTXXXXXTTTTTTTTTTTTXXXTTTTTT",
+        "TTTTTXXXTTTTTTTTTTTTXXXXXTTTTT",
+        "TTTTTTXTTTTTTXTXTTTTXXXXXTTTTT",
+        "TTTTTTTTTTTTXXXXXTTTTXXXTTTTTT",
+        "TTTTTTTTTTTTXXXXXTTTTTXTTTTTTT",
+        "TTTTTTTTTTTTTXXXTTTTTTTTTTTTTT",
+        "TTTTTTTTTTTTTTXTTTTTTTTTTTTTTT",
+        "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+        "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+        "TTWWWWTTTWWWWTTTWWWWTTTWWWWTTT",
+        "TKKKWWWTWKKKKWTWKKKKWTWWWWKKKT",
+        "TWKKWWWTWWKKWWTWWKKWWTWWWWKKTT",
+        "TWWWWWWTWWWWWWTWWWWWWTWWWWWWTT",
+        "GTKTKTTTTTKKTGTTTKKTTTTKTKTTTG",
+        "GGGGGGGGGGGGGGGGGGGGGGGGGGWGGG",
+        "GGWGGGGGGGGGGGGGGGGGGGGGGWWWGG",
+        "GWWWGGGGWWGGGGGWGGGGGGGGWWYWWG",
+        "WYYWWGGGWYWGGGWYWGGGGWWGGWWWGG",
+        "GWWWGGGGGWWGGWYYYWGGWYWGGGWGGF",
+        "GFWGFGGGGFGGGGWYWGGGWWGGGFGGGF",
+        "FFFGFGFGFFGGGGGWFGGGGFFGFFGFGF",
+        "FFFFFGFGFFGGFGGFFFGGFFFFFFFFFF",
+        "FFFFFFFFFFFGFFFFFFGFFFFFFFFFFF",
+        "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFF",
+        "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFF",
+        "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFF"
+    ]
+}
