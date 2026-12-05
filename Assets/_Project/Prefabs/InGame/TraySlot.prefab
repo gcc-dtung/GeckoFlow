@@ -405,9 +405,10 @@ MonoBehaviour:
   - {fileID: 1818994525292823908}
   - {fileID: 1421905314392366220}
   emergeDepth: 0.45
-  emptyBaseColor: {r: 0.23921569, g: 0.19607843, b: 0.30980393, a: 1}
-  lockedBaseColor: {r: 0.16862746, g: 0.14117648, b: 0.23921569, a: 1}
-  occupiedBaseColor: {r: 0.31764707, g: 0.25490198, b: 0.42352942, a: 1}
+  emptyBaseColor: {r: 0.13, g: 0.1, b: 0.34, a: 1}
+  lockedBaseColor: {r: 0.09, g: 0.07, b: 0.24, a: 1}
+  occupiedBaseColor: {r: 0.18, g: 0.14, b: 0.44, a: 1}
+  warningBaseColor: {r: 0.62, g: 0.2, b: 0.24, a: 1}
 --- !u!1 &4447709215521904116
 GameObject:
   m_ObjectHideFlags: 0

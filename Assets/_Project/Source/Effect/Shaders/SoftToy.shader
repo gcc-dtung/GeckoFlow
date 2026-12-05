@@ -16,6 +16,7 @@ Shader "GeckoGo/SoftToy"
         _RimColor ("Rim Color", Color) = (1, 1, 1, 0.25)
         _RimPower ("Rim Power", Range(0.5, 8)) = 3
         _RingBands ("Ring Bands", Range(0, 1)) = 0
+        _RingSpinSpeed ("Ring Spin Speed", Float) = 0
         [Toggle] _GeckoFace ("Gecko Face Details", Float) = 0
         _ToyShadowStrength ("Shadow Strength", Range(0, 1)) = 0
     }
@@ -44,6 +45,7 @@ Shader "GeckoGo/SoftToy"
             half _Gloss;
             half _RimPower;
             half _RingBands;
+            float _RingSpinSpeed;
             half _GeckoFace;
             half _ToyShadowStrength;
         CBUFFER_END
@@ -114,11 +116,26 @@ Shader "GeckoGo/SoftToy"
                 half4 vertexMul = lerp(half4(1.0h, 1.0h, 1.0h, 1.0h), IN.color, saturate(_UseVertexColor));
                 half4 albedo = texColor * _BaseColor * vertexMul;
 
-                float bandPhase = IN.uv.x * 9.0 + 0.16 * sin(IN.uv.y * TWO_PI);
-                float bandWave = cos(bandPhase * TWO_PI);
-                float bandAA = max(fwidth(bandWave), 0.04);
-                half band = smoothstep(0.52 - bandAA, 0.52 + bandAA, bandWave);
-                albedo.rgb *= 1.0h - _RingBands * band;
+                if (_RingBands > 0.001h)
+                {
+                    // Viền lỗ kiểu Gecko Out (đo từ video): 8 vệt sáng cong nhẹ chạy ngang thân vòng, quay chậm theo chiều kim đồng hồ.
+                    // ProceduralMeshes.Ring: uv.x tăng ngược chiều kim đồng hồ quanh +Y; uv.y đi vòng quanh tiết diện thân vòng
+                    // (cos(uv.y * TWO_PI) = +1 ở mép ngoài, -1 ở mép trong).
+                    // Cộng _Time vào uv.x làm vệt trôi về phía uv.x nhỏ hơn = theo chiều kim đồng hồ khi nhìn từ trên xuống.
+                    // Vệt cong hình vòng cung: lệch nhiều nhất ở đỉnh thân vòng (sin = 1), hai mép trong / ngoài thì không lệch.
+                    float tubeTop = sin(IN.uv.y * TWO_PI);
+                    float stripePhase = (IN.uv.x + _Time.y * _RingSpinSpeed) * 8.0 + 0.14 * tubeTop;
+                    float stripeDist = abs(frac(stripePhase) - 0.5);           // 0 ở tâm vệt, 0.5 ở giữa hai vệt
+                    float stripeAA = max(fwidth(stripePhase), 0.02);
+                    half stripe = 1.0h - (half)smoothstep(0.18 - stripeAA, 0.18 + stripeAA, stripeDist);
+                    // Mép vệt hơi tối (gờ nổi), nhìn rõ hơn trên nền cùng màu.
+                    half stripeEdge = (half)(smoothstep(0.13, 0.18, stripeDist) * (1.0 - smoothstep(0.18, 0.25, stripeDist)));
+
+                    // Vệt cùng tông màu vòng, chỉ sáng hơn (video: V nền ~215, vệt ~250), không trắng hẳn.
+                    half3 stripeColor = saturate(albedo.rgb * 1.3h + 0.1h);
+                    albedo.rgb = lerp(albedo.rgb, stripeColor, stripe * _RingBands);
+                    albedo.rgb *= 1.0h - 0.08h * stripeEdge * _RingBands;
+                }
 
                 float2 nostrilUV = float2(abs(IN.uv.x - 0.25) - 0.043, IN.uv.y + 0.291);
                 float nostrilDistance = length(nostrilUV / float2(0.014, 0.016));
@@ -132,11 +149,11 @@ Shader "GeckoGo/SoftToy"
                 half3 L = SafeNormalize(mainLight.direction);
                 half3 V = SafeNormalize(GetWorldSpaceNormalizeViewDir(IN.positionWS));
 
-                // Half-Lambert wrap diffuse, nhuộm bóng bằng _ShadowTint và nhân 0.85 để tránh cháy sáng.
+                // Half-Lambert wrap diffuse, nhuộm bóng bằng _ShadowTint và nhân 0.88 để cân bằng độ sáng tươi không bị cháy trắng.
                 half NdotL = dot(N, L);
                 half wrapNdotL = saturate((NdotL + _Wrap) / (1.0h + _Wrap));
                 half3 diffuse = lerp(_ShadowTint.rgb, mainLight.color, wrapNdotL);
-                half3 color = albedo.rgb * (diffuse + _Ambient.rgb) * 0.85h;
+                half3 color = albedo.rgb * (diffuse + _Ambient.rgb) * 0.88h;
 
                 // Phản chiếu bóng Blinn-Phong.
                 half3 H = SafeNormalize(L + V);

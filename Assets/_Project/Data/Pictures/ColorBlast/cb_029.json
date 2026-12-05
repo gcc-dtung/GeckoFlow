@@ -12,31 +12,31 @@
         },
         {
             "key": "Q",
-            "color": "#39205d"
+            "color": "#39205D"
         },
         {
             "key": "G",
-            "color": "#3fac1d"
+            "color": "#3FAC1D"
         },
         {
             "key": "D",
-            "color": "#0e39cc"
+            "color": "#0E39CC"
         },
         {
             "key": "T",
-            "color": "#2faacf"
+            "color": "#2FAACF"
         },
         {
             "key": "W",
-            "color": "#cccccc"
+            "color": "#CCCCCC"
         },
         {
             "key": "O",
-            "color": "#ff6200"
+            "color": "#FF6200"
         },
         {
             "key": "N",
-            "color": "#613e23"
+            "color": "#692C17"
         }
     ],
     "rows": [

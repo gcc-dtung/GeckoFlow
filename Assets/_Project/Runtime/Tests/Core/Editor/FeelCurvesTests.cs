@@ -143,6 +143,44 @@ namespace GeckoGo.Core.Foundation.Tests
             Assert.AreEqual(0.04f, FeelCurves.RippleDelay(0, 0.04f, 0.05f), Eps, "Vòng 0 không trễ âm");
         }
 
+        [Test]
+        public void RippleHeight_TreTheoVong_DinhOGiua_GiamDanVaVe0()
+        {
+            const int radius = 10;
+            const float stepDelay = 0.022f;
+            const float bumpDuration = 0.2f;
+            const float amplitude = 0.35f;
+
+            // Tâm (vòng 0) và ngoài bán kính luôn bằng 0.
+            Assert.AreEqual(0f, FeelCurves.RippleHeight(0, radius, 0.1f, stepDelay, bumpDuration, amplitude), Eps);
+            Assert.AreEqual(0f, FeelCurves.RippleHeight(radius + 1, radius, 0.3f, stepDelay, bumpDuration, amplitude), Eps);
+
+            // Vòng 1: trước khi tới sóng = 0, đúng đỉnh giữa = amplitude, sau sóng = 0.
+            Assert.AreEqual(0f, FeelCurves.RippleHeight(1, radius, stepDelay, stepDelay, bumpDuration, amplitude), Eps);
+            float ring1Peak = FeelCurves.RippleHeight(1, radius, stepDelay + (bumpDuration * 0.5f), stepDelay, bumpDuration, amplitude);
+            Assert.AreEqual(amplitude, ring1Peak, Eps);
+            Assert.AreEqual(0f, FeelCurves.RippleHeight(1, radius, stepDelay + bumpDuration, stepDelay, bumpDuration, amplitude), Eps);
+
+            // Vòng xa hơn trễ hơn và đỉnh thấp hơn tuyến tính; tới tổng thời lượng mọi vòng đều về 0.
+            float ring5Peak = FeelCurves.RippleHeight(5, radius, (5 * stepDelay) + (bumpDuration * 0.5f), stepDelay, bumpDuration, amplitude);
+            float ring10Peak = FeelCurves.RippleHeight(radius, radius, (radius * stepDelay) + (bumpDuration * 0.5f), stepDelay, bumpDuration, amplitude);
+            Assert.Less(ring5Peak, ring1Peak);
+            Assert.Less(ring10Peak, ring5Peak);
+            Assert.Greater(ring10Peak, 0f);
+
+            float totalDuration = (radius * stepDelay) + bumpDuration;
+            for (int ring = 1; ring <= radius; ring++)
+            {
+                Assert.AreEqual(0f, FeelCurves.RippleHeight(ring, radius, 0f, stepDelay, bumpDuration, amplitude), Eps);
+                Assert.AreEqual(0f, FeelCurves.RippleHeight(ring, radius, totalDuration, stepDelay, bumpDuration, amplitude), Eps);
+            }
+
+            // Tham số không hợp lệ trả về 0.
+            Assert.AreEqual(0f, FeelCurves.RippleHeight(1, 0, 0.1f, stepDelay, bumpDuration, amplitude), Eps);
+            Assert.AreEqual(0f, FeelCurves.RippleHeight(1, radius, 0.1f, stepDelay, 0f, amplitude), Eps);
+            Assert.AreEqual(0f, FeelCurves.RippleHeight(1, radius, 0.1f, stepDelay, bumpDuration, 0f), Eps);
+        }
+
         // ---------- Cao độ tick kéo ----------
 
         private static readonly int[] Pentatonic = { 0, 2, 4, 7, 9, 12, 14, 16 };

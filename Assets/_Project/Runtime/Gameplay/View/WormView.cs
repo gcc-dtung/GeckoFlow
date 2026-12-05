@@ -1,4 +1,6 @@
 using System.Collections.Generic;
+using GeckoGo.Core.Contracts;
+using GeckoGo.Core.Foundation;
 using UnityEngine;
 
 namespace GeckoGo.Features.Gameplay
@@ -1177,6 +1179,8 @@ namespace GeckoGo.Features.Gameplay
 
             _lastEatPulseTime[slotIndex] = now;
             _trayView.PulseSlotEat(slotIndex);
+            // Khối pixel chui vào miệng tắc kè trên khay: phát cùng nhịp nảy ô (đã giới hạn 0.09 giây / ô).
+            AudioManager.Play(SoundId.RunnerArrive);
         }
 
         private PixelRunner AcquireRunner()

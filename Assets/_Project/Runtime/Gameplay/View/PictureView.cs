@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using DG.Tweening;
+using GeckoGo.Core.Foundation;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -152,6 +153,12 @@ namespace GeckoGo.Features.Gameplay
         private const float ShadowYOffset = 0.02f;
         private const float HighlightPulseDuration = 0.45f;
         private const float HighlightStrength = 0.65f;
+        private const float StandUpLiftFactor = 0.46f;
+        private const float StandUpScaleYFactor = 0.28f;
+        private const float RippleStepDelay = 0.022f;
+        private const float RippleBumpDuration = 0.2f;
+        private const float RippleAmplitude = 0.35f;
+        private const int RippleRadius = 10;
         private const float EatBurstYOffset = 0.25f;
         private const float EatBurstFallbackSpeed = 1.6f;
         private const float EatBurstUpwardBias = 0.45f;
@@ -229,6 +236,14 @@ namespace GeckoGo.Features.Gameplay
         private int _standUpColorIndex = -1;
         private float _standUpAmount;
         private Tween _standUpTween;
+        private int[] _colorCounts = new int[0];
+        private readonly float[] _rippleAppliedRingLift = new float[RippleRadius + 1];
+        private readonly float[] _rippleNextRingLift = new float[RippleRadius + 1];
+        private Cell _rippleOrigin;
+        private float _rippleElapsed;
+        private bool _rippleActive;
+        private bool _rippleRestoreOnKill;
+        private Tween _rippleTween;
         private int _eatBurstFrame = -1;
         private int _eatBurstEmittedThisFrame;
         private bool _clearConfettiPlayed;
@@ -258,6 +273,7 @@ namespace GeckoGo.Features.Gameplay
         public void Init(PictureModel picture, Color[] palette, GameplayLayout layout, BoardView wallSource = null)
         {
             ClearHighlightState(restoreMeshColors: false);
+            ClearRippleState(restoreVertices: false);
             ClearStandUpState(restoreVertices: false);
             Unsubscribe();
 
@@ -274,12 +290,14 @@ namespace GeckoGo.Features.Gameplay
 
             if (_picture == null || _layout == null)
             {
+                ResetColorCounts();
                 HideWalls();
                 HideShadow();
                 ClearMesh();
                 return;
             }
 
+            InitColorCounts();
             _layout.SetPictureSize(_picture.Width, _picture.Height);
 
             _picture.PixelEaten += OnPixelEaten;
@@ -421,8 +439,8 @@ namespace GeckoGo.Features.Gameplay
                 return;
             }
 
-            float liftY = amount * (_fit.PixelSize * 0.46f);
-            float scaleY = 1f + (amount * 0.28f);
+            float liftY = amount * (_fit.PixelSize * StandUpLiftFactor);
+            float scaleY = 1f + (amount * StandUpScaleYFactor);
             int width = _picture.Width;
 
             for (int cIdx = 0; cIdx < _standUpCells.Count; cIdx++)
@@ -440,12 +458,8 @@ namespace GeckoGo.Features.Gameplay
                     continue;
                 }
 
-                for (int i = 0; i < _vertsPerPixel; i++)
-                {
-                    Vector3 bv = _baseVertices[vertStart + i];
-                    float localY = bv.y - PixelBottomY;
-                    _vertices[vertStart + i] = new Vector3(bv.x, PixelBottomY + (localY * scaleY) + liftY, bv.z);
-                }
+                float rippleLiftY = GetActiveRippleLift(cell.R, cell.C);
+                WritePixelVertices(vertStart, true, scaleY, liftY, rippleLiftY);
             }
 
             _verticesDirty = true;
@@ -474,10 +488,8 @@ namespace GeckoGo.Features.Gameplay
                     continue;
                 }
 
-                for (int i = 0; i < _vertsPerPixel; i++)
-                {
-                    _vertices[vertStart + i] = _baseVertices[vertStart + i];
-                }
+                float rippleLiftY = GetActiveRippleLift(cell.R, cell.C);
+                WritePixelVertices(vertStart, false, 1f, 0f, rippleLiftY);
             }
 
             _verticesDirty = true;
@@ -500,6 +512,395 @@ namespace GeckoGo.Features.Gameplay
         {
             _standUpTween?.Kill();
             _standUpTween = null;
+        }
+
+        /// <summary>
+        /// Đếm số pixel còn lại theo từng chỉ số màu trên tranh lúc khởi tạo (tái dùng mảng <see cref="_colorCounts"/>).
+        /// </summary>
+        private void InitColorCounts()
+        {
+            if (_picture == null)
+            {
+                ResetColorCounts();
+                return;
+            }
+
+            int width = _picture.Width;
+            int height = _picture.Height;
+            int maxColor = (_palette != null ? _palette.Length : 0) - 1;
+            for (int r = 0; r < height; r++)
+            {
+                for (int c = 0; c < width; c++)
+                {
+                    int colorIndex = _picture.ColorAt(r, c);
+                    if (colorIndex > maxColor)
+                    {
+                        maxColor = colorIndex;
+                    }
+                }
+            }
+
+            int required = maxColor + 1;
+            if (required <= 0)
+            {
+                ResetColorCounts();
+                return;
+            }
+
+            if (_colorCounts.Length < required)
+            {
+                _colorCounts = new int[required];
+            }
+
+            ResetColorCounts();
+
+            for (int r = 0; r < height; r++)
+            {
+                for (int c = 0; c < width; c++)
+                {
+                    int colorIndex = _picture.ColorAt(r, c);
+                    if (colorIndex >= 0)
+                    {
+                        _colorCounts[colorIndex]++;
+                    }
+                }
+            }
+        }
+
+        private void ResetColorCounts()
+        {
+            for (int i = 0; i < _colorCounts.Length; i++)
+            {
+                _colorCounts[i] = 0;
+            }
+        }
+
+        /// <summary>
+        /// Phát gợn sóng lan ra từ ô <paramref name="origin"/> khi một màu vừa bị ăn sạch nhưng tranh vẫn còn pixel.
+        /// Nếu đang có gợn sóng cũ thì hủy (trả đỉnh về đúng vị trí không gợn sóng) trước khi phát mới.
+        /// </summary>
+        private void PlayRipple(Cell origin)
+        {
+            ClearRippleState(restoreVertices: true);
+
+            if (_picture == null || _mesh == null || _picture.PixelsLeft <= 0)
+            {
+                return;
+            }
+
+            if (!Application.isPlaying || !gameObject.activeInHierarchy)
+            {
+                return;
+            }
+
+            _rippleOrigin = origin;
+            _rippleElapsed = 0f;
+            _rippleActive = true;
+            _rippleRestoreOnKill = true;
+            ResetRippleAppliedLifts();
+
+            float totalDuration = (RippleRadius * RippleStepDelay) + RippleBumpDuration;
+            Tween ripple = null;
+            ripple = DOVirtual.Float(0f, totalDuration, totalDuration, ApplyRipple)
+                .SetEase(Ease.Linear)
+                .SetLink(gameObject)
+                .OnKill(() =>
+                {
+                    if (_rippleTween == ripple)
+                    {
+                        _rippleTween = null;
+                        if (_rippleRestoreOnKill)
+                        {
+                            RestoreRippleVertices();
+                        }
+                        else
+                        {
+                            ResetRippleTracking();
+                        }
+                    }
+                });
+            _rippleTween = ripple;
+        }
+
+        private void ApplyRipple(float elapsed)
+        {
+            _rippleElapsed = elapsed;
+            if (!_rippleActive || _picture == null || _baseVertices.Count != _vertices.Count)
+            {
+                return;
+            }
+
+            float maxLift = _fit.PixelSize * RippleAmplitude;
+            bool anyRingDirty = false;
+            for (int d = 1; d <= RippleRadius; d++)
+            {
+                float lift = FeelCurves.RippleHeight(
+                    d,
+                    RippleRadius,
+                    elapsed,
+                    RippleStepDelay,
+                    RippleBumpDuration,
+                    maxLift);
+                _rippleNextRingLift[d] = lift;
+                if (lift != 0f || _rippleAppliedRingLift[d] != 0f)
+                {
+                    anyRingDirty = true;
+                }
+            }
+
+            if (!anyRingDirty)
+            {
+                return;
+            }
+
+            int width = _picture.Width;
+            int height = _picture.Height;
+            int originR = _rippleOrigin.R;
+            int originC = _rippleOrigin.C;
+            int minR = Mathf.Max(0, originR - RippleRadius);
+            int maxR = Mathf.Min(height - 1, originR + RippleRadius);
+            int minC = Mathf.Max(0, originC - RippleRadius);
+            int maxC = Mathf.Min(width - 1, originC + RippleRadius);
+
+            bool hasStandUp = _standUpColorIndex >= 0 && _standUpAmount != 0f;
+            float standUpLiftY = hasStandUp ? _standUpAmount * (_fit.PixelSize * StandUpLiftFactor) : 0f;
+            float standUpScaleY = hasStandUp ? 1f + (_standUpAmount * StandUpScaleYFactor) : 1f;
+
+            for (int r = minR; r <= maxR; r++)
+            {
+                int dr = r - originR;
+                if (dr < 0)
+                {
+                    dr = -dr;
+                }
+
+                int rowOffset = r * width;
+                for (int c = minC; c <= maxC; c++)
+                {
+                    int dc = c - originC;
+                    if (dc < 0)
+                    {
+                        dc = -dc;
+                    }
+
+                    int d = dr > dc ? dr : dc;
+                    if (d < 1 || d > RippleRadius)
+                    {
+                        continue;
+                    }
+
+                    float lift = _rippleNextRingLift[d];
+                    if (lift == 0f && _rippleAppliedRingLift[d] == 0f)
+                    {
+                        continue;
+                    }
+
+                    int idx = rowOffset + c;
+                    if (idx < 0 || idx >= _pixelVertexStart.Length)
+                    {
+                        continue;
+                    }
+
+                    int vertStart = _pixelVertexStart[idx];
+                    if (vertStart < 0 || vertStart + _vertsPerPixel > _vertices.Count)
+                    {
+                        continue;
+                    }
+
+                    bool standUp = hasStandUp && _picture.ColorAt(r, c) == _standUpColorIndex;
+                    WritePixelVertices(vertStart, standUp, standUpScaleY, standUpLiftY, lift);
+                }
+            }
+
+            for (int d = 1; d <= RippleRadius; d++)
+            {
+                _rippleAppliedRingLift[d] = _rippleNextRingLift[d];
+            }
+
+            _verticesDirty = true;
+        }
+
+        private void RestoreRippleVertices()
+        {
+            bool anyApplied = false;
+            for (int d = 1; d <= RippleRadius; d++)
+            {
+                if (_rippleAppliedRingLift[d] != 0f)
+                {
+                    anyApplied = true;
+                    break;
+                }
+            }
+
+            _rippleActive = false;
+            _rippleElapsed = 0f;
+
+            if (!anyApplied || _picture == null || _baseVertices.Count != _vertices.Count)
+            {
+                ResetRippleAppliedLifts();
+                return;
+            }
+
+            int width = _picture.Width;
+            int height = _picture.Height;
+            int originR = _rippleOrigin.R;
+            int originC = _rippleOrigin.C;
+            int minR = Mathf.Max(0, originR - RippleRadius);
+            int maxR = Mathf.Min(height - 1, originR + RippleRadius);
+            int minC = Mathf.Max(0, originC - RippleRadius);
+            int maxC = Mathf.Min(width - 1, originC + RippleRadius);
+
+            bool hasStandUp = _standUpColorIndex >= 0 && _standUpAmount != 0f;
+            float standUpLiftY = hasStandUp ? _standUpAmount * (_fit.PixelSize * StandUpLiftFactor) : 0f;
+            float standUpScaleY = hasStandUp ? 1f + (_standUpAmount * StandUpScaleYFactor) : 1f;
+
+            for (int r = minR; r <= maxR; r++)
+            {
+                int dr = r - originR;
+                if (dr < 0)
+                {
+                    dr = -dr;
+                }
+
+                int rowOffset = r * width;
+                for (int c = minC; c <= maxC; c++)
+                {
+                    int dc = c - originC;
+                    if (dc < 0)
+                    {
+                        dc = -dc;
+                    }
+
+                    int d = dr > dc ? dr : dc;
+                    if (d < 1 || d > RippleRadius || _rippleAppliedRingLift[d] == 0f)
+                    {
+                        continue;
+                    }
+
+                    int idx = rowOffset + c;
+                    if (idx < 0 || idx >= _pixelVertexStart.Length)
+                    {
+                        continue;
+                    }
+
+                    int vertStart = _pixelVertexStart[idx];
+                    if (vertStart < 0 || vertStart + _vertsPerPixel > _vertices.Count)
+                    {
+                        continue;
+                    }
+
+                    bool standUp = hasStandUp && _picture.ColorAt(r, c) == _standUpColorIndex;
+                    WritePixelVertices(vertStart, standUp, standUpScaleY, standUpLiftY, 0f);
+                }
+            }
+
+            ResetRippleAppliedLifts();
+            _verticesDirty = true;
+        }
+
+        private void ClearRippleState(bool restoreVertices)
+        {
+            _rippleRestoreOnKill = restoreVertices;
+            KillRippleTween();
+            if (restoreVertices)
+            {
+                RestoreRippleVertices();
+            }
+            else
+            {
+                ResetRippleTracking();
+            }
+        }
+
+        private void KillRippleTween()
+        {
+            Tween active = _rippleTween;
+            _rippleTween = null;
+            active?.Kill();
+        }
+
+        private void ResetRippleTracking()
+        {
+            _rippleActive = false;
+            _rippleElapsed = 0f;
+            ResetRippleAppliedLifts();
+        }
+
+        private void ResetRippleAppliedLifts()
+        {
+            for (int d = 0; d <= RippleRadius; d++)
+            {
+                _rippleAppliedRingLift[d] = 0f;
+                _rippleNextRingLift[d] = 0f;
+            }
+        }
+
+        private float GetActiveRippleLift(int r, int c)
+        {
+            if (!_rippleActive)
+            {
+                return 0f;
+            }
+
+            int dr = r - _rippleOrigin.R;
+            if (dr < 0)
+            {
+                dr = -dr;
+            }
+
+            int dc = c - _rippleOrigin.C;
+            if (dc < 0)
+            {
+                dc = -dc;
+            }
+
+            int d = dr > dc ? dr : dc;
+            if (d < 1 || d > RippleRadius)
+            {
+                return 0f;
+            }
+
+            return _rippleAppliedRingLift[d];
+        }
+
+        /// <summary>
+        /// Ghi vị trí đỉnh của một pixel từ <see cref="_baseVertices"/> với hai lớp cộng chồng độc lập:
+        /// đứng dậy (scale + nâng theo Y) và độ cao gợn sóng cộng thêm.
+        /// </summary>
+        private void WritePixelVertices(
+            int vertStart,
+            bool standUp,
+            float standUpScaleY,
+            float standUpLiftY,
+            float rippleLiftY)
+        {
+            if (standUp)
+            {
+                for (int i = 0; i < _vertsPerPixel; i++)
+                {
+                    Vector3 bv = _baseVertices[vertStart + i];
+                    float localY = bv.y - PixelBottomY;
+                    _vertices[vertStart + i] = new Vector3(
+                        bv.x,
+                        PixelBottomY + (localY * standUpScaleY) + standUpLiftY + rippleLiftY,
+                        bv.z);
+                }
+            }
+            else if (rippleLiftY != 0f)
+            {
+                for (int i = 0; i < _vertsPerPixel; i++)
+                {
+                    Vector3 bv = _baseVertices[vertStart + i];
+                    _vertices[vertStart + i] = new Vector3(bv.x, bv.y + rippleLiftY, bv.z);
+                }
+            }
+            else
+            {
+                for (int i = 0; i < _vertsPerPixel; i++)
+                {
+                    _vertices[vertStart + i] = _baseVertices[vertStart + i];
+                }
+            }
         }
 
         private void CopyBaseVertices()
@@ -549,12 +950,14 @@ namespace GeckoGo.Features.Gameplay
         private void OnDisable()
         {
             ClearHighlightState(restoreMeshColors: true);
+            ClearRippleState(restoreVertices: true);
             ClearStandUpState(restoreVertices: true);
         }
 
         private void OnDestroy()
         {
             ClearHighlightState(restoreMeshColors: false);
+            ClearRippleState(restoreVertices: false);
             ClearStandUpState(restoreVertices: false);
             Unsubscribe();
             DestroyMesh();
@@ -608,11 +1011,26 @@ namespace GeckoGo.Features.Gameplay
 
             _verticesDirty = true;
 
-            EmitEatBurst(worldCenter, ResolvePaletteColor(colorIndex));
-            if (_picture.PixelsLeft == 0 && !_clearConfettiPlayed)
+            bool colorCleared = false;
+            if (colorIndex >= 0 && colorIndex < _colorCounts.Length && _colorCounts[colorIndex] > 0)
             {
-                _clearConfettiPlayed = true;
-                PlayClearConfetti();
+                _colorCounts[colorIndex]--;
+                colorCleared = _colorCounts[colorIndex] == 0;
+            }
+
+            EmitEatBurst(worldCenter, ResolvePaletteColor(colorIndex));
+            if (_picture.PixelsLeft == 0)
+            {
+                ClearRippleState(restoreVertices: false);
+                if (!_clearConfettiPlayed)
+                {
+                    _clearConfettiPlayed = true;
+                    PlayClearConfetti();
+                }
+            }
+            else if (colorCleared)
+            {
+                PlayRipple(cell);
             }
 
             if (_highlightColorIndex >= 0)
@@ -735,6 +1153,7 @@ namespace GeckoGo.Features.Gameplay
 
             CopyBaseColors();
             CopyBaseVertices();
+            ResetRippleAppliedLifts();
             if (_highlightColorIndex >= 0)
             {
                 _picture.GetExposed(_highlightColorIndex, _highlightCells);
@@ -745,6 +1164,11 @@ namespace GeckoGo.Features.Gameplay
             {
                 CollectColorCells(_standUpColorIndex, _standUpCells);
                 ApplyStandUp(_standUpAmount);
+            }
+
+            if (_rippleActive)
+            {
+                ApplyRipple(_rippleElapsed);
             }
 
             if (_vertices.Count > 0)
@@ -925,10 +1349,13 @@ namespace GeckoGo.Features.Gameplay
             if (backPlateMeshFilter != null)
             {
                 EnsureProceduralMesh(ref _backPlateMesh, backPlateMeshFilter, "PictureBackPlateMesh");
+                // Tấm nền giấu mép (có bóng trong) dưới tường: thừa 0.25 lên trên và 2 bên. Đáy dừng ở chỗ tường bắt đầu bo cong,
+                // nếu kéo tới đáy tường thì mép tối 2 bên lộ ra dưới góc bo thành vệt bóng vòng quanh góc.
                 float tuck = 0.25f;
+                float bottomCut = bottomCornerRadius;
                 Vector2 plateSize = new Vector2(
                     innerRect.width + (tuck * 2f),
-                    innerRect.height + tuck);
+                    innerRect.height + tuck - bottomCut);
                 ProceduralMeshes.FillRoundedRectPlate(
                     _backPlateMesh,
                     plateSize,
@@ -940,7 +1367,7 @@ namespace GeckoGo.Features.Gameplay
                 plateTransform.position = new Vector3(
                     innerRect.center.x,
                     BackPlateY,
-                    innerRect.center.y + (tuck * 0.5f));
+                    innerRect.center.y + ((tuck + bottomCut) * 0.5f));
                 plateTransform.rotation = Quaternion.identity;
                 plateTransform.localScale = Vector3.one;
             }

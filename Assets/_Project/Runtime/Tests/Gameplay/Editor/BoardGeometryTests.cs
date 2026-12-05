@@ -94,6 +94,8 @@ namespace GeckoGo.Features.Gameplay.Tests
                 SerializedObject so = new SerializedObject(view);
                 so.FindProperty("plinthMeshFilter").objectReferenceValue = plinthFilter;
                 so.FindProperty("boardShadow").objectReferenceValue = shadowGo.transform;
+                // Kiểm kiểu bệ đá đầy đủ; khung mỏng (mặc định của scene) có bệ riêng sát lưới.
+                so.FindProperty("useSlimFrame").boolValue = false;
                 so.ApplyModifiedPropertiesWithoutUndo();
 
                 view.Init(board, palette, null);
@@ -165,6 +167,8 @@ namespace GeckoGo.Features.Gameplay.Tests
                 so.FindProperty("container").objectReferenceValue = containerGo.transform;
                 so.FindProperty("wallTiles").objectReferenceValue = tileSet;
                 so.FindProperty("wallTemplate").objectReferenceValue = wallTemplate;
+                // Vòng tường bao ngoài chỉ dựng khi tắt khung mỏng (khung mỏng chỉ dựng tường bên trong lưới).
+                so.FindProperty("useSlimFrame").boolValue = false;
                 so.ApplyModifiedPropertiesWithoutUndo();
 
                 // Bảng 3×3 có cả 4 ô góc là tường -> 4 ô góc vòng bao ngoài (-1,-1), (-1,3), (3,-1), (3,3) đều có FullMask.
@@ -226,14 +230,23 @@ namespace GeckoGo.Features.Gameplay.Tests
                 so.FindProperty("pictureShadow").objectReferenceValue = shadowGo.transform;
                 so.ApplyModifiedPropertiesWithoutUndo();
 
+                // Khung hở đáy (mặc định của scene) cố ý không có bóng.
+                view.Init(picture, palette, layout);
+                Assert.IsFalse(shadowGo.activeSelf);
+
+                so.Update();
+                so.FindProperty("openBottomWall").boolValue = false;
+                so.ApplyModifiedPropertiesWithoutUndo();
                 view.Init(picture, palette, layout);
 
                 Rect pictureRect = layout.Current.Picture;
                 // The tray has its own frame; this shadow belongs to the picture alone.
                 Rect panelRect = pictureRect;
                 float frameBorder = 0.15f;
-                float outerWidth = panelRect.width + (frameBorder * 2f);
-                float outerHeight = panelRect.height + (frameBorder * 2f);
+                // Khung mỏng: phần mở thu vào nửa innerBorder mỗi bên, rồi cộng bề dày khung.
+                float inset = PictureGeometry.DefaultBorder * 0.5f;
+                float outerWidth = panelRect.width - (inset * 2f) + (frameBorder * 2f);
+                float outerHeight = panelRect.height - (inset * 2f) + (frameBorder * 2f);
                 Rect outerFrameRect = new Rect(
                     panelRect.center.x - (outerWidth * 0.5f),
                     panelRect.center.y - (outerHeight * 0.5f),

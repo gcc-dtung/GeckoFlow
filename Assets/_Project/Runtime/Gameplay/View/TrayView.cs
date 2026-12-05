@@ -57,6 +57,10 @@ namespace GeckoGo.Features.Gameplay
         [Tooltip("Giữ đầu rắn hiện trên khay và mở miệng chờ khối chạy vào (chế độ khối chạy về miệng).")]
         [SerializeField] private bool keepHeadOpenInTray = false;
 
+        // Đồng tông với board: khung như khung board (M_PictureGalleryFrame), lòng khay như rãnh tối giữa các ô.
+        private static readonly Color FrameColor = new Color(0.275f, 0.295f, 0.73f, 1f);
+        private static readonly Color PanelColor = new Color(0.07f, 0.05f, 0.22f, 1f);
+
         /// <summary>Bật/tắt chế độ giữ đầu rắn mở miệng trên khay.</summary>
         public bool KeepHeadOpenInTray
         {
@@ -231,6 +235,50 @@ namespace GeckoGo.Features.Gameplay
                 {
                     _lastShown[i] = -1;
                     slotView.SetEmpty();
+                }
+            }
+        }
+
+        /// <summary>
+        /// Cập nhật nhấp nháy cảnh báo cho ô trống cuối cùng trên khay: chỉ bật khi <paramref name="enabled"/> đúng,
+        /// tổng số ô mở khóa lớn hơn 1 và còn đúng 1 ô mở khóa đang trống; các trường hợp khác tắt toàn bộ.
+        /// </summary>
+        public void UpdateFullWarning(bool enabled)
+        {
+            if (_slotViews == null)
+            {
+                return;
+            }
+
+            int warningSlot = -1;
+            if (enabled && _tray != null && _tray.UnlockedCount > 1)
+            {
+                IReadOnlyList<TraySlot> slots = _tray.Slots;
+                int unlockedCount = Mathf.Min(_tray.UnlockedCount, slots.Count);
+                int emptyCount = 0;
+                int lastEmptyIndex = -1;
+
+                for (int i = 0; i < unlockedCount; i++)
+                {
+                    if (!slots[i].IsOccupied)
+                    {
+                        emptyCount++;
+                        lastEmptyIndex = i;
+                    }
+                }
+
+                if (emptyCount == 1)
+                {
+                    warningSlot = lastEmptyIndex;
+                }
+            }
+
+            for (int i = 0; i < _slotViews.Length; i++)
+            {
+                TraySlotView slotView = _slotViews[i];
+                if (slotView != null)
+                {
+                    slotView.SetWarning(i == warningSlot);
                 }
             }
         }
@@ -429,8 +477,13 @@ namespace GeckoGo.Features.Gameplay
                 _frameMesh = new Mesh { name = "TrayFrameMesh" };
                 _panelFilter.sharedMesh = _panelMesh;
                 _frameFilter.sharedMesh = _frameMesh;
+                var panelProperties = new MaterialPropertyBlock();
+                panelProperties.SetColor("_BaseColor", PanelColor);
+                panelProperties.SetColor("_SpecColor", Color.clear);
+                panelProperties.SetColor("_RimColor", Color.clear);
+                _panelFilter.GetComponent<Renderer>().SetPropertyBlock(panelProperties);
                 var frameProperties = new MaterialPropertyBlock();
-                frameProperties.SetColor("_BaseColor", new Color(0.43f, 0.30f, 0.60f, 1f));
+                frameProperties.SetColor("_BaseColor", FrameColor);
                 _frameFilter.GetComponent<Renderer>().SetPropertyBlock(frameProperties);
             }
 

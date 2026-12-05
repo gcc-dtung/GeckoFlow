@@ -29,9 +29,14 @@ namespace GeckoGo.Features.Gameplay
 
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         private static readonly int ShadowStrengthId = Shader.PropertyToID("_ToyShadowStrength");
+        private static readonly int SpecColorId = Shader.PropertyToID("_SpecColor");
+        private static readonly int RimColorId = Shader.PropertyToID("_RimColor");
 
-        private const float TileScaleRatio = 0.94f;
-        private const float TileThickness = 0.5f;
+        private const float TileScaleRatio = 0.92f;
+        // Ô sàn là hộp bo tròn: cao đủ để bo mép vát (camera nhìn thẳng xuống chỉ thấy khối qua sáng tối ở mép).
+        private const float TileBoxHeight = 0.16f;
+        private const float TileBevelRadius = 0.08f;
+        private const float TileTopY = TileY + 0.06f;
         private const float FloorPlateThickness = 0.02f;
         private const float BorderThicknessRatio = 0.2f;
         private const int PlinthCornerSegments = 4;
@@ -53,6 +58,7 @@ namespace GeckoGo.Features.Gameplay
         [Header("Plinth & Shadow")]
         [Tooltip("MeshFilter con hiển thị bệ đá 3D dưới bàn cờ (để trống nếu không dùng).")]
         [SerializeField] private MeshFilter plinthMeshFilter;
+        [SerializeField, HideInInspector] private Renderer plinthRenderer;
         [Tooltip("Lề bệ đá mở rộng thêm ngoài vòng tường bao ngoài (tính theo số ô).")]
         [SerializeField, Min(0f)] private float plinthMargin = 0.12f;
         [Tooltip("Bán kính bo góc của bệ đá (tính theo số ô).")]
@@ -75,6 +81,10 @@ namespace GeckoGo.Features.Gameplay
         [SerializeField, Min(0f)] private float slimFrameCornerRadius = 0.28f;
         [SerializeField, Min(0.05f)] private float slimFrameHeight = 0.30f;
         [SerializeField] private Material slimFrameMaterial;
+        [Tooltip("Màu đế lộ ra quanh khung mảnh thành viền ngoài tối (tông 2 của khung).")]
+        [SerializeField] private Color slimPlinthColor = new Color(0.12f, 0.09f, 0.34f, 1f);
+        // Đế thừa ra ngoài khung mảnh bao nhiêu (đơn vị thế giới).
+        private const float SlimPlinthLip = 0.1f;
 
         [Header("Colors")]
         [SerializeField] private Color tileColor = new Color(133f / 255f, 161f / 255f, 183f / 255f, 1f);
@@ -84,16 +94,20 @@ namespace GeckoGo.Features.Gameplay
         [Tooltip("Màu ô sàn dưới con tắc kè đang được kéo (giống Gecko Out: các ô nó chiếm sáng lên).")]
         [SerializeField] private Color dragHighlightColor = new Color(160f / 255f, 192f / 255f, 222f / 255f, 1f);
 
-        private const float TileShadowStrength = 0.38f;
+        // Bóng tắc kè đổ lên ô: đủ đậm để tắc kè trông như đứng trên ô khi nhìn thẳng xuống.
+        private const float TileShadowStrength = 0.55f;
         [SerializeField] private Color floorLineColor = new Color(147f / 255f, 175f / 255f, 198f / 255f, 1f);
 
         private readonly List<Renderer> _tilePool = new List<Renderer>();
+        private readonly List<MeshFilter> _tileFilterPool = new List<MeshFilter>();
         private Gecko _highlightGecko;
         private readonly List<Cell> _activeTileCells = new List<Cell>();
         private readonly List<Transform> _borderPool = new List<Transform>();
         private readonly List<MeshFilter> _wallPool = new List<MeshFilter>();
         private Mesh _pictureWallCorner;
         private Mesh _plinthMesh;
+        private Mesh _tileMesh;
+        private float _tileMeshSize = -1f;
         private MeshFilter _slimFrameFilter;
         private Mesh _slimFrameMesh;
         private readonly List<HoleView> _holePool = new List<HoleView>();
@@ -243,6 +257,18 @@ namespace GeckoGo.Features.Gameplay
             return _holePool[holeId];
         }
 
+        /// <summary>Lấy <see cref="HoleView"/> nằm tại ô <paramref name="cell"/>, hoặc <c>null</c> nếu không có lỗ.</summary>
+        public HoleView GetHoleViewAt(Cell cell)
+        {
+            if (_board == null)
+            {
+                return null;
+            }
+
+            int holeId = _board.HoleIdAt(cell);
+            return holeId >= 0 ? GetHoleView(holeId) : null;
+        }
+
         /// <summary>Chuyển một điểm thế giới sang tọa độ cục bộ trong <c>container</c> của bảng.</summary>
         internal Vector3 WorldToContainerLocal(Vector3 worldPos)
         {
@@ -286,6 +312,7 @@ namespace GeckoGo.Features.Gameplay
             DestroyProceduralMesh(ref _plinthMesh, plinthMeshFilter);
             DestroyProceduralMesh(ref _pictureWallCorner, null);
             DestroyProceduralMesh(ref _slimFrameMesh, _slimFrameFilter);
+            DestroyProceduralMesh(ref _tileMesh, null);
         }
 
         private void Unsubscribe()
@@ -382,6 +409,7 @@ namespace GeckoGo.Features.Gameplay
 
             Transform parent = GetContainer();
             int tileIndex = 0;
+            EnsureTileMesh();
 
             for (int r = 0; r < _board.Rows; r++)
             {
@@ -411,13 +439,27 @@ namespace GeckoGo.Features.Gameplay
             }
         }
 
-        private void PlaceTile(Renderer tile, Cell cell)
+        // Mọi ô dùng chung 1 mesh: cỡ ô đổi (dựng màn / đổi bố cục) thì dựng lại mesh là đủ.
+        private void EnsureTileMesh()
         {
             float tileSize = _metrics.CellSize * TileScaleRatio;
+            if (_tileMesh != null && Mathf.Approximately(_tileMeshSize, tileSize))
+            {
+                return;
+            }
+
+            EnsureProceduralMesh(ref _tileMesh, null, "BoardTileMesh");
+            ProceduralMeshes.FillRoundedBox(_tileMesh, new Vector3(tileSize, TileBoxHeight, tileSize), TileBevelRadius, PlinthCornerSegments);
+            _tileMeshSize = tileSize;
+        }
+
+        private void PlaceTile(Renderer tile, Cell cell)
+        {
             Transform tileTransform = tile.transform;
-            tileTransform.localPosition = WorldToContainerLocal(CellToWorld(cell, TileY));
+            // Hộp bo tròn có đáy ở y = 0: hạ xuống để mặt trên giữ đúng độ cao cũ của ô.
+            tileTransform.localPosition = WorldToContainerLocal(CellToWorld(cell, TileTopY - TileBoxHeight));
             tileTransform.localRotation = Quaternion.identity;
-            tileTransform.localScale = new Vector3(tileSize, TileThickness, tileSize);
+            tileTransform.localScale = Vector3.one;
         }
 
         private void UpdateFloorPlate()
@@ -441,23 +483,31 @@ namespace GeckoGo.Features.Gameplay
                 gridRect.center.y);
             floorPlate.localRotation = Quaternion.identity;
             floorPlate.localScale = new Vector3(gridRect.width, FloorPlateThickness, gridRect.height);
-            ApplyColor(floorPlateRenderer, floorLineColor, TileShadowStrength);
+            ApplyMatteColor(floorPlateRenderer, floorLineColor, TileShadowStrength);
+        }
+
+        // Camera nhìn thẳng xuống: bóng loáng phủ đều cả mặt làm màu tối bạc thành xám, nên tắt spec / rim.
+        private void ApplyMatteColor(Renderer targetRenderer, Color color, float shadowStrength = 0f)
+        {
+            if (targetRenderer == null)
+            {
+                return;
+            }
+
+            ApplyColor(targetRenderer, color, shadowStrength);
+            targetRenderer.GetPropertyBlock(_propertyBlock);
+            _propertyBlock.SetColor(SpecColorId, Color.clear);
+            _propertyBlock.SetColor(RimColorId, Color.clear);
+            targetRenderer.SetPropertyBlock(_propertyBlock);
         }
 
         private void BuildWallsOrBorders()
         {
             if (useSlimFrame)
             {
+                // Ô tường trong lưới để trống, lộ rãnh tối như khe lõm; khối tường lẻ nhìn từ trên xuống thành ô vuông lởm chởm.
                 HideBorderPool();
-                if (wallTiles != null && wallTemplate != null)
-                {
-                    BuildWalls(internalOnly: true);
-                }
-                else
-                {
-                    HideWallPool();
-                }
-
+                HideWallPool();
                 UpdateSlimFrame();
                 return;
             }
@@ -628,11 +678,11 @@ namespace GeckoGo.Features.Gameplay
             if (useSlimFrame)
             {
                 Rect gridRect = _metrics.GridRect;
-                float expand = Mathf.Max(0.02f, slimFrameBorder) + 0.04f;
+                float expand = Mathf.Max(0.02f, slimFrameBorder) + SlimPlinthLip;
                 plinthRect = gridRect.width > 0f && gridRect.height > 0f
                     ? Rect.MinMaxRect(gridRect.xMin - expand, gridRect.yMin - expand, gridRect.xMax + expand, gridRect.yMax + expand)
                     : Rect.zero;
-                cornerRadiusWorld = Mathf.Max(0f, slimFrameCornerRadius) + 0.04f;
+                cornerRadiusWorld = Mathf.Max(0f, slimFrameCornerRadius) + SlimPlinthLip;
             }
             else
             {
@@ -674,6 +724,10 @@ namespace GeckoGo.Features.Gameplay
                     plinthTransform.localRotation = Quaternion.identity;
                     plinthTransform.localScale = Vector3.one;
                     plinthMeshFilter.gameObject.SetActive(true);
+                    if (useSlimFrame && plinthRenderer != null)
+                    {
+                        ApplyMatteColor(plinthRenderer, slimPlinthColor);
+                    }
                 }
             }
 
@@ -1213,6 +1267,7 @@ namespace GeckoGo.Features.Gameplay
 
             RecomputeMetrics();
             UpdateFloorPlate();
+            EnsureTileMesh();
 
             for (int i = 0; i < _activeTileCells.Count; i++)
             {
@@ -1251,6 +1306,14 @@ namespace GeckoGo.Features.Gameplay
                 Renderer tile = Instantiate(tileTemplate, parent);
                 tile.gameObject.SetActive(false);
                 _tilePool.Add(tile);
+                // Lấy 1 lần lúc tạo pool (như BoardSlimFrame) để gán mesh ô bo tròn theo cỡ ô của màn.
+                _tileFilterPool.Add(tile.GetComponent<MeshFilter>());
+            }
+
+            MeshFilter filter = _tileFilterPool[index];
+            if (filter != null && filter.sharedMesh != _tileMesh)
+            {
+                filter.sharedMesh = _tileMesh;
             }
 
             return _tilePool[index];
@@ -1493,6 +1556,8 @@ namespace GeckoGo.Features.Gameplay
             {
                 floorPlateRenderer = floorPlate.GetComponentInChildren<Renderer>(true);
             }
+
+            plinthRenderer = plinthMeshFilter != null ? plinthMeshFilter.GetComponent<Renderer>() : null;
         }
 #endif
     }

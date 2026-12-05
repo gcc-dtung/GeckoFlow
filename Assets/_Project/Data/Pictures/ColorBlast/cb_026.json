@@ -8,31 +8,31 @@
     "palette": [
         {
             "key": "B",
-            "color": "#0073ff"
+            "color": "#0073FF"
         },
         {
             "key": "N",
-            "color": "#613e23"
+            "color": "#692C17"
         },
         {
             "key": "C",
-            "color": "#d2914f"
+            "color": "#D2914F"
         },
         {
             "key": "Q",
-            "color": "#39205d"
+            "color": "#39205D"
         },
         {
             "key": "G",
-            "color": "#3fac1d"
+            "color": "#3FAC1D"
         },
         {
             "key": "M",
-            "color": "#c4aa70"
+            "color": "#C4AA70"
         },
         {
             "key": "W",
-            "color": "#cccccc"
+            "color": "#CCCCCC"
         }
     ],
     "rows": [

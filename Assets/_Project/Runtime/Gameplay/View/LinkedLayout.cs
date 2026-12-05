@@ -125,8 +125,11 @@ namespace GeckoGo.Features.Gameplay
             }
         }
 
-        /// <summary>Tính bố cục đoạn trực tiếp từ danh sách <see cref="GeckoSegment"/> vào <paramref name="output"/> mà không cấp phát bộ nhớ.</summary>
-        public static void Compute(IReadOnlyList<GeckoSegment> segments, List<LinkedSegmentLayout> output)
+        /// <summary>
+        /// Tính bố cục đoạn trực tiếp từ danh sách <see cref="GeckoSegment"/> vào <paramref name="output"/> mà không cấp phát bộ nhớ.
+        /// <paramref name="soloHeadAtEnd"/>: chỉ còn 1 đoạn và đó là đoạn có đầu ở đuôi chuỗi (chuỗi đuôi – đuôi vừa rời ở Head) thì giữ đầu ở cuối, không lật.
+        /// </summary>
+        public static void Compute(IReadOnlyList<GeckoSegment> segments, List<LinkedSegmentLayout> output, bool soloHeadAtEnd = false)
         {
             if (output == null)
             {
@@ -154,7 +157,7 @@ namespace GeckoGo.Features.Gameplay
                 int endCell = cursor + len - 1;
                 cursor += len;
 
-                BuildSegmentLayout(i, count, startCell, endCell, out LinkedSegmentLayout layout);
+                BuildSegmentLayout(i, count, startCell, endCell, out LinkedSegmentLayout layout, soloHeadAtEnd);
                 output.Add(layout);
             }
         }
@@ -164,14 +167,15 @@ namespace GeckoGo.Features.Gameplay
             int count,
             int startCell,
             int endCell,
-            out LinkedSegmentLayout layout)
+            out LinkedSegmentLayout layout,
+            bool soloHeadAtEnd = false)
         {
             if (count == 1)
             {
                 layout = new LinkedSegmentLayout(
                     startCell,
                     endCell,
-                    headAtStart: true,
+                    headAtStart: !soloHeadAtEnd,
                     headIsChainEnd: true,
                     tailJoint: LinkedTailJoint.Free,
                     tailTargetCell: -1);

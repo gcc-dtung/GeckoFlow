@@ -18,12 +18,13 @@ Shader "GeckoGo/GeckoSkin"
         _SpotDark ("Spot Rim Darken", Range(0, 1)) = 0.2
         _SpotLight ("Spot Center Lighten", Range(0, 1)) = 0.2
         _BellyDarken ("Belly Darken", Range(0, 1)) = 0.06
-        _StepPosition ("Shadow Step", Range(0, 1)) = 0.35
-        _StepSoftness ("Shadow Step Softness", Range(0.01, 1)) = 0.45
-        _ShadowDarken ("Shadow Darken", Range(0, 1)) = 0.35
-        _ShadowSaturate ("Shadow Saturate", Range(1, 3)) = 1.5
-        _EdgeDarken ("Edge Darken", Range(0, 1)) = 0.12
-        _TopHighlight ("Top Highlight", Range(0, 1)) = 0.05
+        _StepPosition ("Shadow Step", Range(0, 1)) = 0.28
+        _StepSoftness ("Shadow Step Softness", Range(0.01, 1)) = 0.48
+        _ShadowDarken ("Shadow Darken", Range(0, 1)) = 0.24
+        [HideInInspector] _ShadowTint ("Shadow Tint", Color) = (0, 0, 0, 0)
+        _ShadowSaturate ("Shadow Saturate", Range(1, 3)) = 1.24
+        _EdgeDarken ("Edge Darken", Range(0, 1)) = 0.07
+        _TopHighlight ("Top Highlight", Range(0, 1)) = 0.17
     }
 
     SubShader
@@ -71,6 +72,7 @@ Shader "GeckoGo/GeckoSkin"
                 half _StepPosition;
                 half _StepSoftness;
                 half _ShadowDarken;
+                half4 _ShadowTint;
                 half _ShadowSaturate;
                 half _EdgeDarken;
                 half _TopHighlight;
@@ -177,7 +179,7 @@ Shader "GeckoGo/GeckoSkin"
                 albedo = lerp(albedo, GeckoMysteryCover(input.positionWS, _MysteryCellSize), _MysteryAmount);
 
                 half3 col = GeckoToonShade(albedo, normalize(input.normalWS), input.positionWS,
-                    _StepPosition, _StepSoftness, _ShadowDarken, _ShadowSaturate, _EdgeDarken, _TopHighlight);
+                    _StepPosition, _StepSoftness, _ShadowDarken, _ShadowSaturate, _EdgeDarken, _TopHighlight, _ShadowTint);
                 col += dorsal * 0.08h * (1.0h - saturate(strip / 0.56h));
                 if (_Reveal < 0.999h)
                     col += half3(0.22h, 0.21h, 0.12h) * (1.0h - smoothstep(0.0h, 0.055h, revealEdge));

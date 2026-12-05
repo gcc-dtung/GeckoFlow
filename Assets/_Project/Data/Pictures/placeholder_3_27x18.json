@@ -8,23 +8,23 @@
     "palette": [
         {
             "key": "R",
-            "color": "#f23a46"
+            "color": "#A00D0D"
         },
         {
             "key": "Y",
-            "color": "#ffd629"
+            "color": "#D2A626"
         },
         {
             "key": "G",
-            "color": "#5cd63c"
+            "color": "#3FAC1D"
         },
         {
             "key": "W",
-            "color": "#f4f4ef"
+            "color": "#FFFFFF"
         },
         {
             "key": "N",
-            "color": "#9a5630"
+            "color": "#B2544A"
         }
     ],
     "rows": [

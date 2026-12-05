@@ -8,15 +8,15 @@
     "palette": [
         {
             "key": "Y",
-            "color": "#d2a626"
+            "color": "#D2A626"
         },
         {
             "key": "N",
-            "color": "#613e23"
+            "color": "#692C17"
         },
         {
             "key": "W",
-            "color": "#cccccc"
+            "color": "#CCCCCC"
         }
     ],
     "rows": [

@@ -77,6 +77,9 @@ namespace GeckoGo.Features.Gameplay
         /// <summary>Phát khi một khối chibi rời tranh kèm đường đi tránh khối tĩnh về cửa ô khay (chỉ số ô khay, ô pixel, đường đi).</summary>
         public event Action<int, Cell, IReadOnlyList<Cell>> RunnerLaunched;
 
+        /// <summary>Phát khi một đốt tắc kè bò về chui qua cửa ô khay (chỉ số ô khay, thứ tự đốt từ 0 = đầu).</summary>
+        public event Action<int, int> WormSegmentEnteringTray;
+
         /// <summary>Phát khi tắc kè đã chui hết vào ô khay.</summary>
         public event Action<int> WormReturned;
 
@@ -629,6 +632,8 @@ namespace GeckoGo.Features.Gameplay
                     worm.BodyList[0] = new Cell(lip.R + 1, lip.C); // Lòng lỗ, bên dưới hành lang cuối.
                     worm.TurnSides[0] = default;
                     _trafficRevision++;
+                    worm.InStartCount = worm.BodyList.Count;
+                    WormSegmentEnteringTray?.Invoke(worm.SlotIndex, 0);
                     ProcessInSteps(worm, slot);
                     return;
                 }
@@ -731,6 +736,12 @@ namespace GeckoGo.Features.Gameplay
                     int share = (worm.Eaten + remainingSegments - 1) / remainingSegments;
                     worm.Eaten -= share;
                     _tray.ReturnShown(slotIndex, share);
+                }
+
+                // Mỗi bước thêm một đốt qua cửa; bước cuối (newCount = 0) chỉ là đốt đã ở trong lỗ tụt hẳn xuống.
+                if (newCount > 0)
+                {
+                    WormSegmentEnteringTray?.Invoke(slotIndex, worm.InStartCount - newCount);
                 }
             }
 

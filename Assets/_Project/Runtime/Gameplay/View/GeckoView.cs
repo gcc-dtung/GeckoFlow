@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using DG.Tweening;
+using GeckoGo.Core.Contracts;
+using GeckoGo.Core.Foundation;
 using UnityEngine;
 
 namespace GeckoGo.Features.Gameplay
@@ -33,10 +35,12 @@ namespace GeckoGo.Features.Gameplay
 
         private const float ShakeStrength = 0.12f;
         private const float ShakeDuration = 0.25f;
-        private const float LiftHeight = 0.1f;
-        private const float LiftDuration = 0.06f;
+        private const float LiftHeight = 0.16f;
+        private const float LiftUpDuration = 0.1f;
+        private const float LiftDropDuration = 0.22f;
         private const float SpawnDuration = 0.3f;
         private const float PunchPeakScale = 1.18f;
+        private const float GrabPunchScale = 1.08f;
         private const float PunchGrowDuration = 0.08f;
         private const float PunchReturnDuration = 0.18f;
 
@@ -59,13 +63,29 @@ namespace GeckoGo.Features.Gameplay
         /// <summary>Thời gian nắn thân về tâm ô khi thả tay (giây, dùng cho nhánh fallback).</summary>
         private const float SettleDuration = 0.12f;
 
-        private const float ExitCrawlSpeed = 14.5f;
+        // Tốc độ chui lỗ (ô/giây): khớp video Gecko Out, mỗi đốt vào lỗ cách nhau ~0.08–0.10 giây (con 5 đốt chui hết ~0.45 giây).
+        private const float ExitCrawlSpeed = 10f;
+
+        // Trần thời gian chui lỗ: con dài (≤ 8 đốt) vẫn giữ nhịp đều, không bị ép nhanh lên.
+        private const float ExitMaxDuration = 0.85f;
         private const float ExitLipApproach = 0.52f;
         private const float ExitDepthTravel = 0.24f;
         private const float ExitPartialShrinkDist = 0.24f;
         private const float ExitDetachStartDist = 0.90f;
         private const float ExitDipDepth = 0.95f;
         private const float ExitSuctionAccelBlend = 0.52f;
+
+        /// <summary>Mỗi đốt chui vào lỗ phát 1 tiếng "bụp", tiếng sau cao hơn tiếng trước ~1.4 nửa cung (đo từ video Gecko Out: 1145 → 1258 → 1365 → 1482 → 1590 Hz).</summary>
+        private const float DivePopPitchStep = 1.085f;
+
+        /// <summary>Pitch tối đa của chuỗi "bụp": con dài (8–10 đốt) không bị the thé ở cuối.</summary>
+        private const float DivePopPitchMax = 1.5f;
+
+        /// <summary>Pitch tiếng "bụp" của đốt thứ <paramref name="segment"/> (0 = đầu), dùng chung cho chui lỗ trên bảng và về khay.</summary>
+        internal static float DivePopPitch(int segment) => Mathf.Min(Mathf.Pow(DivePopPitchStep, segment), DivePopPitchMax);
+
+        /// <summary>Phát tiếng sớm hơn lúc đốt chạm đúng miệng lỗ một chút (tính theo ô) cho cảm giác khớp tay.</summary>
+        private const float DivePopLead = 0.15f;
         private const float WakeEyesOpenDuration = 0.18f;
         private const float NestedOuterLiftCells = 0.22f;
         private const float NestedRevealThreshold = 0.02f;
@@ -100,6 +120,8 @@ namespace GeckoGo.Features.Gameplay
         private BoardView _board;
         private int _activeSegmentCount;
         private int _activeSkinCount;
+        // Đoạn cuối của chuỗi đuôi – đuôi còn lại một mình: đầu vẫn ở cuối ô (Cells[^1]), không lật về Cells[0].
+        private bool _soloHeadAtEnd;
         private bool _eyesLocked;
         private bool _isLifted;
 
@@ -138,6 +160,8 @@ namespace GeckoGo.Features.Gameplay
         private float _exitFrom;
         private float _exitTo;
         private float _exitProgress;
+        private int _divePopTotal;
+        private int _divePopPlayed;
         private readonly List<Vector3> _exitVisualStart = new List<Vector3>();
         private readonly List<Vector3> _exitBezierPath = new List<Vector3>();
 
@@ -189,7 +213,7 @@ namespace GeckoGo.Features.Gameplay
         public static float EstimateExitDuration(int cellCount)
         {
             int count = Mathf.Max(1, cellCount);
-            return Mathf.Clamp((count + ExitDepthTravel) / ExitCrawlSpeed, 0.14f, 0.55f);
+            return Mathf.Clamp((count + ExitDepthTravel) / ExitCrawlSpeed, 0.14f, ExitMaxDuration);
         }
 
         /// <summary>Skin hiển thị thân tắc kè của view này (dùng để đồng bộ tư thế khi bàn giao từ skin phụ).</summary>
@@ -229,6 +253,7 @@ namespace GeckoGo.Features.Gameplay
             _gecko = gecko;
             _palette = palette;
             _board = board;
+            _soloHeadAtEnd = false;
             _isLifted = false;
             _exiting = false;
             _isPartialExit = false;
@@ -405,6 +430,7 @@ namespace GeckoGo.Features.Gameplay
             _gecko = gecko;
             _palette = palette;
             _board = board;
+            _soloHeadAtEnd = false;
             _isLifted = false;
             _exiting = false;
             _isPartialExit = false;
@@ -880,6 +906,8 @@ namespace GeckoGo.Features.Gameplay
             }
 
             _exitProgress = 0f;
+            _divePopTotal = exitCount;
+            _divePopPlayed = 0;
             _pendingExitInfo = info;
             _pendingExitCallback = onComplete;
 
@@ -918,7 +946,7 @@ namespace GeckoGo.Features.Gameplay
             });
         }
 
-        /// <summary>Nhấc tắc kè lên 0,1 đơn vị theo trục Y khi đang giữ tay, hoặc hạ về 0 khi thả.</summary>
+        /// <summary>Nhấc tắc kè lên theo trục Y khi đang giữ tay, hoặc hạ về 0 khi thả.</summary>
         public void Lift(bool lifted)
         {
             _isLifted = lifted;
@@ -933,9 +961,12 @@ namespace GeckoGo.Features.Gameplay
                 return;
             }
 
+            float duration = _isLifted ? LiftUpDuration : LiftDropDuration;
+            Ease ease = _isLifted ? Ease.OutBack : Ease.OutBounce;
+
             Tween lift = transform
-                .DOLocalMoveY(targetY, LiftDuration)
-                .SetEase(Ease.OutQuad)
+                .DOLocalMoveY(targetY, duration)
+                .SetEase(ease)
                 .SetLink(gameObject);
 
             _liftTween = lift;
@@ -951,6 +982,11 @@ namespace GeckoGo.Features.Gameplay
                     transform.localPosition = new Vector3(0f, _isLifted ? LiftHeight : 0f, 0f);
                 }
             });
+
+            if (_isLifted && !_exiting)
+            {
+                PlayPunch(GrabPunchScale);
+            }
         }
 
         /// <summary>Hoạt ảnh xuất hiện khi tắc kè vừa được sinh ra giữa ván: nở từ 0 lên 1 (OutBack, 0,3 giây).</summary>
@@ -1136,6 +1172,11 @@ namespace GeckoGo.Features.Gameplay
         /// </summary>
         public void PlayPunch()
         {
+            PlayPunch(PunchPeakScale);
+        }
+
+        private void PlayPunch(float peakScale)
+        {
             if (_gecko == null || _board == null || _jointCount <= 0 || !gameObject.activeInHierarchy)
             {
                 return;
@@ -1145,7 +1186,7 @@ namespace GeckoGo.Features.Gameplay
             _punchScale = 1f;
 
             Sequence seq = DOTween.Sequence();
-            seq.Append(DOTween.To(() => _punchScale, v => _punchScale = v, PunchPeakScale, PunchGrowDuration).SetEase(Ease.OutQuad));
+            seq.Append(DOTween.To(() => _punchScale, v => _punchScale = v, peakScale, PunchGrowDuration).SetEase(Ease.OutQuad));
             seq.Append(DOTween.To(() => _punchScale, v => _punchScale = v, 1f, PunchReturnDuration).SetEase(Ease.OutBack));
             seq.SetLink(gameObject);
             seq.OnUpdate(ApplyCurrentJointScales);
@@ -1238,6 +1279,7 @@ namespace GeckoGo.Features.Gameplay
                 }
 
                 ApplyPathJoints();
+                PlayDivePops();
             }
             else if (_dragging)
             {
@@ -1570,7 +1612,7 @@ namespace GeckoGo.Features.Gameplay
                 return;
             }
 
-            if (_activeSkinCount <= 1 || _activeSegments.Count != _activeSkinCount)
+            if ((_activeSkinCount <= 1 && !_soloHeadAtEnd) || _activeSegments.Count != _activeSkinCount)
             {
                 if (skin == null)
                 {
@@ -1778,6 +1820,16 @@ namespace GeckoGo.Features.Gameplay
             }
             else
             {
+                if (prevSegCount >= 2)
+                {
+                    // Chuỗi rời ở Head còn 1 đoạn: đó là đoạn có đầu ở đuôi chuỗi, giữ nguyên hướng đầu.
+                    _soloHeadAtEnd = info.End == GeckoEnd.Head && _gecko.Segments.Count == 1;
+                }
+                else if (hadNestedReveal || respawn)
+                {
+                    _soloHeadAtEnd = false;
+                }
+
                 if (hadNestedReveal)
                 {
                     _nestedColor = nextNestedColor;
@@ -1842,13 +1894,25 @@ namespace GeckoGo.Features.Gameplay
             return GeckoPathMath.Sample(_path, u, Vector3.zero, Vector3.zero, spacing);
         }
 
+        /// <summary>Phát tiếng "bụp" cho từng đốt vừa tới miệng lỗ trong lúc chui (đốt thứ k chạm lỗ khi thân trượt được k ô).</summary>
+        private void PlayDivePops()
+        {
+            float travelled = Mathf.Abs(_offset - _exitFrom);
+            while (_divePopPlayed < _divePopTotal && travelled >= _divePopPlayed + 1f - DivePopLead)
+            {
+                AudioManager.PlayPitched(SoundId.HoleDive, DivePopPitch(_divePopPlayed));
+                AudioManager.Vibrate(HapticType.Selection);
+                _divePopPlayed++;
+            }
+        }
+
         private void StartExitTween()
         {
             KillTween(ref _exitTween);
             RebuildExitBezierPath();
 
             float travel = Mathf.Abs(_exitTo - _exitFrom);
-            float duration = Mathf.Clamp(travel / ExitCrawlSpeed, 0.12f, 0.55f);
+            float duration = Mathf.Clamp(travel / ExitCrawlSpeed, 0.12f, ExitMaxDuration);
             _exitProgress = 0f;
             _offset = _exitFrom;
 
@@ -2337,7 +2401,8 @@ namespace GeckoGo.Features.Gameplay
             _activeSegmentColors.Clear();
 
             int segCount = _gecko != null && _gecko.Segments != null ? _gecko.Segments.Count : 0;
-            bool useMultiSkins = segCount > 1 && _extraSkins.Count >= segCount - 1;
+            // Đoạn đơn đầu ở cuối đi theo nhánh nhiều đoạn (bind đầu ở EndCell, thân đảo chiều).
+            bool useMultiSkins = (segCount > 1 || (segCount == 1 && _soloHeadAtEnd)) && _extraSkins.Count >= segCount - 1;
 
             if (!useMultiSkins)
             {
@@ -2363,7 +2428,7 @@ namespace GeckoGo.Features.Gameplay
                 return;
             }
 
-            LinkedLayout.Compute(_gecko.Segments, _activeSegments);
+            LinkedLayout.Compute(_gecko.Segments, _activeSegments, _soloHeadAtEnd);
             for (int i = 0; i < segCount; i++)
             {
                 _activeSegmentColors.Add(_gecko.Segments[i].Color);

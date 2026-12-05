@@ -19,7 +19,10 @@ namespace GeckoGo.Features.Gameplay.Tests
 
             BoardGeometry.Metrics metrics = BoardGeometry.Compute(boardRect, 9, 9);
 
-            float expectedCellSize = (boardRect.width - (BoardGeometry.DefaultMargin * 2f)) / 9f;
+            // Vùng bảng chuẩn rộng hơn cao (24–516 × 594–890 px) nên 9×9 bị giới hạn theo chiều nào nhỏ hơn.
+            float expectedCellSize = Mathf.Min(
+                (boardRect.width - (BoardGeometry.DefaultMargin * 2f)) / 9f,
+                (boardRect.height - (BoardGeometry.DefaultMargin * 2f)) / 9f);
             Assert.AreEqual(expectedCellSize, metrics.CellSize, Epsilon);
             Assert.LessOrEqual(metrics.CellSize, BoardGeometry.MaxCellSize + Epsilon);
             Assert.AreEqual(boardRect.center.x, metrics.GridRect.center.x, Epsilon);

@@ -33,6 +33,7 @@ namespace GeckoGo.Features.Gameplay
         internal int PathIndex;
         internal float StepAccumulator;
         internal bool HeadEnteringHole;
+        internal int InStartCount;
         internal bool PendingEat;
         internal bool PendingGrowth;
         internal int FailedAtPixels = -1;

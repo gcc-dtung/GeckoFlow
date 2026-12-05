@@ -19,6 +19,7 @@ namespace GeckoGo.Features.Gameplay
     public class GameplayUI : MonoBehaviour
     {
         private const float ResultPopupDelaySeconds = 0.4f;
+        private static readonly string[] PraiseWords = { "Nice!", "Great!", "Awesome!", "Amazing!" };
 
         [SerializeField] private GameplayHUD hud;
         [SerializeField] private ToastView toast;
@@ -117,6 +118,7 @@ namespace GeckoGo.Features.Gameplay
             _controller.LevelStarted += OnLevelStarted;
             _controller.LevelEnded += OnLevelEnded;
             _controller.MoveBlocked += OnMoveBlocked;
+            _controller.Praised += OnPraised;
         }
 
         /// <summary>Hủy độ trễ mở popup và đóng ngay mọi popup kết quả (App gọi khi quay về Main Menu).</summary>
@@ -170,6 +172,17 @@ namespace GeckoGo.Features.Gameplay
         {
             // Chủ dự án (2026-11-29): bỏ toast chữ khi kéo bị chặn; tắc kè vẫn rung (DragController).
             // Phản hồi riêng cho từng lý do chặn làm sau – KH-006 trong .docs/KeHoach.md. MessageFor giữ lại để dùng khi đó.
+        }
+
+        private void OnPraised(int tier)
+        {
+            if (toast == null || PraiseWords.Length == 0)
+            {
+                return;
+            }
+
+            int clamped = Mathf.Clamp(tier, 0, PraiseWords.Length - 1);
+            toast.Show(PraiseWords[clamped]);
         }
 
         private void OpenResultPopup(GameOutcome outcome)
@@ -245,6 +258,7 @@ namespace GeckoGo.Features.Gameplay
             _controller.LevelStarted -= OnLevelStarted;
             _controller.LevelEnded -= OnLevelEnded;
             _controller.MoveBlocked -= OnMoveBlocked;
+            _controller.Praised -= OnPraised;
             _controller = null;
         }
     }

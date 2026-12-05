@@ -36,6 +36,9 @@ namespace GeckoGo.Core.Contracts
         RockBreak = 26,
         SpawnerPop = 27,
         NestedReveal = 28,
-        TrayFull = 29
+        TrayFull = 29,
+
+        // Màn chơi (tiếp, hết dải 10–29)
+        RunnerArrive = 30
     }
 }

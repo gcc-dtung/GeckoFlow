@@ -37,9 +37,11 @@ namespace GeckoGo.Features.Gameplay
         // Lỗ khay đóng (hết số): đầu rụt gọn vào lỗ, bung hạt, vòng phình nhẹ rồi co về 0.
         private const float HoleClosePunchDuration = 0.07f;
         private const float HoleCloseShrinkDuration = 0.20f;
+        private const float WarningPulseHalfPeriod = 0.45f;
 
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         private static readonly int RingBandsId = Shader.PropertyToID("_RingBands");
+        private static readonly int RingSpinSpeedId = Shader.PropertyToID("_RingSpinSpeed");
         private static readonly int SpecColorId = Shader.PropertyToID("_SpecColor");
         private static readonly int RimColorId = Shader.PropertyToID("_RimColor");
         private static readonly int MouthOpenId = Animator.StringToHash("MouthOpen");
@@ -69,6 +71,7 @@ namespace GeckoGo.Features.Gameplay
         [SerializeField] private Color emptyBaseColor = new Color(0.14f, 0.2f, 0.34f, 1f);
         [SerializeField] private Color lockedBaseColor = new Color(0.09f, 0.13f, 0.23f, 1f);
         [SerializeField] private Color occupiedBaseColor = new Color(0.18f, 0.25f, 0.42f, 1f);
+        [SerializeField] private Color warningBaseColor = new Color(0.62f, 0.2f, 0.24f, 1f);
 
         private Vector3 _baseScale = Vector3.one;
         private Vector3 _curledBaseScale = Vector3.one;
@@ -87,6 +90,8 @@ namespace GeckoGo.Features.Gameplay
 
         private Tween _punchTween;
         private Tween _countPunchTween;
+        private Tween _warningTween;
+        private bool _isWarning;
         private Sequence _popSequence;
         private Sequence _shockwaveSequence;
         private Transform _shockwaveRing;
@@ -104,12 +109,15 @@ namespace GeckoGo.Features.Gameplay
         {
             KillTweens();
             StopShockwave();
+            SetWarning(false);
         }
 
         private void OnDestroy()
         {
             KillTweens();
             StopShockwave();
+            _isWarning = false;
+            KillWarningTween();
             if (_shockwaveMesh != null)
             {
                 Destroy(_shockwaveMesh);
@@ -137,16 +145,17 @@ namespace GeckoGo.Features.Gameplay
 
             if (locked)
             {
+                SetWarning(false);
                 _isOccupied = false;
                 SetMouthOpen(false);
                 KillTweens();
                 SetCurledVisible(false);
                 SetCountVisible(false);
-                ApplyColor(baseRenderer, lockedBaseColor);
+                ApplyBaseColor(lockedBaseColor);
             }
             else if (!_isOccupied)
             {
-                ApplyColor(baseRenderer, emptyBaseColor);
+                ApplyBaseColor(emptyBaseColor);
             }
         }
 
@@ -161,12 +170,61 @@ namespace GeckoGo.Features.Gameplay
             KillTweens();
             SetCurledVisible(false);
             SetCountVisible(false);
-            ApplyColor(baseRenderer, _isLocked ? lockedBaseColor : emptyBaseColor);
+            ApplyBaseColor(_isLocked ? lockedBaseColor : emptyBaseColor);
+        }
+
+        /// <summary>Bật hoặc tắt hiệu ứng nhấp nháy cảnh báo màu nền khi đây là ô trống cuối cùng trên khay.</summary>
+        public void SetWarning(bool on)
+        {
+            if (on)
+            {
+                if (_isWarning || _isOccupied || _isLocked)
+                {
+                    return;
+                }
+
+                _isWarning = true;
+                KillWarningTween();
+
+                if (!gameObject.activeInHierarchy)
+                {
+                    ApplyBaseColor(warningBaseColor);
+                    return;
+                }
+
+                Tween tw = null;
+                tw = DOVirtual
+                    .Float(0f, 1f, WarningPulseHalfPeriod, t => ApplyBaseColor(Color.Lerp(emptyBaseColor, warningBaseColor, t)))
+                    .SetEase(Ease.InOutSine)
+                    .SetLoops(-1, LoopType.Yoyo)
+                    .SetLink(gameObject)
+                    .OnKill(() =>
+                    {
+                        if (_warningTween == tw)
+                        {
+                            _warningTween = null;
+                            _isWarning = false;
+                        }
+                    });
+
+                _warningTween = tw;
+                return;
+            }
+
+            bool wasWarning = _isWarning || _warningTween != null;
+            _isWarning = false;
+            KillWarningTween();
+
+            if (wasWarning && !_isOccupied)
+            {
+                ApplyBaseColor(_isLocked ? lockedBaseColor : emptyBaseColor);
+            }
         }
 
         /// <summary>Hiển thị tắc kè đang nằm trong ô với màu <paramref name="color"/> và số đếm <paramref name="shown"/>.</summary>
         public void SetOccupied(Color color, int shown, bool showGecko = true)
         {
+            SetWarning(false);
             CaptureBaseScalesIfNeeded();
             AlignCountText();
 
@@ -190,7 +248,7 @@ namespace GeckoGo.Features.Gameplay
 
             SetGeckoVisible(showGecko);
             ApplyColor(curledGeckoRenderer, color);
-            ApplyColor(baseRenderer, occupiedBaseColor);
+            ApplyBaseColor(occupiedBaseColor);
 
             if (countText != null)
             {
@@ -266,6 +324,7 @@ namespace GeckoGo.Features.Gameplay
         /// </summary>
         public void PlayArrive(Color color, int shown, bool showHeadImmediately = true)
         {
+            SetWarning(false);
             SetOccupied(color, shown, showGecko: showHeadImmediately);
             if (!UsesEmerge || !gameObject.activeInHierarchy)
             {
@@ -428,7 +487,7 @@ namespace GeckoGo.Features.Gameplay
             SetMouthOpen(false);
             KillTweens();
             SetCountVisible(false);
-            ApplyColor(baseRenderer, _isLocked ? lockedBaseColor : emptyBaseColor);
+            ApplyBaseColor(_isLocked ? lockedBaseColor : emptyBaseColor);
 
             if (UsesEmerge)
             {
@@ -514,9 +573,10 @@ namespace GeckoGo.Features.Gameplay
             ApplyColorKeepBlock(trayHoleRing, color);
             if (trayHoleRing != null)
             {
-                // Sọc vòng giống lỗ trên bảng (HoleView).
+                // Viền xoay giống hệt lỗ trên bảng (HoleView).
                 trayHoleRing.GetPropertyBlock(_sharedPropBlock);
-                _sharedPropBlock.SetFloat(RingBandsId, 0.28f);
+                _sharedPropBlock.SetFloat(RingBandsId, HoleView.RingBandsStrength);
+                _sharedPropBlock.SetFloat(RingSpinSpeedId, HoleView.RingIdleSpinSpeed);
                 trayHoleRing.SetPropertyBlock(_sharedPropBlock);
             }
 
@@ -824,6 +884,16 @@ namespace GeckoGo.Features.Gameplay
             }
         }
 
+        private void KillWarningTween()
+        {
+            if (_warningTween != null)
+            {
+                Tween toKill = _warningTween;
+                _warningTween = null;
+                toKill.Kill();
+            }
+        }
+
         /// <summary>Đổi <c>_BaseColor</c> nhưng giữ các property khác đã có trong block (đầu / vòng lỗ có thông số riêng).</summary>
         private static void ApplyColorKeepBlock(Renderer target, Color color)
         {
@@ -840,6 +910,20 @@ namespace GeckoGo.Features.Gameplay
             target.GetPropertyBlock(_sharedPropBlock);
             _sharedPropBlock.SetColor(BaseColorId, color);
             target.SetPropertyBlock(_sharedPropBlock);
+        }
+
+        // Ô khay nhìn thẳng từ trên xuống: tắt bóng loáng để màu chàm tối không bạc thành xám.
+        private void ApplyBaseColor(Color color)
+        {
+            ApplyColor(baseRenderer, color);
+            if (baseRenderer == null)
+            {
+                return;
+            }
+
+            _sharedPropBlock.SetColor(SpecColorId, Color.clear);
+            _sharedPropBlock.SetColor(RimColorId, Color.clear);
+            baseRenderer.SetPropertyBlock(_sharedPropBlock);
         }
 
         private static void ApplyColor(Renderer target, Color color)

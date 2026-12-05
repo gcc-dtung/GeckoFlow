@@ -55,6 +55,18 @@ namespace GeckoGo.Features.Gameplay.Tests
         }
 
         [Test]
+        public void Compute_DoanDonDauOCuoi_KhongLatDau()
+        {
+            // Chuỗi đuôi – đuôi rời đoạn ở Head: đoạn còn lại vốn có đầu ở đuôi chuỗi, phải giữ đầu ở EndCell.
+            List<LinkedSegmentLayout> buffer = new List<LinkedSegmentLayout>();
+            LinkedLayout.Compute(new List<GeckoSegment> { new GeckoSegment(0, 5, 4) }, buffer, soloHeadAtEnd: true);
+
+            Assert.AreEqual(1, buffer.Count);
+            AssertSegment(buffer[0], 0, 3, headAtStart: false, headIsChainEnd: true, LinkedTailJoint.Free, -1);
+            Assert.AreEqual(3, buffer[0].HeadCell);
+        }
+
+        [Test]
         public void Compute_HaiDoan_HaiDauOHaiMutVaKhopDuoiDuoi()
         {
             // Ví dụ level 10: Trắng (3 ô) + Xanh dương (5 ô).

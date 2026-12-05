@@ -30,22 +30,22 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _BellyDarken: 0.06
+    - _BellyDarken: 0.05
     - _Brightness: 1
-    - _EdgeDarken: 0.18
+    - _EdgeDarken: 0.07
     - _GeckoFace: 1
     - _Gloss: 30
     - _RimPower: 3
     - _RingBands: 0
-    - _ShadowDarken: 0.45
-    - _ShadowSaturate: 1.6
-    - _SpotDark: 0.12
-    - _SpotLight: 0.12
+    - _ShadowDarken: 0.24
+    - _ShadowSaturate: 1.24
+    - _SpotDark: 0.1
+    - _SpotLight: 0.15
     - _SpotLighten: 0.2
     - _SpotThreshold: 0.86
-    - _StepPosition: 0.35
-    - _StepSoftness: 0.45
-    - _TopHighlight: 0.08
+    - _StepPosition: 0.28
+    - _StepSoftness: 0.48
+    - _TopHighlight: 0.17
     - _ToyShadowStrength: 0
     - _UseVertexColor: 0
     - _Wrap: 0.75

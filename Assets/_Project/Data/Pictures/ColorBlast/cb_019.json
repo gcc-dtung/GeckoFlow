@@ -8,27 +8,27 @@
     "palette": [
         {
             "key": "K",
-            "color": "#2f2f2f"
+            "color": "#2F2F2F"
         },
         {
             "key": "W",
-            "color": "#cccccc"
+            "color": "#CCCCCC"
         },
         {
             "key": "M",
-            "color": "#c4aa70"
+            "color": "#C4AA70"
         },
         {
             "key": "P",
-            "color": "#c04983"
+            "color": "#AA1D62"
         },
         {
             "key": "X",
-            "color": "#cf8ab2"
+            "color": "#CF8AB2"
         },
         {
             "key": "R",
-            "color": "#a00d0d"
+            "color": "#A00D0D"
         }
     ],
     "rows": [

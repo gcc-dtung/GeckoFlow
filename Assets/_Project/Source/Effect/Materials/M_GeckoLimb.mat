@@ -30,12 +30,14 @@ Material:
     m_Ints: []
     m_Floats:
     - _Brightness: 1
-    - _EdgeDarken: 0.18
-    - _ShadowDarken: 0.45
-    - _ShadowSaturate: 1.6
+    - _EdgeDarken: 0.07
+    - _ShadowDarken: 0.24
+    - _ShadowSaturate: 1.24
     - _SpotLighten: 0.35
     - _SpotThreshold: 0.86
-    - _TopHighlight: 0.08
+    - _StepPosition: 0.28
+    - _StepSoftness: 0.48
+    - _TopHighlight: 0.17
     m_Colors:
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
   m_BuildTextureStacks: []

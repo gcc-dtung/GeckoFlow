@@ -16,8 +16,21 @@ namespace GeckoGo.Features.Gameplay
     {
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         private static readonly int RingBandsId = Shader.PropertyToID("_RingBands");
+        private static readonly int RingSpinSpeedId = Shader.PropertyToID("_RingSpinSpeed");
         private static readonly int SpecColorId = Shader.PropertyToID("_SpecColor");
+        private static readonly int GlossId = Shader.PropertyToID("_Gloss");
         private static readonly int RimColorId = Shader.PropertyToID("_RimColor");
+
+        // Viền xoay như Gecko Out: 8 vệt sáng, quay ~50°/giây (0.14 vòng/giây). Lúc hút giữ cùng tốc độ:
+        // shader tính pha = _Time * tốc độ, đổi tốc độ giữa chừng sẽ làm vệt nhảy cóc.
+        internal const float RingBandsStrength = 1f;
+        internal const float RingIdleSpinSpeed = 0.14f;
+        private const float RingReceiveSpinSpeed = RingIdleSpinSpeed;
+        private const float RingGloss = 36f;
+        private static readonly Color RingSpecColor = new Color(1f, 1f, 1f, 0.34f);
+        private static readonly Color RingRimColor = new Color(1f, 1f, 1f, 0.18f);
+        private static readonly Color UsedRingSpecColor = new Color(1f, 1f, 1f, 0.14f);
+        private static readonly Color UsedRingRimColor = new Color(1f, 1f, 1f, 0.08f);
 
         private const float ReceiveCoreScale = 1.36f;
         private const float ReceiveRingScale = 1.09f;
@@ -32,6 +45,8 @@ namespace GeckoGo.Features.Gameplay
         private const float ConsumeVanishAfterglow = 0.48f;
         private const int EntrySparkCount = 6;
         private const int VanishDustCount = 16;
+        private const float RejectShakeStrength = 0.09f;
+        private const float RejectShakeDuration = 0.25f;
 
         [SerializeField] private Renderer ring;
         [SerializeField] private Renderer core;
@@ -45,12 +60,16 @@ namespace GeckoGo.Features.Gameplay
         private Color _ringColor = Color.white;
         private bool _isUsed;
         private bool _isGone;
+        private bool _isReceiving;
         private Vector3 _ringBaseScale = Vector3.one;
         private Vector3 _coreBaseScale = Vector3.one;
         private bool _scalesCaptured;
         private Sequence _sequence;
         private Sequence _suctionSequence;
         private Sequence _shockwaveSequence;
+        private Tween _rejectTween;
+        private Vector3 _rejectOriginPos;
+        private bool _hasRejectOrigin;
         private Transform _suctionRing;
         private Renderer _suctionRingRenderer;
         private Transform _shockwaveRing;
@@ -71,6 +90,7 @@ namespace GeckoGo.Features.Gameplay
         public void ResetView()
         {
             KillSequence();
+            KillRejectTween();
             StopSuctionVfx();
             StopShockwaveVfx();
             ClearBurst();
@@ -78,6 +98,8 @@ namespace GeckoGo.Features.Gameplay
             RestoreScales();
             _isUsed = false;
             _isGone = false;
+            _isReceiving = false;
+            ApplyRingSpinSpeed();
             ApplyColor(core, coreColor);
         }
 
@@ -95,12 +117,19 @@ namespace GeckoGo.Features.Gameplay
             KillSequence();
             if (gone)
             {
+                KillRejectTween();
                 ClearBurst();
             }
 
             CaptureScales();
             RestoreScales();
             _isGone = gone;
+            if (gone)
+            {
+                _isReceiving = false;
+                ApplyRingSpinSpeed();
+            }
+
             gameObject.SetActive(!gone);
         }
 
@@ -109,6 +138,42 @@ namespace GeckoGo.Features.Gameplay
         {
             _isUsed = used;
             ApplyColor(ring, _isUsed ? usedColor : _ringColor);
+        }
+
+        /// <summary>Lắc ngang nhẹ khi người chơi kéo tắc kè vào sai lỗ hoặc lỗ đang bị chặn.</summary>
+        public void PlayReject()
+        {
+            if (_isUsed || _isGone || !gameObject.activeInHierarchy)
+            {
+                return;
+            }
+
+            KillRejectTween();
+
+            _rejectOriginPos = transform.localPosition;
+            _hasRejectOrigin = true;
+
+            Tween tween = null;
+            tween = transform
+                .DOPunchPosition(new Vector3(RejectShakeStrength, 0f, 0f), RejectShakeDuration, 10, 1f)
+                .SetLink(gameObject)
+                .OnKill(() =>
+                {
+                    if (_rejectTween == tween)
+                    {
+                        _rejectTween = null;
+                        if (_hasRejectOrigin)
+                        {
+                            _hasRejectOrigin = false;
+                            if (this != null)
+                            {
+                                transform.localPosition = _rejectOriginPos;
+                            }
+                        }
+                    }
+                });
+
+            _rejectTween = tween;
         }
 
         /// <summary>Tắc kè bắt đầu chui vào: lòng lỗ nở to, vòng nhún nhịp hút và vòng sóng co xoáy vào tâm.</summary>
@@ -125,6 +190,8 @@ namespace GeckoGo.Features.Gameplay
             RestoreScales();
 
             Color effectColor = _isUsed ? usedColor : _ringColor;
+            _isReceiving = true;
+            ApplyRingSpinSpeed();
             EmitEntrySparks(effectColor);
             StartSuctionRing(effectColor);
 
@@ -152,6 +219,8 @@ namespace GeckoGo.Features.Gameplay
         public void PlayConsume(bool disappear, Action onComplete, Color? effectColor = null)
         {
             StopSuctionVfx();
+            _isReceiving = false;
+            ApplyRingSpinSpeed();
             if (!gameObject.activeInHierarchy)
             {
                 if (disappear)
@@ -273,7 +342,9 @@ namespace GeckoGo.Features.Gameplay
 
         private void OnDisable()
         {
+            _isReceiving = false;
             KillSequence();
+            KillRejectTween();
             StopSuctionVfx();
             StopShockwaveVfx();
         }
@@ -281,6 +352,7 @@ namespace GeckoGo.Features.Gameplay
         private void OnDestroy()
         {
             KillSequence();
+            KillRejectTween();
             StopSuctionVfx();
             StopShockwaveVfx();
             if (_vfxRingMesh != null)
@@ -549,6 +621,25 @@ namespace GeckoGo.Features.Gameplay
             s.Kill();
         }
 
+        private void KillRejectTween()
+        {
+            if (_rejectTween != null)
+            {
+                Tween prev = _rejectTween;
+                _rejectTween = null;
+                prev.Kill();
+            }
+
+            if (_hasRejectOrigin)
+            {
+                _hasRejectOrigin = false;
+                if (this != null)
+                {
+                    transform.localPosition = _rejectOriginPos;
+                }
+            }
+        }
+
         private void CaptureScales()
         {
             if (_scalesCaptured)
@@ -574,6 +665,33 @@ namespace GeckoGo.Features.Gameplay
             }
         }
 
+        private float GetTargetRingSpinSpeed()
+        {
+            if (_isUsed)
+            {
+                return 0f;
+            }
+
+            return _isReceiving ? RingReceiveSpinSpeed : RingIdleSpinSpeed;
+        }
+
+        private void ApplyRingSpinSpeed()
+        {
+            if (ring == null)
+            {
+                return;
+            }
+
+            if (_propertyBlock == null)
+            {
+                _propertyBlock = new MaterialPropertyBlock();
+            }
+
+            ring.GetPropertyBlock(_propertyBlock);
+            _propertyBlock.SetFloat(RingSpinSpeedId, GetTargetRingSpinSpeed());
+            ring.SetPropertyBlock(_propertyBlock);
+        }
+
         private void ApplyColor(Renderer targetRenderer, Color color)
         {
             if (targetRenderer == null)
@@ -591,10 +709,16 @@ namespace GeckoGo.Features.Gameplay
 
             if (targetRenderer == ring)
             {
-                _propertyBlock.SetFloat(RingBandsId, 0.28f);
+                _propertyBlock.SetFloat(RingBandsId, RingBandsStrength);
+                _propertyBlock.SetFloat(RingSpinSpeedId, GetTargetRingSpinSpeed());
+                _propertyBlock.SetColor(SpecColorId, _isUsed ? UsedRingSpecColor : RingSpecColor);
+                _propertyBlock.SetFloat(GlossId, RingGloss);
+                _propertyBlock.SetColor(RimColorId, _isUsed ? UsedRingRimColor : RingRimColor);
             }
             else if (targetRenderer == core)
             {
+                _propertyBlock.SetFloat(RingBandsId, 0f);
+                _propertyBlock.SetFloat(RingSpinSpeedId, 0f);
                 _propertyBlock.SetColor(SpecColorId, Color.clear);
                 _propertyBlock.SetColor(RimColorId, Color.clear);
             }

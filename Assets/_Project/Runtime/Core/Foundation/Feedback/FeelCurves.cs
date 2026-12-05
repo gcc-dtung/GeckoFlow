@@ -47,6 +47,33 @@ namespace GeckoGo.Core.Foundation
         public static float RippleDelay(int ring, float startDelay, float stepDelay) => startDelay + Mathf.Max(0, ring - 1) * stepDelay;
 
         /// <summary>
+        /// Độ cao nảy tại thời điểm <paramref name="elapsed"/> của ô ở khoảng cách vòng <paramref name="ring"/>
+        /// (Chebyshev tính từ ô gốc): chờ <c>ring * stepDelay</c> giây rồi nảy theo <c>sin(π·p)</c> trong
+        /// <paramref name="bumpDuration"/> giây với biên độ giảm tuyến tính theo <see cref="RippleAmount"/>.
+        /// Trả về 0 khi <paramref name="ring"/> &lt; 1, ngoài <paramref name="radius"/>, chưa tới sóng hoặc sóng đã qua.
+        /// </summary>
+        public static float RippleHeight(
+            int ring,
+            int radius,
+            float elapsed,
+            float stepDelay,
+            float bumpDuration,
+            float amplitude)
+        {
+            if (bumpDuration <= 0f || amplitude <= 0f) return 0f;
+            float amp = RippleAmount(ring, radius, amplitude);
+            if (amp <= 0f) return 0f;
+
+            float safeStep = stepDelay > 0f ? stepDelay : 0f;
+            float delay = RippleDelay(ring, safeStep, safeStep);
+            float localTime = elapsed - delay;
+            if (localTime <= 0f || localTime >= bumpDuration) return 0f;
+
+            float p = localTime / bumpDuration;
+            return amp * Mathf.Sin(p * Mathf.PI);
+        }
+
+        /// <summary>
         /// Cao độ tick khi kéo vùng có <paramref name="count"/> ô: basePitch × 2^(nửa cung / 12),
         /// nửa cung lấy semitones[count - 1] (quá mảng thì giữ nốt cuối).
         /// </summary>

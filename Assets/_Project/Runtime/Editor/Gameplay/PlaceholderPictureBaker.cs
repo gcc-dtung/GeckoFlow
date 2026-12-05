@@ -18,15 +18,15 @@ namespace GeckoGo.Features.Gameplay
 
         private static readonly (char Key, string Hex)[] PrototypePalette =
         {
-            ('R', "#f23a46"),
-            ('O', "#ff8c1a"),
-            ('Y', "#ffd629"),
-            ('G', "#5cd63c"),
-            ('B', "#2fc4f2"),
-            ('P', "#ff63c8"),
-            ('U', "#a660f2"),
-            ('W', "#f4f4ef"),
-            ('N', "#9a5630"),
+            ('R', "#A00D0D"),
+            ('O', "#FF6200"),
+            ('Y', "#D2A626"),
+            ('G', "#3FAC1D"),
+            ('B', "#2FAACF"),
+            ('P', "#CE3B92"),
+            ('U', "#7829E1"),
+            ('W', "#FFFFFF"),
+            ('N', "#B2544A"),
         };
 
         private delegate char PictureFormula(double x, double y, int r, int c);

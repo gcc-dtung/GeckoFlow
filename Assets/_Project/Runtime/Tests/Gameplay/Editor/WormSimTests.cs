@@ -115,10 +115,24 @@ namespace GeckoGo.Features.Gameplay.Tests
             int initialPixels = pic.PixelsLeft;
             int ateCount = 0;
             int returnedSlot = -1;
+            int enteringCount = 0;
+            int bodyAtEntry = -1;
             sim.WormAte += (s, _) =>
             {
                 Assert.AreEqual(slotIndex, s);
                 ateCount++;
+            };
+            sim.WormSegmentEnteringTray += (s, segment) =>
+            {
+                Assert.AreEqual(slotIndex, s);
+                Assert.AreEqual(-1, returnedSlot, "Mỗi đốt chui vào khay phải phát trước khi chui hết");
+                Assert.AreEqual(enteringCount, segment, "Thứ tự đốt tăng dần từ 0 (đầu)");
+                if (segment == 0)
+                {
+                    bodyAtEntry = sim.Worms[slotIndex].Body.Count;
+                }
+
+                enteringCount++;
             };
             sim.WormReturned += s =>
             {
@@ -129,6 +143,8 @@ namespace GeckoGo.Features.Gameplay.Tests
 
             Assert.IsTrue(finished, "Tắc kè phải ăn xong, quay về và xóa ô khay trong giới hạn thời gian");
             Assert.AreEqual(5, ateCount);
+            Assert.Greater(bodyAtEntry, 1);
+            Assert.AreEqual(bodyAtEntry, enteringCount, "Bò về khay phải phát đúng 1 lần cho mỗi đốt");
             Assert.AreEqual(slotIndex, returnedSlot);
             Assert.AreEqual(initialPixels - 5, pic.PixelsLeft);
             Assert.IsTrue(tray.IsEmpty);

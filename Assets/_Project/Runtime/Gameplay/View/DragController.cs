@@ -550,6 +550,7 @@ namespace GeckoGo.Features.Gameplay
                             view.Shake();
                         }
 
+                        TryPlayHoleReject(reportCell, reportReason);
                         Blocked?.Invoke(_dragGecko, reportReason);
                     }
                 }
@@ -725,6 +726,7 @@ namespace GeckoGo.Features.Gameplay
                         view.Shake();
                     }
 
+                    TryPlayHoleReject(lastBlockedCell, lastBlock);
                     Blocked?.Invoke(_dragGecko, lastBlock);
                 }
 
@@ -913,6 +915,22 @@ namespace GeckoGo.Features.Gameplay
                 && block != StepBlock.Wall
                 && block != StepBlock.OutOfBounds
                 && block != StepBlock.NotAdjacent;
+        }
+
+        private void TryPlayHoleReject(Cell cell, StepBlock reason)
+        {
+            if (reason != StepBlock.HoleWrongColor
+                && reason != StepBlock.HoleClosed
+                && reason != StepBlock.HoleFrozen)
+            {
+                return;
+            }
+
+            HoleView holeView = _boardView.GetHoleViewAt(cell);
+            if (holeView != null)
+            {
+                holeView.PlayReject();
+            }
         }
     }
 }
