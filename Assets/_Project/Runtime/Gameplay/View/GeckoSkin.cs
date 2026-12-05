@@ -205,6 +205,7 @@ namespace GeckoGo.Features.Gameplay
         private float? _jointHeightReference;
         private static readonly int StridePhaseId = Animator.StringToHash("StridePhase");
         private static readonly int HeadIdleStateId = Animator.StringToHash("Base Layer.Idle1");
+        private static readonly int MouthOpenId = Animator.StringToHash("MouthOpen");
         private float _stridePhase;
         private float _legCycleDuration;
         private bool _pendingLegPhaseSync;
@@ -244,6 +245,7 @@ namespace GeckoGo.Features.Gameplay
         private float _headBounceScale = 1f;
         private bool _pendingIdleDesync;
         private bool _bitePoseApplied;
+        private bool _mouthOpen;
 
         /// <summary>
         /// Gắn các khớp theo kích thước ô. visualScale phóng phần hiển thị quanh đường tâm.
@@ -264,6 +266,8 @@ namespace GeckoGo.Features.Gameplay
             _hasBiteTargetPos = false;
             _prevHasBiteTargetPos = false;
             ReleaseBitePose();
+            _mouthOpen = false;
+            ApplyMouthOpen();
             DesyncHeadIdle();
             _cellSize = cellSize;
             _mysteryAmount = 0f;
@@ -441,6 +445,31 @@ namespace GeckoGo.Features.Gameplay
             }
 
             _headBounceScale = 1f;
+        }
+
+        /// <summary>Há hoặc ngậm miệng đầu tắc kè qua tham số bool <c>MouthOpen</c> của <c>AC_GeckoHead</c>.</summary>
+        public void SetMouthOpen(bool open)
+        {
+            if (_mouthOpen == open)
+            {
+                return;
+            }
+
+            _mouthOpen = open;
+            ApplyMouthOpen();
+        }
+
+        private void ApplyMouthOpen()
+        {
+            if (_bitePoseApplied
+                || headAnimator == null
+                || !headAnimator.isActiveAndEnabled
+                || headAnimator.runtimeAnimatorController == null)
+            {
+                return;
+            }
+
+            headAnimator.SetBool(MouthOpenId, _mouthOpen);
         }
 
         /// <summary>Độ phủ vân giấu màu (1 = che kín, 0 = màu thật), không thay material dùng chung.</summary>
@@ -887,6 +916,7 @@ namespace GeckoGo.Features.Gameplay
             if (!v)
             {
                 KillHeadBounceTween();
+                _mouthOpen = false;
                 _hasSmoothedHeadForward = false;
                 SetEyesActive(false);
                 HideAllLegs();
@@ -915,6 +945,7 @@ namespace GeckoGo.Features.Gameplay
 
         private void OnDisable()
         {
+            _mouthOpen = false;
             KillHeadBounceTween();
         }
 
@@ -2548,6 +2579,10 @@ namespace GeckoGo.Features.Gameplay
 
             SetModelActive(headModel, true);
             UpdateBitePose();
+            if (_mouthOpen)
+            {
+                ApplyMouthOpen();
+            }
             if (_pendingIdleDesync && !_bitePoseApplied && headModel.gameObject.activeInHierarchy)
             {
                 // Skin phụ (nối đuôi) bind lúc đầu còn ẩn nên animator chưa chạy: lệch nhịp idle khi đầu vừa hiện,

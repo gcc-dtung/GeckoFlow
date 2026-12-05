@@ -162,6 +162,7 @@ namespace GeckoGo.Features.Gameplay
         private float _exitProgress;
         private int _divePopTotal;
         private int _divePopPlayed;
+        private float _exitComboPitch = 1f;
         private readonly List<Vector3> _exitVisualStart = new List<Vector3>();
         private readonly List<Vector3> _exitBezierPath = new List<Vector3>();
 
@@ -216,6 +217,12 @@ namespace GeckoGo.Features.Gameplay
             return Mathf.Clamp((count + ExitDepthTravel) / ExitCrawlSpeed, 0.14f, ExitMaxDuration);
         }
 
+        /// <summary>Đặt hệ số cao độ theo chuỗi combo cho chuỗi tiếng "bụp" chui lỗ hiện tại (1 = ngoài combo).</summary>
+        public void SetExitComboPitch(float pitchScale)
+        {
+            _exitComboPitch = pitchScale > 0f ? pitchScale : 1f;
+        }
+
         /// <summary>Skin hiển thị thân tắc kè của view này (dùng để đồng bộ tư thế khi bàn giao từ skin phụ).</summary>
         internal GeckoSkin Skin => skin;
 
@@ -265,8 +272,10 @@ namespace GeckoGo.Features.Gameplay
             _hasColorOverride = false;
             _isFrozen = false;
             _eyesLocked = false;
+            _exitComboPitch = 1f;
             SetAllSkinsFrozenPose(false);
             SetAllSkinsEyesClosed(false, 0f);
+            SetAllSkinsMouthOpen(false);
             SetNestedColor(null);
             _colorBlend = 1f;
             _punchScale = 1f;
@@ -442,6 +451,7 @@ namespace GeckoGo.Features.Gameplay
             _hasColorOverride = false;
             _isFrozen = frozen;
             _eyesLocked = false;
+            _exitComboPitch = 1f;
             _colorBlend = 1f;
             _spawnScale = 1f;
             _punchScale = 1f;
@@ -466,6 +476,7 @@ namespace GeckoGo.Features.Gameplay
             gameObject.SetActive(true);
             Refresh();
             SetAllSkinsFrozenPose(frozen);
+            SetAllSkinsMouthOpen(false);
             SetEyesClosed(false, 0f);
             SetNestedColor(nextStripeColor, nextStripeColor2);
         }
@@ -946,8 +957,8 @@ namespace GeckoGo.Features.Gameplay
             });
         }
 
-        /// <summary>Nhấc tắc kè lên theo trục Y khi đang giữ tay, hoặc hạ về 0 khi thả.</summary>
-        public void Lift(bool lifted)
+        /// <summary>Nhấc tắc kè lên theo trục Y khi đang giữ tay, hoặc hạ về 0 khi thả; khi nhấc thì mở miệng ở đầu được nắm.</summary>
+        public void Lift(bool lifted, GeckoEnd end = GeckoEnd.Head)
         {
             _isLifted = lifted;
             float targetY = _isLifted ? LiftHeight : 0f;
@@ -957,6 +968,7 @@ namespace GeckoGo.Features.Gameplay
 
             if (!gameObject.activeInHierarchy)
             {
+                SetAllSkinsMouthOpen(false);
                 transform.localPosition = new Vector3(0f, targetY, 0f);
                 return;
             }
@@ -986,6 +998,12 @@ namespace GeckoGo.Features.Gameplay
             if (_isLifted && !_exiting)
             {
                 PlayPunch(GrabPunchScale);
+                SetAllSkinsMouthOpen(false);
+                GetSkinForEnd(end)?.SetMouthOpen(true);
+            }
+            else
+            {
+                SetAllSkinsMouthOpen(false);
             }
         }
 
@@ -1244,11 +1262,13 @@ namespace GeckoGo.Features.Gameplay
             _pendingNestedColor2 = null;
             _nestedUnderlayVisible = false;
             _exitFrom = 0f;
+            _exitComboPitch = 1f;
             _spawnScale = 1f;
             _punchScale = 1f;
             ReleaseNestedUnderlay();
             SetAllSkinsJointHeightReference(null);
             SetAllSkinsReveal(1f);
+            SetAllSkinsMouthOpen(false);
             KillTween(ref _exitTween);
             KillTween(ref _shakeTween);
             KillTween(ref _liftTween);
@@ -1809,7 +1829,9 @@ namespace GeckoGo.Features.Gameplay
             // (|_offset| > SettleEpsilon) và GameplayController không bao giờ xét thắng / thua.
             _offset = 0f;
             _exitFrom = 0f;
+            _exitComboPitch = 1f;
             SetAllSkinsJointHeightReference(null);
+            SetAllSkinsMouthOpen(false);
             transform.localPosition = Vector3.zero;
 
             if (_gecko == null || _gecko.IsGone || _gecko.Cells.Count == 0)
@@ -1900,7 +1922,7 @@ namespace GeckoGo.Features.Gameplay
             float travelled = Mathf.Abs(_offset - _exitFrom);
             while (_divePopPlayed < _divePopTotal && travelled >= _divePopPlayed + 1f - DivePopLead)
             {
-                AudioManager.PlayPitched(SoundId.HoleDive, DivePopPitch(_divePopPlayed));
+                AudioManager.PlayPitched(SoundId.HoleDive, DivePopPitch(_divePopPlayed) * _exitComboPitch);
                 AudioManager.Vibrate(HapticType.Selection);
                 _divePopPlayed++;
             }
@@ -2582,6 +2604,25 @@ namespace GeckoGo.Features.Gameplay
             for (int i = 0; i < _extraSkins.Count; i++)
             {
                 _extraSkins[i]?.SetJointHeightReference(worldHeight);
+            }
+        }
+
+        private GeckoSkin GetSkinForEnd(GeckoEnd end)
+        {
+            if (_activeSkinCount > 1 && end == GeckoEnd.Tail)
+            {
+                return GetSkinAt(_activeSkinCount - 1);
+            }
+
+            return skin;
+        }
+
+        private void SetAllSkinsMouthOpen(bool open)
+        {
+            skin?.SetMouthOpen(open);
+            for (int i = 0; i < _extraSkins.Count; i++)
+            {
+                _extraSkins[i]?.SetMouthOpen(open);
             }
         }
 

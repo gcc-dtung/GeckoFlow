@@ -259,7 +259,7 @@ namespace GeckoGo.Features.Gameplay
 
             if (view != null)
             {
-                view.Lift(true);
+                view.Lift(true, _dragEnd);
                 view.BeginDrag(_dragEnd);
             }
 

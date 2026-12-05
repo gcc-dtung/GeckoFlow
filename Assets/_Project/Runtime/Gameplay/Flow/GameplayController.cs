@@ -56,6 +56,8 @@ namespace GeckoGo.Features.Gameplay
         private const float EatPitchMin = 0.95f;
         private const float EatPitchMax = 1.25f;
         private const float ExitComboWindow = 2.5f;
+        private const float ExitComboPitchStep = 0.06f;
+        private const int ExitComboPitchMaxSteps = 8;
         private const int PraiseTierCount = 5;
         private const float WinSlowMoScale = 0.3f;
         private const float WinSlowMoDrop = 0.06f;
@@ -1006,6 +1008,12 @@ namespace GeckoGo.Features.Gameplay
             return (Vector2)_camera.WorldToScreenPoint(boardView.CellToWorld(cell, 0.55f));
         }
 
+        /// <summary>Hệ số cao độ âm chui lỗ theo chuỗi combo: ngoài combo = 1, từ con thứ 2 tăng 0,06 mỗi bậc (tối đa 8 bậc).</summary>
+        public static float ComputeExitComboPitch(int combo)
+        {
+            return combo >= 2 ? 1f + (ExitComboPitchStep * Mathf.Min(combo - 1, ExitComboPitchMaxSteps)) : 1f;
+        }
+
         private void HandleBoardGeckoExited(ExitInfo info)
         {
             if (_tray == null)
@@ -1019,7 +1027,16 @@ namespace GeckoGo.Features.Gameplay
                 Praised?.Invoke(FeelCurves.PraiseTier(combo, PraiseTierCount) - 1, HoleScreenPoint(info.HoleCell));
             }
 
-            // Tiếng chui lỗ phát theo từng đốt trong GeckoView.PlayDivePops (chuỗi "bụp" cao dần như Gecko Out).
+            // Tiếng chui lỗ phát theo từng đốt trong GeckoView.PlayDivePops (chuỗi "bụp" cao dần như Gecko Out),
+            // nhân thêm hệ số cao độ khi đang trong chuỗi combo (n ≥ 2).
+            if (boardView != null)
+            {
+                GeckoView exitingView = boardView.GetGeckoView(info.GeckoId);
+                if (exitingView != null)
+                {
+                    exitingView.SetExitComboPitch(ComputeExitComboPitch(combo));
+                }
+            }
             float launchDelay = 0f;
             float speedScale = _speedMultiplier > 0.01f ? _speedMultiplier : 1f;
             float cometDuration = 0.24f / speedScale;
