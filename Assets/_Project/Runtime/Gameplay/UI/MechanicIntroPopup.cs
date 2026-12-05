@@ -12,20 +12,19 @@ namespace GeckoGo.Features.Gameplay
     /// <summary>
     /// Popup giới thiệu cơ chế mới (kế thừa <see cref="PopupView"/>, dùng prefab PawShika):
     /// giữ logic nhiều trang theo <see cref="MechanicInfoDatabase"/> (tối đa 2 trang / màn), hiển thị tiêu đề,
-    /// câu luật (<c>messageText</c>), ảnh minh họa (<c>picture</c>, ẩn khi trống) và nút <c>okButton</c> ("Tiếp" / "Chơi").
+    /// câu luật (<c>messageText</c>), ảnh minh họa (<c>picture</c>, ẩn khi trống) và nút <c>okButton</c> luôn ghi "OK".
     /// Mở trong ván thì tạm dừng, đóng trang cuối thì chơi tiếp.
     /// </summary>
     public class MechanicIntroPopup : PopupView
     {
-        private const string NextButtonLabel = "Tiếp";
-        private const string PlayButtonLabel = "Chơi";
+        private const string OkButtonLabel = "OK";
         private const float PageBounceDuration = 0.22f;
 
         [SerializeField] private TMP_Text titleText;
         [SerializeField] private TMP_Text messageText;
         [SerializeField] private Image picture;
         [SerializeField] private Button okButton;
-        [Tooltip("Tùy chọn: nhãn chữ trên nút okButton (nếu có sẽ tự đổi Tiếp / Chơi)")]
+        [Tooltip("Tùy chọn: nhãn chữ trên nút okButton (luôn ghi OK)")]
         [SerializeField] private TMP_Text okLabel;
 
         private readonly List<MechanicInfo> _pages = new List<MechanicInfo>();
@@ -184,8 +183,7 @@ namespace GeckoGo.Features.Gameplay
 
             if (okLabel != null)
             {
-                bool isLast = _pageIndex >= _pages.Count - 1;
-                okLabel.SetText(isLast ? PlayButtonLabel : NextButtonLabel);
+                okLabel.SetText(OkButtonLabel);
             }
 
             if (animate && panel != null)

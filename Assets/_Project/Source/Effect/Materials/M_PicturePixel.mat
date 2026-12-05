@@ -31,17 +31,17 @@ Material:
     m_Ints: []
     m_Floats:
     - _BottomAO: 0
-    - _ColorDepth: 1.05
+    - _ColorDepth: 1
     - _GeckoFace: 0
     - _Gloss: 72
     - _GridSeamStrength: 0
     - _GridSeamWidth: 0.055
     - _RimPower: 3
     - _RingBands: 0
-    - _Saturation: 1.14
+    - _Saturation: 1
     - _ShowFace: 0
-    - _SideShade: 0.62
-    - _TopBrightness: 1.06
+    - _SideShade: 1
+    - _TopBrightness: 1
     - _TopSheen: 0
     - _ToyShadowStrength: 0
     - _UseVertexColor: 1

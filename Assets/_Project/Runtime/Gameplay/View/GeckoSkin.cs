@@ -47,6 +47,7 @@ namespace GeckoGo.Features.Gameplay
 
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         private static readonly int ShadowTintId = Shader.PropertyToID("_ShadowTint");
+        private static readonly int HighlightTintId = Shader.PropertyToID("_HighlightTint");
         private static readonly int NestedColorId = Shader.PropertyToID("_NestedColor");
         private static readonly int NestedColor2Id = Shader.PropertyToID("_NestedColor2");
         private static readonly int RevealId = Shader.PropertyToID("_Reveal");
@@ -2346,6 +2347,7 @@ namespace GeckoGo.Features.Gameplay
             _propertyBlock.SetColor(BaseColorId, color);
             _propertyBlock.SetFloat(UseVertexColorId, useVertexColor ? 1f : 0f);
             _propertyBlock.SetColor(ShadowTintId, useVertexColor ? Color.clear : ShadowTintFor(color));
+            _propertyBlock.SetColor(HighlightTintId, useVertexColor ? Color.clear : HighlightTintFor(color));
             _propertyBlock.SetColor(NestedColorId, _nestedColor);
             _propertyBlock.SetColor(NestedColor2Id, _nestedColor2);
             _propertyBlock.SetFloat(RevealId, _reveal);
@@ -2354,10 +2356,15 @@ namespace GeckoGo.Features.Gameplay
             bodyRenderer.SetPropertyBlock(_propertyBlock);
         }
 
-        // Màu thuộc bảng Shooter thì vùng tối dùng Shooter Shadow; màu khác (đóng băng, nhiều màu) giữ cách tối cũ.
+        // Màu thuộc bảng (mặt trên) thì vùng tối dùng Viền tối, ánh bóng dùng Vạch sáng; màu khác (đóng băng, nhiều màu) giữ cách cũ.
         private static Color ShadowTintFor(Color color)
         {
-            return ColorBlastPalette.TryGetShooterShadow(color, out Color shadow) ? new Color(shadow.r, shadow.g, shadow.b, 1f) : Color.clear;
+            return ColorBlastPalette.TryGetTopTones(color, out ColorBlastPalette.Entry e) ? new Color(e.Edge.r, e.Edge.g, e.Edge.b, 1f) : Color.clear;
+        }
+
+        private static Color HighlightTintFor(Color color)
+        {
+            return ColorBlastPalette.TryGetTopTones(color, out ColorBlastPalette.Entry e) ? new Color(e.Highlight.r, e.Highlight.g, e.Highlight.b, 1f) : Color.clear;
         }
 
         private void ApplyColor(Renderer target, Color color)
@@ -2377,6 +2384,7 @@ namespace GeckoGo.Features.Gameplay
             _propertyBlock.SetColor(BaseColorId, isArrow ? Color.Lerp(color, Color.white, _mysteryAmount) : color);
             _propertyBlock.SetFloat(MysteryAmountId, isArrow ? 0f : _mysteryAmount);
             _propertyBlock.SetColor(ShadowTintId, isArrow ? Color.clear : ShadowTintFor(color));
+            _propertyBlock.SetColor(HighlightTintId, isArrow ? Color.clear : HighlightTintFor(color));
             _propertyBlock.SetFloat(MysteryCellSizeId, Mathf.Max(_cellSize, 0.0001f));
             target.SetPropertyBlock(_propertyBlock);
         }

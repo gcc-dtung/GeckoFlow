@@ -21,19 +21,23 @@ namespace GeckoGo.Features.Gameplay
         private const string LogTag = "TutorialUIBuilder";
         private const string HudCanvasName = "Canvas_HUD";
         private const string PopupCanvasName = "Canvas_Popup";
+        private const string DimMaterialPath = "Assets/_Project/Source/Effect/Materials/M_TutorialDim.mat";
+        private const string DimShaderName = "GeckoGo/UI/TutorialDim";
 
-        private static readonly Color TapHintColor = new Color32(0xC7, 0xE2, 0xFF, 0xFF);
+        private static readonly Color BubbleTextColor = new Color32(0x2B, 0x3A, 0x8C, 0xFF);
 
         private readonly struct TutorialSprites
         {
-            public readonly Sprite FrameBlueDark;
-            public readonly Sprite ButtonOrange;
+            public readonly Sprite BubblePill;
+            public readonly Sprite AvatarRing;
+            public readonly Sprite TutorialAvatar;
             public readonly Sprite HandSprite;
 
-            public TutorialSprites(Sprite frameBlueDark, Sprite buttonOrange, Sprite handSprite)
+            public TutorialSprites(Sprite bubblePill, Sprite avatarRing, Sprite tutorialAvatar, Sprite handSprite)
             {
-                FrameBlueDark = frameBlueDark;
-                ButtonOrange = buttonOrange;
+                BubblePill = bubblePill;
+                AvatarRing = avatarRing;
+                TutorialAvatar = tutorialAvatar;
                 HandSprite = handSprite;
             }
         }
@@ -72,14 +76,20 @@ namespace GeckoGo.Features.Gameplay
             }
 
             TutorialSprites sprites = LoadSprites();
+            Material dimMaterial = EnsureDimMaterial();
             UIBuildKit.UiTextAssets textAssets = UIBuildKit.PrepareTextAssets("TutorialUI");
+            ToastView toastView = hudCanvas.GetComponentInChildren<ToastView>(true);
 
             Undo.IncrementCurrentGroup();
             int undoGroup = Undo.GetCurrentGroup();
             Undo.SetCurrentGroupName("Build Tutorial UI");
 
-            TutorialView tutorialView = BuildTutorialView(hudCanvas, sprites, textAssets);
+            TutorialView tutorialView = BuildTutorialView(hudCanvas, sprites, dimMaterial, textAssets);
             TutorialHand tutorialHand = BuildTutorialHand(hudCanvas, sprites);
+
+            // Đảm bảo TutorialView rồi TutorialHand là 2 con cuối của Canvas_HUD để bàn tay nằm trên nền tối.
+            tutorialView.transform.SetAsLastSibling();
+            tutorialHand.transform.SetAsLastSibling();
 
             RectTransform popupsRoot = UIBuildKit.EnsurePopupsRoot(popupCanvas);
             MechanicIntroPopup mechanicPopup = UIBuildKit.EnsurePopupPrefab<MechanicIntroPopup>(
@@ -87,7 +97,7 @@ namespace GeckoGo.Features.Gameplay
                 "MechanicIntroPopup",
                 LogTag);
 
-            AttachGameplayIntroComponents(gameplay.gameObject, mechanicPopup, tutorialView, tutorialHand);
+            AttachGameplayIntroComponents(gameplay.gameObject, mechanicPopup, tutorialView, tutorialHand, toastView);
 
             UIAutoSetup.SetupIn(activeScene);
 
@@ -103,16 +113,49 @@ namespace GeckoGo.Features.Gameplay
 
         private static TutorialSprites LoadSprites()
         {
-            Sprite handSprite = AssetDatabase.LoadAssetAtPath<Sprite>(UIBuildKit.GameplaySpriteFolder + "UI_Hand.png");
+            Sprite tutorialAvatar = AssetDatabase.LoadAssetAtPath<Sprite>(
+                UIBuildKit.GameplaySpriteFolder + "UI_TutorialAvatar.png");
+            Sprite handSprite = AssetDatabase.LoadAssetAtPath<Sprite>(
+                UIBuildKit.GameplaySpriteFolder + "UI_Hand.png");
+
             return new TutorialSprites(
-                frameBlueDark: UIBuildKit.LoadGameplaySprite("UI_FrameBlueDark.png", LogTag),
-                buttonOrange: UIBuildKit.LoadGameplaySprite("UI_ButtonOrange.png", LogTag),
+                bubblePill: UIBuildKit.LoadGameplaySprite("UI_BubblePill.png", LogTag),
+                avatarRing: UIBuildKit.LoadGameplaySprite("UI_AvatarRing.png", LogTag),
+                tutorialAvatar: tutorialAvatar,
                 handSprite: handSprite);
+        }
+
+        private static Material EnsureDimMaterial()
+        {
+            Shader shader = Shader.Find(DimShaderName);
+            if (shader == null)
+            {
+                Debug.LogWarning($"[{LogTag}] Không tìm thấy shader '{DimShaderName}'.");
+            }
+
+            Material mat = AssetDatabase.LoadAssetAtPath<Material>(DimMaterialPath);
+            if (mat == null)
+            {
+                mat = new Material(shader != null ? shader : Shader.Find("UI/Default"))
+                {
+                    name = "M_TutorialDim"
+                };
+                AssetDatabase.CreateAsset(mat, DimMaterialPath);
+                AssetDatabase.SaveAssets();
+            }
+            else if (shader != null && mat.shader != shader)
+            {
+                mat.shader = shader;
+                EditorUtility.SetDirty(mat);
+            }
+
+            return mat;
         }
 
         private static TutorialView BuildTutorialView(
             Transform hudCanvas,
             TutorialSprites sprites,
+            Material dimMaterial,
             UIBuildKit.UiTextAssets textAssets)
         {
             RectTransform root = UIBuildKit.RecreateChild(hudCanvas, "TutorialView");
@@ -123,20 +166,17 @@ namespace GeckoGo.Features.Gameplay
             group.interactable = true;
             group.blocksRaycasts = true;
 
-            // Lớp bắt chạm toàn màn hình (chỉ bật trong bước info có duration = 0), đặt dưới nút Bỏ qua.
-            RectTransform tapRect = EditorChildren.Rect(root, "TapCatcher");
-            UIBuildKit.StretchFull(tapRect);
-            Image tapImg = EditorChildren.On<Image>(tapRect.gameObject);
-            tapImg.sprite = null;
-            tapImg.color = new Color(0f, 0f, 0f, 0f);
-            tapImg.raycastTarget = true;
-            Button tapButton = UIBuildKit.ConfigureButton(tapRect.gameObject, tapImg);
-            tapButton.transition = Selectable.Transition.None;
-            ButtonPress tapPress = EditorChildren.On<ButtonPress>(tapRect.gameObject);
-            tapPress.enabled = false;
-            tapRect.gameObject.SetActive(false);
+            // Nền tối spotlight phủ toàn màn (ngoài SafeArea), là con đầu tiên và chặn chạm nút HUD / booster.
+            RectTransform dimRect = EditorChildren.Rect(root, "Dim");
+            UIBuildKit.StretchFull(dimRect);
+            Image dimImage = EditorChildren.On<Image>(dimRect.gameObject);
+            dimImage.sprite = null;
+            dimImage.color = new Color(0f, 0f, 0f, 0f);
+            dimImage.material = dimMaterial;
+            dimImage.raycastTarget = true;
+            dimRect.SetAsFirstSibling();
 
-            // SafeArea chứa bảng câu hướng dẫn và nút Bỏ qua.
+            // SafeArea chứa bong bóng hướng dẫn ở đáy bảng.
             RectTransform safeRect = EditorChildren.Rect(root, "SafeArea");
             UIBuildKit.StretchFull(safeRect);
             SafeAreaZone safeArea = EditorChildren.On<SafeAreaZone>(safeRect.gameObject);
@@ -147,81 +187,86 @@ namespace GeckoGo.Features.Gameplay
             UIBuildKit.SetBool(safeSo, "right", true);
             safeSo.ApplyModifiedProperties();
 
-            // Khung câu hướng dẫn đặt giữa vùng tranh / khay và bảng (raycastTarget = false để không chắn kéo thả).
+            // Bong bóng chữ có hình đại diện tròn bên trái (raycastTarget = false để không chắn kéo thả).
             RectTransform messageBox = EditorChildren.Rect(safeRect, "MessageBox");
-            messageBox.anchorMin = new Vector2(0.5f, 0.1f); // Dưới bảng (màn tutorial bảng nhỏ): không che khay / tranh.
-            messageBox.anchorMax = new Vector2(0.5f, 0.1f);
+            messageBox.anchorMin = new Vector2(0.5f, 0.165f);
+            messageBox.anchorMax = new Vector2(0.5f, 0.165f);
             messageBox.pivot = new Vector2(0.5f, 0.5f);
             messageBox.anchoredPosition = Vector2.zero;
-            messageBox.sizeDelta = new Vector2(920f, 168f);
+            messageBox.sizeDelta = new Vector2(600f, 84f);
 
             Image boxBg = EditorChildren.On<Image>(messageBox.gameObject);
             UIBuildKit.ApplySlicedImage(
                 boxBg,
-                sprites.FrameBlueDark,
-                ppuMultiplier: 2.2f,
+                sprites.BubblePill,
+                ppuMultiplier: 1f,
                 UIBuildKit.FallbackPillColor,
                 raycastTarget: false);
 
+            RectTransform avatarRect = EditorChildren.Rect(messageBox, "Avatar");
+            avatarRect.anchorMin = new Vector2(0f, 0.5f);
+            avatarRect.anchorMax = new Vector2(0f, 0.5f);
+            avatarRect.pivot = new Vector2(0.5f, 0.5f);
+            avatarRect.anchoredPosition = new Vector2(-20f, 0f);
+            avatarRect.sizeDelta = new Vector2(112f, 112f);
+            avatarRect.localScale = Vector3.one;
+
+            Image avatarImage = EditorChildren.On<Image>(avatarRect.gameObject);
+            avatarImage.sprite = sprites.AvatarRing;
+            avatarImage.type = Image.Type.Simple;
+            avatarImage.preserveAspect = true;
+            avatarImage.color = Color.white;
+            avatarImage.raycastTarget = false;
+
+            RectTransform faceRect = EditorChildren.Rect(avatarRect, "Face");
+            faceRect.anchorMin = new Vector2(0.5f, 0.5f);
+            faceRect.anchorMax = new Vector2(0.5f, 0.5f);
+            faceRect.pivot = new Vector2(0.5f, 0.5f);
+            faceRect.anchoredPosition = Vector2.zero;
+            faceRect.sizeDelta = new Vector2(84f, 84f);
+            faceRect.localScale = Vector3.one;
+
+            Image faceImage = EditorChildren.On<Image>(faceRect.gameObject);
+            faceImage.sprite = sprites.TutorialAvatar;
+            faceImage.type = Image.Type.Simple;
+            faceImage.preserveAspect = true;
+            faceImage.color = Color.white;
+            faceImage.raycastTarget = false;
+            faceRect.gameObject.SetActive(sprites.TutorialAvatar != null);
+
+            // Chữ xanh đậm không viền, căn trái giữa, chừa chỗ cho avatar bên trái.
+            Material plainMaterial = textAssets.Font != null ? textAssets.Font.material : null;
             TextMeshProUGUI messageText = UIBuildKit.CreateText(
                 messageBox,
                 "MessageText",
-                "Kéo tắc kè vào lỗ cùng màu!",
-                fontSize: 36f,
-                Color.white,
-                TextAlignmentOptions.Center,
+                "Kéo tắc kè vào lỗ cùng màu",
+                fontSize: 30f,
+                BubbleTextColor,
+                TextAlignmentOptions.MidlineLeft,
                 textAssets.Font,
-                textAssets.BodyMaterial);
+                plainMaterial);
+            messageText.enableAutoSizing = true;
+            messageText.fontSizeMin = 22f;
+            messageText.fontSizeMax = 30f;
             messageText.enableWordWrapping = true;
+
             RectTransform msgRect = messageText.rectTransform;
             msgRect.anchorMin = Vector2.zero;
             msgRect.anchorMax = Vector2.one;
             msgRect.pivot = new Vector2(0.5f, 0.5f);
-            msgRect.offsetMin = new Vector2(32f, 34f);
-            msgRect.offsetMax = new Vector2(-32f, -14f);
-
-            TextMeshProUGUI tapHintText = UIBuildKit.CreateText(
-                messageBox,
-                "TapHintText",
-                "Chạm màn hình để tiếp tục",
-                fontSize: 24f,
-                TapHintColor,
-                TextAlignmentOptions.Center,
-                textAssets.Font,
-                textAssets.BodyMaterial);
-            RectTransform hintRect = tapHintText.rectTransform;
-            hintRect.anchorMin = new Vector2(0f, 0f);
-            hintRect.anchorMax = new Vector2(1f, 0f);
-            hintRect.pivot = new Vector2(0.5f, 0f);
-            hintRect.anchoredPosition = new Vector2(0f, 8f);
-            hintRect.sizeDelta = new Vector2(-40f, 34f);
-            tapHintText.gameObject.SetActive(false);
-
-            // Nút "Bỏ qua" ở góc trên bên phải (ngay dưới thanh HUD 124 px để không đè lên ProgressPill).
-            Button skipButton = UIBuildKit.CreateSlicedButton(
-                safeRect,
-                "SkipButton",
-                "Bỏ qua",
-                sprites.ButtonOrange,
-                ppuMultiplier: 2.2f,
-                fontSize: 32f,
-                textAssets,
-                out _);
-            RectTransform skipRect = (RectTransform)skipButton.transform;
-            skipRect.anchorMin = new Vector2(1f, 1f);
-            skipRect.anchorMax = new Vector2(1f, 1f);
-            skipRect.pivot = new Vector2(1f, 1f);
-            skipRect.anchoredPosition = new Vector2(-24f, -138f);
-            skipRect.sizeDelta = new Vector2(216f, 78f);
+            msgRect.offsetMin = new Vector2(100f, 8f);
+            msgRect.offsetMax = new Vector2(-24f, -8f);
 
             TutorialView view = EditorChildren.On<TutorialView>(root.gameObject);
             SerializedObject so = new SerializedObject(view);
             UIBuildKit.SetObject(so, "group", group, LogTag);
+            UIBuildKit.SetObject(so, "dim", dimImage, LogTag);
+            UIBuildKit.SetObject(so, "avatar", avatarImage, LogTag);
             UIBuildKit.SetObject(so, "messageBox", messageBox, LogTag);
             UIBuildKit.SetObject(so, "messageText", messageText, LogTag);
-            UIBuildKit.SetObject(so, "skipButton", skipButton, LogTag);
-            UIBuildKit.SetObject(so, "tapCatcher", tapButton, LogTag);
-            UIBuildKit.SetObject(so, "tapHintText", tapHintText, LogTag);
+            UIBuildKit.SetObject(so, "skipButton", null, LogTag);
+            UIBuildKit.SetObject(so, "tapCatcher", null, LogTag);
+            UIBuildKit.SetObject(so, "tapHintText", null, LogTag);
             so.ApplyModifiedProperties();
             EditorUtility.SetDirty(view);
 
@@ -267,7 +312,8 @@ namespace GeckoGo.Features.Gameplay
             GameObject gameplayObject,
             MechanicIntroPopup mechanicPopup,
             TutorialView tutorialView,
-            TutorialHand tutorialHand)
+            TutorialHand tutorialHand,
+            ToastView toastView)
         {
             LevelIntroSequencer sequencer = EditorChildren.On<LevelIntroSequencer>(gameplayObject);
             EditorUtility.SetDirty(sequencer);
@@ -282,6 +328,7 @@ namespace GeckoGo.Features.Gameplay
             SerializedObject tutSo = new SerializedObject(levelTutorial);
             UIBuildKit.SetObject(tutSo, "view", tutorialView, LogTag);
             UIBuildKit.SetObject(tutSo, "hand", tutorialHand, LogTag);
+            UIBuildKit.SetObject(tutSo, "toast", toastView, LogTag);
             tutSo.ApplyModifiedProperties();
             EditorUtility.SetDirty(levelTutorial);
         }

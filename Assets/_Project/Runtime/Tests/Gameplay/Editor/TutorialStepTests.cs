@@ -1,12 +1,13 @@
 using System.Collections.Generic;
 using NUnit.Framework;
+using UnityEngine;
 
 namespace GeckoGo.Features.Gameplay.Tests
 {
     /// <summary>
     /// EditMode: kiểm thử dữ liệu bước tutorial (<see cref="TutorialStepData"/>), JSON round-trip trên <see cref="LevelData"/>,
-    /// kiểm tra hợp lệ trong <see cref="LevelValidator.CheckStructure"/>, bộ lọc kéo của <see cref="DragController"/>
-    /// và tìm đường ngắn nhất của <see cref="DragPathfinder.TryFindPath"/>.
+    /// kiểm tra hợp lệ trong <see cref="LevelValidator.CheckStructure"/>, bộ lọc kéo của <see cref="DragController"/>,
+    /// tìm đường ngắn nhất của <see cref="DragPathfinder.TryFindPath"/> và tính khung spotlight của <see cref="LevelTutorial"/>.
     /// </summary>
     public class TutorialStepTests
     {
@@ -198,6 +199,92 @@ namespace GeckoGo.Features.Gameplay.Tests
             Assert.AreEqual(hole.Cell, path[path.Count - 1]);
             // Đường ngắn nhất từ (2,0) tới (0,2) vòng qua (0,0)-(0,1) dài 4 bước = 5 ô.
             Assert.AreEqual(5, path.Count);
+        }
+
+        [Test]
+        public void LevelTutorial_ComputeCellsScreenRect_BaoCacOVaNoiDungPhanLe()
+        {
+            // Giả lập phép chiếu lưới đều: mỗi ô 80 px, gốc (0,0) tại (100, 500), hàng tăng đi xuống (-Y).
+            const float cellPx = 80f;
+            System.Func<Cell, Vector2> project = cell => new Vector2(100f + (cell.C * cellPx), 500f - (cell.R * cellPx));
+
+            // Tắc kè chữ L chiếm 3 ô: (1,1), (1,2), (2,2).
+            List<Cell> cells = new List<Cell>
+            {
+                new Cell(1, 1),
+                new Cell(1, 2),
+                new Cell(2, 2)
+            };
+
+            Rect rect = LevelTutorial.ComputeCellsScreenRect(cells, project, paddingCells: 0.25f);
+
+            // Tâm X: 180..260, tâm Y: 340..420; nửa ô (40) + nới 0,25 ô (20) = 60 px mỗi bên.
+            Assert.AreEqual(120f, rect.xMin, 1e-3f);
+            Assert.AreEqual(320f, rect.xMax, 1e-3f);
+            Assert.AreEqual(280f, rect.yMin, 1e-3f);
+            Assert.AreEqual(480f, rect.yMax, 1e-3f);
+            Assert.AreEqual(200f, rect.width, 1e-3f);
+            Assert.AreEqual(200f, rect.height, 1e-3f);
+        }
+
+        [Test]
+        public void LevelTutorial_ComputeDragSpotlights_TaoKhungTacKeVaLoDich()
+        {
+            const float cellPx = 100f;
+            System.Func<Cell, Vector2> project = cell => new Vector2(cell.C * cellPx, -cell.R * cellPx);
+
+            List<Cell> geckoCells = new List<Cell>
+            {
+                new Cell(3, 2),
+                new Cell(4, 2)
+            };
+            Cell holeCell = new Cell(4, 4);
+            List<Rect> output = new List<Rect>();
+
+            LevelTutorial.ComputeDragSpotlights(geckoCells, hasTargetHole: true, holeCell, project, output);
+
+            Assert.AreEqual(2, output.Count);
+
+            // Tắc kè dọc 2 ô: rộng 1 + 0,5 = 1,5 ô (150 px), cao 2 + 0,5 = 2,5 ô (250 px).
+            Assert.AreEqual(150f, output[0].width, 1e-3f);
+            Assert.AreEqual(250f, output[0].height, 1e-3f);
+
+            // Lỗ 1 ô tại (4,4) -> tâm (400, -400), rộng / cao = 1,5 ô (150 px).
+            Assert.AreEqual(325f, output[1].xMin, 1e-3f);
+            Assert.AreEqual(475f, output[1].xMax, 1e-3f);
+            Assert.AreEqual(-475f, output[1].yMin, 1e-3f);
+            Assert.AreEqual(-325f, output[1].yMax, 1e-3f);
+
+            // Không có lỗ đích -> chỉ trả về 1 khung tắc kè và xóa kết quả cũ.
+            LevelTutorial.ComputeDragSpotlights(geckoCells, hasTargetHole: false, default, project, output);
+            Assert.AreEqual(1, output.Count);
+        }
+
+        [Test]
+        public void LevelTutorial_ComputePictureScreenRect_BaoKhungTranhVaNoiNuaO()
+        {
+            const float cellPx = 40f;
+            System.Func<Cell, Vector2> project = cell => new Vector2(50f + (cell.C * cellPx), 800f - (cell.R * cellPx));
+
+            Rect rect = LevelTutorial.ComputePictureScreenRect(height: 10, width: 15, project, paddingCells: 0.5f);
+
+            // Tâm cột 0..14 -> X: 50..610; tâm hàng 0..9 -> Y: 440..800; nửa ô (20) + nới nửa ô (20) = 40 px mỗi bên.
+            Assert.AreEqual(10f, rect.xMin, 1e-3f);
+            Assert.AreEqual(650f, rect.xMax, 1e-3f);
+            Assert.AreEqual(400f, rect.yMin, 1e-3f);
+            Assert.AreEqual(840f, rect.yMax, 1e-3f);
+        }
+
+        [Test]
+        public void LevelTutorial_ComputeCellsScreenRect_DauVaoRongTraVeRectZero()
+        {
+            System.Func<Cell, Vector2> project = cell => new Vector2(cell.C * 50f, cell.R * 50f);
+
+            Assert.AreEqual(Rect.zero, LevelTutorial.ComputeCellsScreenRect(null, project));
+            Assert.AreEqual(Rect.zero, LevelTutorial.ComputeCellsScreenRect(new List<Cell>(), project));
+            Assert.AreEqual(Rect.zero, LevelTutorial.ComputeCellsScreenRect(new[] { new Cell(0, 0) }, null));
+            Assert.AreEqual(Rect.zero, LevelTutorial.ComputeSingleCellScreenRect(new Cell(0, 0), null));
+            Assert.AreEqual(Rect.zero, LevelTutorial.ComputePictureScreenRect(0, 5, project));
         }
 
         private static PictureData CreateValidPicture()

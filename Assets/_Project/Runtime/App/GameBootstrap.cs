@@ -55,6 +55,9 @@ namespace GeckoGo.Game
         [Header("Economy")]
         [SerializeField] private CoinHUD[] coinHuds;
 
+        [Header("Shop")]
+        [SerializeField] private ShopPanel shopPanel;
+
         private WinCoinReward _winCoinReward;
 
         public GameServices Services { get; private set; }
@@ -133,7 +136,7 @@ namespace GeckoGo.Game
             }
 
             Require(mechanicIntro)?.Init(save, config.mechanicInfos);
-            Require(levelTutorial)?.Init(save, gameplay);
+            Require(levelTutorial)?.Init(save, gameplay, mainCamera);
             Require(introSequencer)?.Init(gameplay, new ILevelIntro[] { mechanicIntro, levelTutorial });
 
             if (noticePopup != null)
@@ -157,6 +160,8 @@ namespace GeckoGo.Game
                     }
                 }
             }
+
+            Require(shopPanel)?.Init(shop, config.shop);
 
 #if !DISABLE_CHEATS
             Cheats.Install(s, this);

@@ -8,22 +8,15 @@
         {
             "kind": "drag",
             "gecko": 3,
-            "message": "Kéo tắc kè vào lỗ cùng màu để đưa lên khay",
+            "message": "Kéo tắc kè vào lỗ cùng màu",
             "highlightColor": "",
             "duration": 0.0
         },
         {
-            "kind": "info",
+            "kind": "wait_eat",
             "gecko": 0,
-            "message": "Tắc kè sẽ bò lên ăn các ô cùng màu đang lộ ở đáy tranh!",
+            "message": "Tắc kè cùng màu bò lên ăn tranh!",
             "highlightColor": "Y",
-            "duration": 3.0
-        },
-        {
-            "kind": "drag",
-            "gecko": 2,
-            "message": "Tiếp tục đưa con tiếp theo vào lỗ cùng màu",
-            "highlightColor": "",
             "duration": 0.0
         }
     ],

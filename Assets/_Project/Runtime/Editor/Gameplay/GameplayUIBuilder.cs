@@ -24,6 +24,17 @@ namespace GeckoGo.Features.Gameplay
         private const string PopupCanvasName = "Canvas_Popup";
 
         private const string SpriteFolder = "Assets/_Project/Source/Art/UI/Gameplay/";
+        private const string PraiseSpriteFolder = "Assets/_Project/Source/Art/UI/Gameplay/Praise/";
+        private static readonly string[] PraiseSpriteFileNames =
+        {
+            "Nice.png",
+            "Like.png",
+            "Great.png",
+            "Wow.png",
+            "Beauty.png",
+            "Amazing.png",
+            "Perfect.png"
+        };
         private const string SettingsButtonPrefabPath = "Assets/_Project/Prefabs/UI/Menu/UI/Widgets/SettingsButton.prefab";
         private const string FallbackSettingsButtonBgPath = "Assets/_Project/Source/Art/UI/Menu/UI/Common/Frames_Borders/khung_setting_4.png";
         private const string LevelPillSpritePath = "Assets/_Project/Source/Art/UI/Menu/UI/Common/Frames_Borders/khung_pill_kem.png";
@@ -42,6 +53,8 @@ namespace GeckoGo.Features.Gameplay
 
         private static readonly Color TextOutlineColor = new Color32(0x0D, 0x1B, 0x4C, 0xCC);
         private static readonly Color TextUnderlayColor = new Color(0.04f, 0.08f, 0.24f, 0.55f);
+        private static readonly Color ToastTextColor = new Color32(0x2B, 0x3A, 0x8C, 0xFF);
+        private static readonly Color PraiseSparkleGoldColor = new Color32(0xFF, 0xE0, 0x66, 0xFF);
 
         private const float HudHeight = 124f;
         private const float HudSidePadding = 24f;
@@ -57,7 +70,11 @@ namespace GeckoGo.Features.Gameplay
         private const float ProgressBarGap = 10f;
         private const float ProgressFillInset = 3f;
         private const float ProgressTextFontSize = 24f;
-        private const float ToastPillPpuMultiplier = 2.5f;
+        private const float ToastPillPpuMultiplier = 1f;
+        private const float PraiseBadgeWidth = 340f;
+        private const float PraiseBadgeAspect = 64f / 308f;
+        private const int PraiseSparkleCount = 6;
+        private const float PraiseSparkleDefaultSize = 54f;
 
         private readonly struct UiSprites
         {
@@ -158,6 +175,8 @@ namespace GeckoGo.Features.Gameplay
             UIBuildKit.EnsurePopupPrefab<QuitLevelPopup>(popupsRoot, "QuitLevelPopup", LogTag);
 
             GameplayUI gameplayUI = BuildGameplayUIRoot(hudCanvas, hud, toast, winPopup, trayFullPopup, losePopup);
+            PraisePopView praisePop = BuildPraisePop(hudCanvas);
+            BindPraisePop(toast, gameplayUI, praisePop);
 
             UIAutoSetup.SetupIn(activeScene);
 
@@ -165,7 +184,150 @@ namespace GeckoGo.Features.Gameplay
             EditorSceneManager.MarkSceneDirty(activeScene);
             Selection.activeGameObject = gameplayUI.gameObject;
 
-            Debug.Log($"[{LogTag}] Đã dựng xong GameplayUI, GameplayHUD, Toast và nối các popup prefab (WinPopup, TrayFullPopup, LosePopup, QuitLevelPopup) trên scene Main.");
+            Debug.Log($"[{LogTag}] Đã dựng xong GameplayUI, GameplayHUD, Toast, PraisePop và nối các popup prefab (WinPopup, TrayFullPopup, LosePopup, QuitLevelPopup) trên scene Main.");
+        }
+
+        /// <summary>
+        /// Dựng riêng <c>PraisePop</c> dưới <c>Canvas_HUD</c> (không dựng lại HUD hay Toast),
+        /// nối vào <see cref="ToastView"/> và <see cref="GameplayUI"/> hiện có rồi lưu scene <c>Main</c>.
+        /// </summary>
+        [MenuItem("Tools/GeckoGo/Gameplay/Build Praise Pop", priority = 103)]
+        public static void BuildPraisePopMenu()
+        {
+            Scene activeScene = SceneManager.GetActiveScene();
+            if (!activeScene.IsValid() || !activeScene.isLoaded
+                || !string.Equals(activeScene.name, RequiredSceneName, StringComparison.Ordinal))
+            {
+                Debug.LogError(
+                    $"[{LogTag}] Hãy mở scene '{RequiredSceneName}' trước khi chạy Build Praise Pop (đang mở: '{activeScene.name}').");
+                return;
+            }
+
+            Transform hudCanvas = FindInScene(activeScene, HudCanvasName);
+            if (hudCanvas == null)
+            {
+                Debug.LogError($"[{LogTag}] Không tìm thấy '{HudCanvasName}' trong scene '{activeScene.name}'.");
+                return;
+            }
+
+            Undo.IncrementCurrentGroup();
+            int undoGroup = Undo.GetCurrentGroup();
+            Undo.SetCurrentGroupName("Build Praise Pop");
+
+            PraisePopView praisePop = BuildPraisePop(hudCanvas);
+            ToastView toast = hudCanvas.GetComponentInChildren<ToastView>(true);
+            GameplayUI gameplayUI = hudCanvas.GetComponentInChildren<GameplayUI>(true);
+            BindPraisePop(toast, gameplayUI, praisePop);
+
+            Undo.CollapseUndoOperations(undoGroup);
+            EditorSceneManager.MarkSceneDirty(activeScene);
+            EditorSceneManager.SaveScene(activeScene);
+            Selection.activeGameObject = praisePop.gameObject;
+
+            Debug.Log($"[{LogTag}] Đã dựng xong PraisePop dưới {HudCanvasName} và nối vào ToastView / GameplayUI trên scene {RequiredSceneName}.");
+        }
+
+        /// <summary>
+        /// Dựng mới (hoặc dựng lại) object <c>PraisePop</c> là con cuối cùng của <paramref name="hudCanvas"/>
+        /// gồm <c>Sparkles</c> (6 ngôi sao) và <c>Badge</c>, kèm nạp 7 sprite lời khen.
+        /// </summary>
+        public static PraisePopView BuildPraisePop(Transform hudCanvas)
+        {
+            RectTransform root = RecreateChild(hudCanvas, "PraisePop");
+            root.anchorMin = new Vector2(0.5f, 0.525f);
+            root.anchorMax = new Vector2(0.5f, 0.525f);
+            root.pivot = new Vector2(0.5f, 0.5f);
+            root.anchoredPosition = Vector2.zero;
+            root.sizeDelta = new Vector2(600f, 200f);
+            root.localScale = Vector3.one;
+
+            CanvasGroup group = EditorChildren.On<CanvasGroup>(root.gameObject);
+            group.alpha = 0f;
+            group.interactable = false;
+            group.blocksRaycasts = false;
+
+            // Con 1: Nhóm 6 ngôi sao bung từ tâm (sprite procedural gán lúc Awake).
+            RectTransform sparklesRoot = EditorChildren.Rect(root, "Sparkles");
+            CenterRect(sparklesRoot, Vector2.zero);
+            Image[] sparkleImages = new Image[PraiseSparkleCount];
+            for (int i = 0; i < PraiseSparkleCount; i++)
+            {
+                RectTransform spRect = EditorChildren.Rect(sparklesRoot, $"Sparkle_{i}");
+                CenterRect(spRect, new Vector2(PraiseSparkleDefaultSize, PraiseSparkleDefaultSize));
+                spRect.localScale = Vector3.zero;
+
+                Image spImage = EditorChildren.On<Image>(spRect.gameObject);
+                spImage.sprite = null;
+                spImage.type = Image.Type.Simple;
+                spImage.preserveAspect = true;
+                spImage.color = (i % 2 == 0) ? PraiseSparkleGoldColor : Color.white;
+                spImage.raycastTarget = false;
+                sparkleImages[i] = spImage;
+            }
+
+            // Nạp 7 ảnh chữ khen từ Assets/_Project/Source/Art/UI/Gameplay/Praise/.
+            Sprite[] badgeSprites = new Sprite[PraiseSpriteFileNames.Length];
+            Sprite previewSprite = null;
+            for (int i = 0; i < PraiseSpriteFileNames.Length; i++)
+            {
+                Sprite loaded = LoadSpriteAtPath(PraiseSpriteFolder + PraiseSpriteFileNames[i]);
+                badgeSprites[i] = loaded;
+                if (previewSprite == null && loaded != null)
+                {
+                    previewSprite = loaded;
+                }
+            }
+
+            // Con 2: Ảnh chữ khen ở lớp trên cùng, giữ đúng tỉ lệ 308×64.
+            RectTransform badgeRect = EditorChildren.Rect(root, "Badge");
+            CenterRect(badgeRect, new Vector2(PraiseBadgeWidth, PraiseBadgeWidth * PraiseBadgeAspect));
+            Image badgeImage = EditorChildren.On<Image>(badgeRect.gameObject);
+            badgeImage.sprite = previewSprite;
+            badgeImage.type = Image.Type.Simple;
+            badgeImage.preserveAspect = true;
+            badgeImage.color = Color.white;
+            badgeImage.raycastTarget = false;
+
+            PraisePopView praisePop = EditorChildren.On<PraisePopView>(root.gameObject);
+            SerializedObject so = new SerializedObject(praisePop);
+            SetObject(so, "root", root);
+            SetObject(so, "group", group);
+            SetObject(so, "badge", badgeImage);
+            SetObjectArray(so, "sparkles", sparkleImages);
+            SetObjectArray(so, "badgeSprites", badgeSprites);
+            SetFloat(so, "badgeWidth", PraiseBadgeWidth);
+            so.ApplyModifiedProperties();
+            EditorUtility.SetDirty(praisePop);
+
+            root.SetAsLastSibling();
+            return praisePop;
+        }
+
+        private static void BindPraisePop(ToastView toast, GameplayUI gameplayUI, PraisePopView praisePop)
+        {
+            if (toast != null)
+            {
+                SerializedObject toastSo = new SerializedObject(toast);
+                SetObject(toastSo, "praisePop", praisePop);
+                toastSo.ApplyModifiedProperties();
+                EditorUtility.SetDirty(toast);
+            }
+            else
+            {
+                Debug.LogWarning($"[{LogTag}] Không tìm thấy ToastView dưới '{HudCanvasName}' để gán praisePop.");
+            }
+
+            if (gameplayUI != null)
+            {
+                SerializedObject uiSo = new SerializedObject(gameplayUI);
+                SetObject(uiSo, "praisePop", praisePop);
+                uiSo.ApplyModifiedProperties();
+                EditorUtility.SetDirty(gameplayUI);
+            }
+            else
+            {
+                Debug.LogWarning($"[{LogTag}] Không tìm thấy GameplayUI dưới '{HudCanvasName}' để gán praisePop.");
+            }
         }
 
         private static UiSprites LoadUiSprites(GameObject settingsButtonPrefab)
@@ -175,7 +337,7 @@ namespace GeckoGo.Features.Gameplay
                 iconRestart: LoadGameplaySprite("UI_IconRestart.png"),
                 levelPillFrame: LoadSpriteAtPath(LevelPillSpritePath),
                 progressRounded: LoadBuiltinRoundedSprite(),
-                toastFrame: LoadGameplaySprite("UI_FrameBlueDark.png"));
+                toastFrame: LoadGameplaySprite("UI_ToastPill.png"));
         }
 
         private static Sprite ResolveRestartButtonBackground(GameObject settingsButtonPrefab)
@@ -517,11 +679,11 @@ namespace GeckoGo.Features.Gameplay
         private static ToastView BuildToast(Transform hudCanvas, UiSprites sprites, UiTextAssets textAssets)
         {
             RectTransform root = RecreateChild(hudCanvas, "Toast");
-            root.anchorMin = new Vector2(0.5f, 0.35f);
-            root.anchorMax = new Vector2(0.5f, 0.35f);
+            root.anchorMin = new Vector2(0.5f, 0.525f);
+            root.anchorMax = new Vector2(0.5f, 0.525f);
             root.pivot = new Vector2(0.5f, 0.5f);
             root.anchoredPosition = Vector2.zero;
-            root.sizeDelta = new Vector2(720f, 96f);
+            root.sizeDelta = new Vector2(440f, 88f);
 
             Image bg = EditorChildren.On<Image>(root.gameObject);
             ApplySlicedImage(bg, sprites.ToastFrame, ToastPillPpuMultiplier, FallbackPillColor, raycastTarget: false);
@@ -531,22 +693,25 @@ namespace GeckoGo.Features.Gameplay
             group.interactable = false;
             group.blocksRaycasts = false;
 
+            // Dùng material gốc không viền / không bóng của font để chữ xanh đậm nổi gọn trên khung kem.
+            Material plainMaterial = textAssets.Font != null ? textAssets.Font.material : null;
             TextMeshProUGUI messageText = CreateText(
                 root,
                 "Text",
                 string.Empty,
-                fontSize: 38f,
-                Color.white,
+                fontSize: 40f,
+                ToastTextColor,
                 TextAlignmentOptions.Center,
                 textAssets.Font,
-                textAssets.BodyMaterial);
-            StretchWithPadding(messageText.rectTransform, horizontalPadding: 28f, verticalPadding: 12f);
+                plainMaterial);
+            StretchWithPadding(messageText.rectTransform, horizontalPadding: 24f, verticalPadding: 8f);
             messageText.enableWordWrapping = true;
 
             ToastView toast = EditorChildren.On<ToastView>(root.gameObject);
             SerializedObject so = new SerializedObject(toast);
             SetObject(so, "group", group);
             SetObject(so, "text", messageText);
+            SetObject(so, "body", root);
             so.ApplyModifiedProperties();
             EditorUtility.SetDirty(toast);
 
@@ -675,6 +840,16 @@ namespace GeckoGo.Features.Gameplay
             rect.localScale = Vector3.one;
         }
 
+        private static void CenterRect(RectTransform rect, Vector2 sizeDelta)
+        {
+            rect.anchorMin = new Vector2(0.5f, 0.5f);
+            rect.anchorMax = new Vector2(0.5f, 0.5f);
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.anchoredPosition = Vector2.zero;
+            rect.sizeDelta = sizeDelta;
+            rect.localScale = Vector3.one;
+        }
+
         private static Transform FindInScene(Scene scene, string objectName)
         {
             GameObject[] roots = scene.GetRootGameObjects();
@@ -728,6 +903,36 @@ namespace GeckoGo.Features.Gameplay
             if (prop != null)
             {
                 prop.boolValue = value;
+            }
+        }
+
+        private static void SetFloat(SerializedObject so, string propertyName, float value)
+        {
+            SerializedProperty prop = so.FindProperty(propertyName);
+            if (prop != null)
+            {
+                prop.floatValue = value;
+            }
+            else
+            {
+                Debug.LogWarning($"[{LogTag}] Không tìm thấy field '{propertyName}' trên {so.targetObject.GetType().Name}.");
+            }
+        }
+
+        private static void SetObjectArray<T>(SerializedObject so, string propertyName, T[] values) where T : UnityEngine.Object
+        {
+            SerializedProperty prop = so.FindProperty(propertyName);
+            if (prop == null)
+            {
+                Debug.LogWarning($"[{LogTag}] Không tìm thấy mảng '{propertyName}' trên {so.targetObject.GetType().Name}.");
+                return;
+            }
+
+            int length = values != null ? values.Length : 0;
+            prop.arraySize = length;
+            for (int i = 0; i < length; i++)
+            {
+                prop.GetArrayElementAtIndex(i).objectReferenceValue = values[i];
             }
         }
     }

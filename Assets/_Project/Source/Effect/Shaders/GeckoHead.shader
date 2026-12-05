@@ -13,6 +13,7 @@ Shader "GeckoGo/GeckoHead"
         _StepSoftness ("Shadow Step Softness", Range(0.01, 1)) = 0.48
         _ShadowDarken ("Shadow Darken", Range(0, 1)) = 0.24
         [HideInInspector] _ShadowTint ("Shadow Tint", Color) = (0, 0, 0, 0)
+        [HideInInspector] _HighlightTint ("Highlight Tint", Color) = (0, 0, 0, 0)
         _ShadowSaturate ("Shadow Saturate", Range(1, 3)) = 1.24
         _EdgeDarken ("Edge Darken", Range(0, 1)) = 0.07
         _TopHighlight ("Top Highlight", Range(0, 1)) = 0.17
@@ -56,6 +57,7 @@ Shader "GeckoGo/GeckoHead"
                 half _StepSoftness;
                 half _ShadowDarken;
                 half4 _ShadowTint;
+                half4 _HighlightTint;
                 half _ShadowSaturate;
                 half _EdgeDarken;
                 half _TopHighlight;
@@ -106,7 +108,7 @@ Shader "GeckoGo/GeckoHead"
                 half3 albedo = atlas.a > 0.5h ? atlas.rgb : tinted;
                 albedo = lerp(albedo, GeckoMysteryCover(input.positionWS, _MysteryCellSize), _MysteryAmount * step(atlas.a, 0.5h));
                 half3 col = GeckoToonShade(albedo, normalize(input.normalWS), input.positionWS,
-                    _StepPosition, _StepSoftness, _ShadowDarken, _ShadowSaturate, _EdgeDarken, _TopHighlight, _ShadowTint * step(atlas.a, 0.5h));
+                    _StepPosition, _StepSoftness, _ShadowDarken, _ShadowSaturate, _EdgeDarken, _TopHighlight, _ShadowTint * step(atlas.a, 0.5h), _HighlightTint * step(atlas.a, 0.5h));
                 return half4(col, 1.0h);
             }
             ENDHLSL

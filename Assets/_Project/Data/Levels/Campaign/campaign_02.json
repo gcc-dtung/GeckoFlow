@@ -6,25 +6,18 @@
     "traySlots": 4,
     "tutorial": [
         {
-            "kind": "info",
-            "gecko": 0,
-            "message": "Chỉ các ô ở hàng đáy đang sáng mới ăn được trước!",
-            "highlightColor": "Y",
-            "duration": 0.0
-        },
-        {
             "kind": "drag",
             "gecko": 5,
-            "message": "Đưa tắc kè trùng màu đáy tranh vào lỗ trước để mở lớp màu bên trên",
+            "message": "Đưa màu ở đáy tranh vào trước",
             "highlightColor": "",
             "duration": 0.0
         },
         {
-            "kind": "info",
+            "kind": "wait_eat",
             "gecko": 0,
-            "message": "Cẩn thận: đưa quá nhiều màu chưa lộ lên khay sẽ bị đầy 4 ô!",
-            "highlightColor": "",
-            "duration": 3.5
+            "message": "Ăn hết lớp dưới, màu bên trên sẽ lộ ra!",
+            "highlightColor": "Y",
+            "duration": 0.0
         }
     ],
     "board": {

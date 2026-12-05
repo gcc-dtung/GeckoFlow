@@ -155,8 +155,9 @@ namespace GeckoGo.Features.Gameplay
             Rect(level.rectTransform,new Vector2(0.5f,1),new Vector2(0.5f,1),new Vector2(0,-5),new Vector2(270,38));level.fontSize=30;level.color=Color.white;level.transform.SetAsLastSibling();
             var settings=top.Find("SettingsButton") as RectTransform;
             Rect(settings,new Vector2(1,1),new Vector2(1,1),new Vector2(-18,-18),new Vector2(92,92));
-            var settingsImage=settings.GetComponent<Image>();settingsImage.sprite=Sprite("PurpleButton");settingsImage.type=Image.Type.Sliced;settingsImage.color=Color.white;
-            var gear=settings.Find("Gear").GetComponent<Image>();gear.sprite=Sprite("SettingsGear");gear.color=Color.white;
+            // Nút cài đặt dùng chung kiểu nút vuông + bánh răng trắng (ColorBlast) như prefab SettingsButton.
+            var settingsImage=settings.GetComponent<Image>();settingsImage.sprite=AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Project/Source/Art/UI/Settings/ColorBlast/UI_PanelBlue.png");settingsImage.type=Image.Type.Simple;settingsImage.preserveAspect=true;settingsImage.color=Color.white;
+            var gear=settings.Find("Gear").GetComponent<Image>();gear.sprite=AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Project/Source/Art/UI/Settings/ColorBlast/UI_IconGearWhite.png");gear.preserveAspect=true;gear.color=Color.white;
             var restart=top.Find("RestartButton");if(restart!=null)restart.gameObject.SetActive(false);
             var hudSo=new SerializedObject(hud);hudSo.FindProperty("restartButton").objectReferenceValue=null;hudSo.ApplyModifiedPropertiesWithoutUndo();
             var dock=root.Find("BoosterDock") as RectTransform;

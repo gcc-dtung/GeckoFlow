@@ -16,5 +16,8 @@ namespace GeckoGo.Core.Contracts
 
         /// <summary>Hủy thao tác kéo đang dở trên bảng (trước khi mở popup che màn chơi).</summary>
         void CancelDrag();
+
+        /// <summary>Chơi lại màn hiện tại từ đầu (nút Chơi lại trong popup cài đặt).</summary>
+        void Restart();
     }
 }

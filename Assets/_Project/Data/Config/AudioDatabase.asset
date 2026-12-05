@@ -161,8 +161,8 @@ MonoBehaviour:
     cooldown: 0.1
   - id: 29
     clips:
-    - {fileID: 8300000, guid: 091f79c8af3355d46bfdb02f24a679f0, type: 3}
-    volume: 0.9
+    - {fileID: 8300000, guid: ac75036f897e0654fa9b099122e0d08e, type: 3}
+    volume: 1
     pitch: {x: 1, y: 1}
     cooldown: 0.5
   - id: 30

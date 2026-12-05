@@ -19,10 +19,11 @@ namespace GeckoGo.Features.Gameplay
     public class GameplayUI : MonoBehaviour
     {
         private const float ResultPopupDelaySeconds = 0.4f;
-        private static readonly string[] PraiseWords = { "Nice!", "Great!", "Awesome!", "Amazing!" };
+        private static readonly string[] PraiseWords = { "Nice!", "Great!", "Wow!", "Amazing!" };
 
         [SerializeField] private GameplayHUD hud;
         [SerializeField] private ToastView toast;
+        [SerializeField] private PraisePopView praisePop;
         [SerializeField] private WinPopup winPopup;
         [SerializeField] private TrayFullPopup trayFullPopup;
         [SerializeField] private LosePopup losePopup;
@@ -174,8 +175,21 @@ namespace GeckoGo.Features.Gameplay
             // Phản hồi riêng cho từng lý do chặn làm sau – KH-006 trong .docs/KeHoach.md. MessageFor giữ lại để dùng khi đó.
         }
 
-        private void OnPraised(int tier)
+        private void OnPraised(int tier, Vector2? holeScreenPos)
         {
+            if (praisePop != null)
+            {
+                if (holeScreenPos.HasValue)
+                {
+                    praisePop.ShowTierAt(tier, holeScreenPos.Value);
+                }
+                else
+                {
+                    praisePop.ShowTier(tier);
+                }
+                return;
+            }
+
             if (toast == null || PraiseWords.Length == 0)
             {
                 return;

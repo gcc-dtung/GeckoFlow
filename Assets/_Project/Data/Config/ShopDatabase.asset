@@ -18,33 +18,33 @@ MonoBehaviour:
     priceText: "22.000\u0111"
     kind: 0
     coins: 500
-    icon: {fileID: 0}
+    icon: {fileID: 21300000, guid: 5acdba76bde865f4aaa1b630fa6c6141, type: 3}
     bestValue: 0
   - id: coins_m
     title: "G\xF3i Coin V\u1EEBa"
     priceText: "49.000\u0111"
     kind: 0
     coins: 1200
-    icon: {fileID: 0}
+    icon: {fileID: 21300000, guid: 5acdba76bde865f4aaa1b630fa6c6141, type: 3}
     bestValue: 1
   - id: coins_l
     title: "G\xF3i Coin L\u1EDBn"
     priceText: "99.000\u0111"
     kind: 0
     coins: 3000
-    icon: {fileID: 0}
+    icon: {fileID: 21300000, guid: 5acdba76bde865f4aaa1b630fa6c6141, type: 3}
     bestValue: 0
   - id: no_ads
     title: "G\u1EE1 qu\u1EA3ng c\xE1o"
     priceText: "49.000\u0111"
     kind: 1
     coins: 0
-    icon: {fileID: 0}
+    icon: {fileID: 21300000, guid: dc67ebd973bfb31438c0b56d075803c6, type: 3}
     bestValue: 0
   - id: starter
     title: "G\xF3i kh\u1EDFi \u0111\u1EA7u"
     priceText: "59.000\u0111"
     kind: 2
     coins: 1000
-    icon: {fileID: 0}
+    icon: {fileID: 21300000, guid: 8225e7d1754df3e44b90f445903a167a, type: 3}
     bestValue: 0

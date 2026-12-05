@@ -1,4 +1,5 @@
 using System.Globalization;
+using DG.Tweening;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -12,6 +13,10 @@ namespace GeckoGo.Features.Shop
     public class ShopCardView : MonoBehaviour
     {
         private const string BestValueCopy = "Lời nhất";
+        private const float PurchasePunchDuration = 0.35f;
+        private const int PurchasePunchVibrato = 8;
+        private const float PurchasePunchElasticity = 0.7f;
+        private static readonly Vector3 PurchasePunchScale = new Vector3(0.08f, 0.08f, 0f);
         private static readonly CultureInfo ViCulture = new CultureInfo("vi-VN");
 
         [SerializeField] private Image iconImage;
@@ -24,6 +29,9 @@ namespace GeckoGo.Features.Shop
 
         private ShopProduct _product;
         private ShopService _shop;
+        private Tween _purchasePunchTween;
+        private Vector3 _baseScale = Vector3.one;
+        private bool _baseScaleCaptured;
         private bool _buttonBound;
 
         public ShopProduct Product => _product;
@@ -39,11 +47,18 @@ namespace GeckoGo.Features.Shop
 
         private void Awake()
         {
+            CaptureBaseScale();
             BindButton();
+        }
+
+        private void OnDisable()
+        {
+            KillPurchasePunchTween(resetScale: true);
         }
 
         private void OnDestroy()
         {
+            KillPurchasePunchTween(resetScale: false);
             UnbindButton();
         }
 
@@ -104,7 +119,76 @@ namespace GeckoGo.Features.Shop
                 return;
             }
 
-            _shop.Buy(_product);
+            _shop.Buy(_product, OnBuyCompleted);
+        }
+
+        private void OnBuyCompleted(bool success)
+        {
+            if (!success || this == null || !isActiveAndEnabled || !gameObject.activeInHierarchy)
+            {
+                return;
+            }
+
+            // Gói 1 lần đã sở hữu sẽ tự ẩn ngay khi làm mới, bỏ qua hiệu ứng nảy.
+            if (_product != null && _product.IsOneTime && _shop != null
+                && (_shop.IsOwned(_product.id) || (_product.kind == ShopProductKind.NoAds && _shop.NoAds)))
+            {
+                return;
+            }
+
+            PlayPurchasePunch();
+        }
+
+        private void PlayPurchasePunch()
+        {
+            if (!Application.isPlaying)
+            {
+                return;
+            }
+
+            CaptureBaseScale();
+            KillPurchasePunchTween(resetScale: true);
+
+            Tween tween = null;
+            tween = transform
+                .DOPunchScale(PurchasePunchScale, PurchasePunchDuration, PurchasePunchVibrato, PurchasePunchElasticity)
+                .SetUpdate(true)
+                .SetLink(gameObject)
+                .OnKill(() =>
+                {
+                    if (_purchasePunchTween == tween)
+                    {
+                        if (transform != null && _baseScaleCaptured)
+                        {
+                            transform.localScale = _baseScale;
+                        }
+
+                        _purchasePunchTween = null;
+                    }
+                });
+            _purchasePunchTween = tween;
+        }
+
+        private void CaptureBaseScale()
+        {
+            if (_baseScaleCaptured)
+            {
+                return;
+            }
+
+            _baseScale = transform.localScale;
+            _baseScaleCaptured = true;
+        }
+
+        private void KillPurchasePunchTween(bool resetScale)
+        {
+            Tween tween = _purchasePunchTween;
+            _purchasePunchTween = null;
+            tween?.Kill();
+            if (resetScale && _baseScaleCaptured)
+            {
+                transform.localScale = _baseScale;
+            }
         }
 
         private void BindButton()

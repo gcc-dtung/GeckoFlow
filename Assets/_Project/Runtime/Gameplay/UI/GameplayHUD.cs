@@ -15,7 +15,13 @@ namespace GeckoGo.Features.Gameplay
     /// </summary>
     public class GameplayHUD : MonoBehaviour
     {
-        private const float ProgressFillTweenDuration = 0.18f;
+        private const float ProgressFillTweenDuration = 0.25f;
+        private const float ProgressTextPunchScale = 0.18f;
+        private const float ProgressMilestonePunchScale = 0.35f;
+        private const float ProgressTextPunchDuration = 0.25f;
+        private const int ProgressTextPunchVibrato = 6;
+        private const float ProgressTextPunchElasticity = 0.6f;
+        private const int ProgressMilestoneStep = 25;
 
         private static readonly string[] PercentLabels = BuildPercentLabels();
 
@@ -34,6 +40,7 @@ namespace GeckoGo.Features.Gameplay
         private GameplayController _controller;
         private IMenuPopups _popups;
         private Tween _progressTween;
+        private Tween _progressTextPunchTween;
         private Tween _speedPunchTween;
         private int _lastPercent = -1;
         private bool _levelBound;
@@ -75,7 +82,7 @@ namespace GeckoGo.Features.Gameplay
         public void Init(GameplayController controller, IMenuPopups popups)
         {
             UnsubscribeController();
-            KillProgressTween();
+            KillProgressTweens(resetScale: true);
             BindButtons();
 
             _controller = controller;
@@ -119,14 +126,14 @@ namespace GeckoGo.Features.Gameplay
 
         private void OnDisable()
         {
-            KillProgressTween();
+            KillProgressTweens(resetScale: true);
             _speedPunchTween?.Kill();
             _speedPunchTween = null;
         }
 
         private void OnDestroy()
         {
-            KillProgressTween();
+            KillProgressTweens(resetScale: false);
             _speedPunchTween?.Kill();
             _speedPunchTween = null;
             UnsubscribeController();
@@ -230,13 +237,26 @@ namespace GeckoGo.Features.Gameplay
                 return;
             }
 
+            int prevPercent = _lastPercent;
             _lastPercent = percent;
             if (progressText != null)
             {
                 progressText.SetText(PercentLabels[percent]);
             }
 
-            UpdateProgressFill(progress, immediate: force);
+            bool increased = !force && prevPercent >= 0 && percent > prevPercent;
+            UpdateProgressFill(progress, immediate: !increased);
+
+            if (increased)
+            {
+                // Mốc 25 / 50 / 75 / 100%: nảy progressText to hơn (ProgressBar có pivot góc dưới-trái và kéo ngang sát nút Cài đặt).
+                bool crossedMilestone = (percent / ProgressMilestoneStep) > (prevPercent / ProgressMilestoneStep);
+                PlayProgressTextPunch(crossedMilestone);
+            }
+            else
+            {
+                KillProgressTextPunchTween(resetScale: true);
+            }
         }
 
         private void UpdateProgressFill(float targetFill, bool immediate)
@@ -268,10 +288,61 @@ namespace GeckoGo.Features.Gameplay
             _progressTween = tween;
         }
 
+        private void PlayProgressTextPunch(bool milestone)
+        {
+            KillProgressTextPunchTween(resetScale: true);
+            if (progressText == null || !Application.isPlaying || !gameObject.activeInHierarchy)
+            {
+                return;
+            }
+
+            float punchScale = milestone ? ProgressMilestonePunchScale : ProgressTextPunchScale;
+            Tween tween = null;
+            tween = progressText.transform
+                .DOPunchScale(
+                    Vector3.one * punchScale,
+                    ProgressTextPunchDuration,
+                    ProgressTextPunchVibrato,
+                    ProgressTextPunchElasticity)
+                .SetUpdate(true)
+                .SetLink(gameObject)
+                .OnKill(() =>
+                {
+                    if (_progressTextPunchTween == tween)
+                    {
+                        if (progressText != null)
+                        {
+                            progressText.transform.localScale = Vector3.one;
+                        }
+
+                        _progressTextPunchTween = null;
+                    }
+                });
+            _progressTextPunchTween = tween;
+        }
+
+        private void KillProgressTweens(bool resetScale)
+        {
+            KillProgressTween();
+            KillProgressTextPunchTween(resetScale);
+        }
+
         private void KillProgressTween()
         {
-            _progressTween?.Kill();
+            Tween tween = _progressTween;
             _progressTween = null;
+            tween?.Kill();
+        }
+
+        private void KillProgressTextPunchTween(bool resetScale)
+        {
+            Tween tween = _progressTextPunchTween;
+            _progressTextPunchTween = null;
+            tween?.Kill();
+            if (resetScale && progressText != null)
+            {
+                progressText.transform.localScale = Vector3.one;
+            }
         }
 
         private void BindButtons()

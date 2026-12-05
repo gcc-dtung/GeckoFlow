@@ -352,6 +352,7 @@ MonoBehaviour:
   headModelScale: 1.09
   headModelLift: 0.03
   bodyStartOffset: 0.4
+  showLegs: 0
   legModels:
   - {fileID: 1546285617823785842}
   - {fileID: 82121133918894966}
@@ -381,47 +382,47 @@ MonoBehaviour:
     - serializedVersion: 3
       time: 0.0525
       value: 0.947
-      inSlope: -0.058
-      outSlope: -0.058
+      inSlope: -0.056198414
+      outSlope: -0.056198414
       tangentMode: 0
       weightedMode: 0
       inWeight: 0
-      outWeight: 0
+      outWeight: 0.33333334
     - serializedVersion: 3
       time: 0.355
       value: 0.93
-      inSlope: 0.101
-      outSlope: 0.101
+      inSlope: 0.07335006
+      outSlope: 0.07335006
       tangentMode: 0
       weightedMode: 0
-      inWeight: 0
-      outWeight: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
     - serializedVersion: 3
-      time: 0.79
-      value: 1.043
-      inSlope: 0.0013
-      outSlope: 0.0013
+      time: 0.7
+      value: 1
+      inSlope: -0.5485508
+      outSlope: -0.5485508
       tangentMode: 0
       weightedMode: 0
-      inWeight: 0
-      outWeight: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
     - serializedVersion: 3
-      time: 0.948
-      value: 0.908
-      inSlope: 0
-      outSlope: 0
+      time: 0.9
+      value: 0.74
+      inSlope: -2.3499997
+      outSlope: -2.3499997
       tangentMode: 0
       weightedMode: 0
-      inWeight: 0
-      outWeight: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
     - serializedVersion: 3
       time: 1
-      value: 0.899
-      inSlope: 0
-      outSlope: 0
+      value: 0.4
+      inSlope: -3.3999991
+      outSlope: -3.3999991
       tangentMode: 0
       weightedMode: 0
-      inWeight: 0
+      inWeight: 0.33333334
       outWeight: 0
     m_PreInfinity: 2
     m_PostInfinity: 2
@@ -435,6 +436,12 @@ MonoBehaviour:
   uvTiling: 1.515
   bodyHeight: 0.28
   flatten: 0.8
+  tailIntoHeadReach: 0.9
+  tailInMouthDip: 0.14
+  tailInMouthTaper: 0.5
+  headWakeBouncePeak: 1.22
+  headWakeBounceGrow: 0.07
+  headWakeBounceReturn: 0.15
   showValue: 1
   valueText: {fileID: 0}
   valueFont: {fileID: 11400000, guid: 32f4b7273c5bbe34192b84208b002854, type: 2}

@@ -256,6 +256,7 @@ namespace GeckoGo.Features.Gameplay
         private int[] _templateTriangles;
         // Tỉ lệ pha màu mặt trên (1) → màu cạnh (0) theo pháp tuyến, chuyển mượt qua phần bo cạnh.
         private float[] _templateTopBlend;
+        private float[] _templateHighlight;
         private float _templateHeight = 1f;
 
         /// <summary>Kích thước một ô pixel hiện tại (đơn vị thế giới).</summary>
@@ -1124,18 +1125,29 @@ namespace GeckoGo.Features.Gameplay
                     float cz = worldCenter.z - _fit.CenterZ;
 
                     Color baseColor = ResolvePaletteColor(colorIndex);
+                    Color topSource = baseColor;
+                    Color highlightSource = baseColor;
                     Color sideSource = new Color(
                         baseColor.r * SideDarkenFactor,
                         baseColor.g * SideDarkenFactor,
                         baseColor.b * SideDarkenFactor,
                         1f);
 
-                    Color topColor = isLinear ? baseColor.linear : baseColor;
+                    // Màu thuộc bảng: 3 tông của game gốc (mặt trên / vạch sáng / viền tối) thay cho tự làm tối cạnh.
+                    if (ColorBlastPalette.TryGetBlockTones(baseColor, out ColorBlastPalette.Entry tones))
+                    {
+                        topSource = tones.Top;
+                        highlightSource = tones.Highlight;
+                        sideSource = tones.Edge;
+                    }
+
+                    Color topColor = isLinear ? topSource.linear : topSource;
                     Color sideColor = isLinear ? sideSource.linear : sideSource;
+                    Color highlightColor = isLinear ? highlightSource.linear : highlightSource;
 
                     if (useTemplate)
                     {
-                        AppendPixelTemplate(cx, cz, pixelSpan, templateScaleY, bottomY, topColor, sideColor);
+                        AppendPixelTemplate(cx, cz, pixelSpan, templateScaleY, bottomY, topColor, sideColor, highlightColor);
                     }
                     else
                     {
@@ -1430,6 +1442,7 @@ namespace GeckoGo.Features.Gameplay
                 _templateUvs = null;
                 _templateTriangles = null;
                 _templateTopBlend = null;
+                _templateHighlight = null;
                 _templateHeight = 1f;
                 return false;
             }
@@ -1492,6 +1505,14 @@ namespace GeckoGo.Features.Gameplay
                     _templateTopBlend[i] = up * up * (3f - (2f * up));
                 }
 
+                // Vạch sáng: mép vát hướng lên màn hình (+Z, camera nhìn thẳng xuống), mạnh nhất ở góc vát 45°.
+                _templateHighlight = new float[vertCount];
+                for (int i = 0; i < vertCount; i++)
+                {
+                    Vector3 n = _templateNormals[i];
+                    _templateHighlight[i] = Mathf.Clamp01(2f * Mathf.Clamp01(n.z) * Mathf.Clamp01(n.y));
+                }
+
                 _templateHeight = size.y / span;
             }
 
@@ -1508,7 +1529,8 @@ namespace GeckoGo.Features.Gameplay
             float scaleY,
             float bottomY,
             Color topColor,
-            Color sideColor)
+            Color sideColor,
+            Color highlightColor)
         {
             int vertStart = _vertices.Count;
             int vertCount = _templateVertices.Length;
@@ -1526,7 +1548,8 @@ namespace GeckoGo.Features.Gameplay
                 // Mesh bị co giãn không đều (XZ theo cỡ pixel, Y theo PixelHeight): hiệu chỉnh pháp tuyến để phần bo cạnh đổ bóng đúng.
                 _normals.Add(new Vector3(n.x * invScaleXZ, n.y * invScaleY, n.z * invScaleXZ).normalized);
                 _uvs.Add(_templateUvs[i]);
-                _colors.Add(Color.LerpUnclamped(sideColor, topColor, _templateTopBlend[i]));
+                Color shaded = Color.LerpUnclamped(sideColor, topColor, _templateTopBlend[i]);
+                _colors.Add(Color.LerpUnclamped(shaded, highlightColor, _templateHighlight[i]));
             }
 
             int indexCount = _templateTriangles.Length;

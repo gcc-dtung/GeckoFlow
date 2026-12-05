@@ -200,8 +200,8 @@ namespace GeckoGo.Features.Gameplay
         /// <summary>Chuyển tiếp lý do chặn thao tác kéo từ <see cref="DragController.Blocked"/> để hiển thị toast.</summary>
         public event Action<StepBlock> MoveBlocked;
 
-        /// <summary>Phát ra khi người chơi đưa tắc kè chui lỗ liên tiếp từ 2 con trở lên (tham số: bậc lời khen 0..3).</summary>
-        public event Action<int> Praised;
+        /// <summary>Phát ra khi người chơi đưa tắc kè chui lỗ liên tiếp từ 2 con trở lên (tham số: bậc lời khen 0..3, điểm màn hình của miệng lỗ – null khi không tính được).</summary>
+        public event Action<int, Vector2?> Praised;
 
         /// <summary>Phát ra khi người chơi bật / tắt tốc độ 2x trên HUD.</summary>
         public event Action<bool> Speed2xChanged;
@@ -579,8 +579,8 @@ namespace GeckoGo.Features.Gameplay
             _tray = nextTray;
             _sim = nextSim;
             _palette = nextPalette;
-            // Tranh vẽ màu khối; tắc kè, lỗ, khay, sàn màu vẽ màu Shooter cùng chỉ số.
-            Color[] geckoPalette = ColorBlastPalette.ToShooterPalette(nextPalette);
+            // Tranh vẽ theo màu khối (3 tông tra trong PictureView); tắc kè, lỗ, khay, sàn màu vẽ màu mặt trên cùng chỉ số.
+            Color[] geckoPalette = ColorBlastPalette.ToGeckoPalette(nextPalette);
             _initialPixels = nextPicture.PixelsLeft;
             _usedBooster = false;
             _maxTrayOccupied = 0;
@@ -996,6 +996,16 @@ namespace GeckoGo.Features.Gameplay
             return _tray != null && _tray.HasSpace;
         }
 
+        private Vector2? HoleScreenPoint(Cell cell)
+        {
+            if (_camera == null || boardView == null)
+            {
+                return null;
+            }
+
+            return (Vector2)_camera.WorldToScreenPoint(boardView.CellToWorld(cell, 0.55f));
+        }
+
         private void HandleBoardGeckoExited(ExitInfo info)
         {
             if (_tray == null)
@@ -1006,7 +1016,7 @@ namespace GeckoGo.Features.Gameplay
             int combo = _exitCombo.Register(Time.unscaledTime);
             if (combo >= 2)
             {
-                Praised?.Invoke(FeelCurves.PraiseTier(combo, PraiseTierCount) - 1);
+                Praised?.Invoke(FeelCurves.PraiseTier(combo, PraiseTierCount) - 1, HoleScreenPoint(info.HoleCell));
             }
 
             // Tiếng chui lỗ phát theo từng đốt trong GeckoView.PlayDivePops (chuỗi "bụp" cao dần như Gecko Out).

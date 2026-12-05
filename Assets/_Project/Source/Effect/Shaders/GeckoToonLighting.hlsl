@@ -4,7 +4,7 @@
 #define GECKO_TOON_LIGHTING_INCLUDED
 
 half3 GeckoToonShade(half3 albedo, half3 normalWS, float3 positionWS, half stepPosition, half stepSoftness,
-    half shadowDarken, half shadowSaturate, half edgeDarken, half topHighlight, half4 shadowTint)
+    half shadowDarken, half shadowSaturate, half edgeDarken, half topHighlight, half4 shadowTint, half4 highlightTint)
 {
     half3 v = half3(GetWorldSpaceNormalizeViewDir(positionWS));
     Light mainLight = GetMainLight();
@@ -23,12 +23,14 @@ half3 GeckoToonShade(half3 albedo, half3 normalWS, float3 positionWS, half stepP
     col *= lerp(1.0h - edgeDarken, 1.0h, ndv);
 
     half rim = pow(1.0h - ndv, 3.0h) * saturate(normalWS.y * 0.5h + 0.65h);
-    col += lerp(albedo, half3(1.0h, 1.0h, 1.0h), 0.55h) * (rim * 0.10h);
+    // Viền sáng + ánh bóng nhuộm màu Vạch sáng của bảng màu (alpha 0 = trắng như cũ).
+    half3 rimCol = lerp(lerp(albedo, half3(1.0h, 1.0h, 1.0h), 0.55h), highlightTint.rgb, highlightTint.a);
+    col += rimCol * (rim * lerp(0.10h, 0.22h, highlightTint.a));
 
     half3 h = normalize(l + v);
     half ndh = saturate(dot(normalWS, h));
     half spec = pow(ndh, 18.0h) * 0.65h + pow(ndh, 56.0h) * 0.55h;
-    col += topHighlight * spec;
+    col += topHighlight * spec * lerp(half3(1.0h, 1.0h, 1.0h), highlightTint.rgb, highlightTint.a);
     return col;
 }
 
