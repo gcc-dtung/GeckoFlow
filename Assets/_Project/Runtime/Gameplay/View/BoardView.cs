@@ -1431,6 +1431,8 @@ namespace SnackyGo.Features.Gameplay
             {
                 Renderer tile = Instantiate(tileTemplate, parent);
                 tile.gameObject.SetActive(false);
+                // Ô sàn phẳng nhìn từ trên xuống: bóng gần như không thấy mà tốn thêm 1 lượt vẽ mỗi ô vào shadow map.
+                tile.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 _tilePool.Add(tile);
                 // Lấy 1 lần lúc tạo pool (như BoardSlimFrame) để gán mesh ô bo tròn theo cỡ ô của màn.
                 _tileFilterPool.Add(tile.GetComponent<MeshFilter>());
