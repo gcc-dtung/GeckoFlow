@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Bộ kiểm chứng lời giải bằng mô phỏng thật (<see cref="WormSim"/>) và các bot đo độ khó

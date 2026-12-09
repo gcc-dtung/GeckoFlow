@@ -1,4 +1,4 @@
-namespace GeckoGo.Core.Contracts
+namespace SnackyGo.Core.Contracts
 {
     /// <summary>
     /// Đánh dấu struct là sự kiện đi qua EventBus. Thêm sự kiện mới: thêm 1 file readonly struct : IGameEvent

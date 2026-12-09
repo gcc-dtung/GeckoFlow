@@ -1,10 +1,10 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
-using GeckoGo.Core.Contracts;
-using GeckoGo.Core.Foundation;
+using SnackyGo.Core.Contracts;
+using SnackyGo.Core.Foundation;
 
-namespace GeckoGo.Shared
+namespace SnackyGo.Shared
 {
     /// <summary>
     /// Đặt trên Canvas: mọi Button bên trong (kể cả đang tắt) phát âm Click và rung nhẹ (HapticType.Button) khi bấm.

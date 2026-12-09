@@ -1,11 +1,11 @@
 using System;
 using DG.Tweening;
-using GeckoGo.Core.Contracts;
-using GeckoGo.Shared;
+using SnackyGo.Core.Contracts;
+using SnackyGo.Shared;
 using UnityEngine;
 using UnityEngine.Events;
 
-namespace GeckoGo.Game
+namespace SnackyGo.Game
 {
     /// <summary>
     /// Điều hướng Main Menu (MainMenu.prefab): thanh tab dưới (<see cref="MenuTabBar"/>) và vuốt ngang trên panel (<see cref="MenuSwipe"/>).

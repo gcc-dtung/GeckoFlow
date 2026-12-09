@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using NUnit.Framework;
 
-namespace GeckoGo.Features.Gameplay.Tests
+namespace SnackyGo.Features.Gameplay.Tests
 {
     /// <summary>
     /// Kiểm thử đơn vị cho <see cref="LinkedLayout"/>: hướng đầu, vai trò đầu mút, dải ô và kiểu khớp đuôi

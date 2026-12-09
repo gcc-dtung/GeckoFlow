@@ -1,6 +1,7 @@
 using System.Collections.Generic;
+using UnityEngine;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Tìm đường cho đầu đang kéo tới ô ngón tay chỉ (giống Gecko Out: chỉ vào ô nào đi tới được thì tắc kè tự vòng tới đó).
@@ -26,21 +27,85 @@ namespace GeckoGo.Features.Gameplay
         /// <param name="maxLength">Độ dài đường tối đa (ô) – tránh vòng quá xa khiến người chơi bất ngờ.</param>
         public bool TryFirstStep(BoardModel board, Gecko gecko, GeckoEnd end, Cell target, int maxLength, out Cell next)
         {
+            return TryFirstStep(board, gecko, end, target, maxLength, target.R, target.C, out next);
+        }
+
+        /// <summary>
+        /// Như trên, nhưng trong các đường ngắn nhất bằng nhau chọn đường bám sát đoạn thẳng từ ô xuất phát tới điểm ngắm
+        /// (<paramref name="aimR"/>, <paramref name="aimC"/>: tọa độ ô dạng số thực, thường là vị trí ngón tay) → đi chéo kiểu bậc thang
+        /// thay vì chữ L.
+        /// </summary>
+        public bool TryFirstStep(
+            BoardModel board,
+            Gecko gecko,
+            GeckoEnd end,
+            Cell target,
+            int maxLength,
+            float aimR,
+            float aimC,
+            out Cell next)
+        {
             next = default;
             if (!RunBfs(board, gecko, end, target, maxLength, out int startIdx, out int targetIdx, out int cols))
             {
                 return false;
             }
 
-            // Lần ngược tới ô ngay sau ô xuất phát.
-            int step = targetIdx;
-            while (_parent[step] != startIdx && _parent[step] >= 0)
+            int rows = board.Rows;
+            int n = gecko.Cells.Count;
+            float startR = startIdx / cols;
+            float startC = startIdx % cols;
+
+            // Lần ngược từ đích: mỗi bước chọn ô liền trước (khoảng cách BFS nhỏ hơn 1, bước sang hợp lệ) gần đoạn thẳng ngắm nhất.
+            int cur = targetIdx;
+            while (_dist[cur] > 1)
             {
-                step = _parent[step];
+                int d = _dist[cur];
+                int r = cur / cols;
+                int c = cur % cols;
+                int best = _parent[cur];
+                float bestScore = float.MaxValue;
+                for (int dir = 0; dir < 4; dir++)
+                {
+                    // Ô trước = cur lùi ngược hướng dir; bước từ ô trước sang cur theo hướng dir.
+                    int pr = r - DirR[dir];
+                    int pc = c - DirC[dir];
+                    if (pr < 0 || pr >= rows || pc < 0 || pc >= cols)
+                    {
+                        continue;
+                    }
+
+                    int pi = (pr * cols) + pc;
+                    if (_dist[pi] != d - 1
+                        || !IsPassable(board, gecko, end, new Cell(r, c), cur, cur == targetIdx, d, n, dir))
+                    {
+                        continue;
+                    }
+
+                    float score = SegmentDistanceSqr(pr, pc, startR, startC, aimR, aimC);
+                    if (score < bestScore)
+                    {
+                        bestScore = score;
+                        best = pi;
+                    }
+                }
+
+                cur = best;
             }
 
-            next = new Cell(step / cols, step % cols);
+            next = new Cell(cur / cols, cur % cols);
             return true;
+        }
+
+        private static float SegmentDistanceSqr(float pr, float pc, float ar, float ac, float br, float bc)
+        {
+            float dr = br - ar;
+            float dc = bc - ac;
+            float lenSqr = (dr * dr) + (dc * dc);
+            float t = lenSqr > 1e-6f ? Mathf.Clamp01((((pr - ar) * dr) + ((pc - ac) * dc)) / lenSqr) : 0f;
+            float er = pr - (ar + (t * dr));
+            float ec = pc - (ac + (t * dc));
+            return (er * er) + (ec * ec);
         }
 
         /// <summary>

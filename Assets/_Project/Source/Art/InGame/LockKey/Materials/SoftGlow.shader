@@ -1,4 +1,4 @@
-Shader "GeckoGo/LockSoftGlow"
+Shader "SnackyGo/LockSoftGlow"
 {
     Properties
     {

@@ -1,4 +1,4 @@
-namespace GeckoGo.Core.Foundation
+namespace SnackyGo.Core.Foundation
 {
     /// <summary>
     /// Luật đồng hồ tin cậy (class C# thuần, test được không cần Unity), mọi thời gian tính bằng unix giây (UTC).

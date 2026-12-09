@@ -3,7 +3,7 @@ using DG.Tweening;
 using TMPro;
 using UnityEngine;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Hiển thị thân tắc kè dạng ống liền mạch bo cong ở góc rẽ, đầu tròn có mắt, 4 chân (hoặc 2 chân khi ngắn)
@@ -57,6 +57,10 @@ namespace GeckoGo.Features.Gameplay
         private static readonly int OutlineWidthId = Shader.PropertyToID("_OutlineWidth");
         private static readonly int OutlineColorId = Shader.PropertyToID("_OutlineColor");
         private static readonly int FaceDilateId = Shader.PropertyToID("_FaceDilate");
+        private static readonly int SelectOutlineId = Shader.PropertyToID("_SelectOutline");
+
+        /// <summary>Độ dày viền khi chọn, tính theo cỡ ô.</summary>
+        private const float SelectOutlineCells = 0.08f;
         private static readonly Quaternion CameraFacingRotation = Quaternion.Euler(90f, 0f, 0f);
         private static Material _sharedValueMaterial;
         private static TMP_FontAsset _sharedValueMaterialFont;
@@ -457,6 +461,35 @@ namespace GeckoGo.Features.Gameplay
 
             _mouthOpen = open;
             ApplyMouthOpen();
+        }
+
+        /// <summary>Bật / tắt viền chọn (pass SelectOutline của shader thân và đầu) khi người chơi nhấc tắc kè.</summary>
+        public void SetSelectOutline(bool on)
+        {
+            float width = on ? SelectOutlineCells * _cellSize : 0f;
+            SetSelectOutline(bodyRenderer, width);
+            if (headModelRenderers == null)
+            {
+                return;
+            }
+
+            for (int i = 0; i < headModelRenderers.Length; i++)
+            {
+                SetSelectOutline(headModelRenderers[i], width);
+            }
+        }
+
+        private void SetSelectOutline(Renderer target, float width)
+        {
+            if (target == null)
+            {
+                return;
+            }
+
+            _propertyBlock ??= new MaterialPropertyBlock();
+            target.GetPropertyBlock(_propertyBlock);
+            _propertyBlock.SetFloat(SelectOutlineId, width);
+            target.SetPropertyBlock(_propertyBlock);
         }
 
         private void ApplyMouthOpen()

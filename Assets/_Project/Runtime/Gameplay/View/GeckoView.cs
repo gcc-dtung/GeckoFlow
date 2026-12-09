@@ -1,11 +1,11 @@
 using System;
 using System.Collections.Generic;
 using DG.Tweening;
-using GeckoGo.Core.Contracts;
-using GeckoGo.Core.Foundation;
+using SnackyGo.Core.Contracts;
+using SnackyGo.Core.Foundation;
 using UnityEngine;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Hiển thị một con tắc kè trên bảng. Các "khớp" (đầu + đốt) là transform; thân thật do <see cref="GeckoSkin"/> dựng theo khớp
@@ -43,6 +43,13 @@ namespace GeckoGo.Features.Gameplay
         private const float GrabPunchScale = 1.08f;
         private const float PunchGrowDuration = 0.08f;
         private const float PunchReturnDuration = 0.18f;
+        private const float RemovePunchScale = 1.18f;
+        private const float RemoveGrowDuration = 0.07f;
+        private const float RemoveShrinkDuration = 0.18f;
+        private const float RemoteExitPunchScale = 1.2f;
+        private const float RemoteExitLiftCells = 0.45f;
+        private const float RemoteExitGrowDuration = 0.09f;
+        private const float RemoteExitShrinkDuration = 0.19f;
 
         private const float HeadScaleRatio = 0.86f;
         private const float BodyScaleRatio = 0.78f;
@@ -55,10 +62,13 @@ namespace GeckoGo.Features.Gameplay
         private const float SnakeMovementSpeed = DragController.StepsPerSecond;
 
         /// <summary>Hệ số tăng tốc đuổi khi khoảng cách tới ngón tay lớn (ô / giây cho mỗi ô lệch).</summary>
-        private const float FollowGain = 24f;
+        private const float FollowGain = 12f;
 
         /// <summary>Tốc độ nội suy mượt <c>interpolatedPointsWorld → pointsWorld</c> (khớp <c>snakePointsSmoothSpeed = 20</c> của Gecko Out).</summary>
         private const float SnakePointsSmoothSpeed = 20f;
+
+        /// <summary>Nội suy điểm dày lúc đang kéo: nhanh hơn lúc thả (đỡ cắt góc / méo, ít trễ) nhưng vẫn che bước nhảy nhỏ của đường.</summary>
+        private const float DragPointsSmoothSpeed = 36f;
 
         /// <summary>Thời gian nắn thân về tâm ô khi thả tay (giây, dùng cho nhánh fallback).</summary>
         private const float SettleDuration = 0.12f;
@@ -167,9 +177,17 @@ namespace GeckoGo.Features.Gameplay
         private readonly List<Vector3> _exitBezierPath = new List<Vector3>();
 
         private Tween _exitTween;
+        private Sequence _remoteExitSequence;
+        private Sequence _removeSequence;
         private Tween _shakeTween;
         private Tween _liftTween;
         private Tween _spawnTween;
+        private bool _isRemoteExit;
+        private int _remoteExitStartJoint;
+        private int _remoteExitEndJoint;
+        private float _remoteExitScale = 1f;
+        private float _remoteExitLift;
+        private bool _removing;
         private bool _isFrozen;
         private Color? _nestedColor;
         private Color? _pendingNestedColor;
@@ -200,15 +218,21 @@ namespace GeckoGo.Features.Gameplay
         /// <summary>Đúng nếu tắc kè đang được kéo / trượt / nắn / chui lỗ / rung / nhấc / xuất hiện (GameplayController chờ hết mới kiểm kết thúc).</summary>
         public bool IsAnimating =>
             _exiting
+            || _removing
             || _dragging
             || _settling
             || Mathf.Abs(_offset) > SettleEpsilon
             || IsTweenActive(_shakeTween)
             || IsTweenActive(_liftTween)
-            || IsTweenActive(_spawnTween);
+            || IsTweenActive(_spawnTween)
+            || IsTweenActive(_remoteExitSequence)
+            || IsTweenActive(_removeSequence);
 
         /// <summary>Đúng nếu tắc kè đang chạy hoạt ảnh chui vào lỗ.</summary>
         public bool IsExiting => _exiting;
+
+        /// <summary>Đang hiện màu ghi đè che màu thật (tắc kè ẩn màu): ô sàn bên dưới không được lộ màu thật.</summary>
+        public bool HidesColor => _hasColorOverride && _colorBlend < 0.5f;
 
         /// <summary>Ước lượng thời gian (giây) để tắc kè có <paramref name="cellCount"/> đốt chui hết vào lỗ.</summary>
         public static float EstimateExitDuration(int cellCount)
@@ -221,6 +245,12 @@ namespace GeckoGo.Features.Gameplay
         public void SetExitComboPitch(float pitchScale)
         {
             _exitComboPitch = pitchScale > 0f ? pitchScale : 1f;
+        }
+
+        /// <summary>Bật / tắt viền chọn cho toàn bộ skin của tắc kè (dùng khi gợi ý mục tiêu hoặc hiệu ứng booster).</summary>
+        public void SetSelectOutline(bool on)
+        {
+            SetAllSkinsSelectOutline(on);
         }
 
         /// <summary>Skin hiển thị thân tắc kè của view này (dùng để đồng bộ tư thế khi bàn giao từ skin phụ).</summary>
@@ -262,6 +292,7 @@ namespace GeckoGo.Features.Gameplay
             _board = board;
             _soloHeadAtEnd = false;
             _isLifted = false;
+            SetAllSkinsSelectOutline(false);
             _exiting = false;
             _isPartialExit = false;
             _dragging = false;
@@ -441,6 +472,7 @@ namespace GeckoGo.Features.Gameplay
             _board = board;
             _soloHeadAtEnd = false;
             _isLifted = false;
+            SetAllSkinsSelectOutline(false);
             _exiting = false;
             _isPartialExit = false;
             _dragging = false;
@@ -840,8 +872,14 @@ namespace GeckoGo.Features.Gameplay
             KillTween(ref _shakeTween);
             KillTween(ref _liftTween);
             KillTween(ref _exitTween);
+            KillSequence(ref _remoteExitSequence);
+            KillSequence(ref _removeSequence);
             KillTween(ref _spawnTween);
             ReleaseNestedUnderlay();
+            _removing = false;
+            _isRemoteExit = false;
+            _remoteExitScale = 1f;
+            _remoteExitLift = 0f;
             _hasNestedReveal = false;
             _pendingNestedColor = null;
             _pendingNestedColor2 = null;
@@ -855,6 +893,17 @@ namespace GeckoGo.Features.Gameplay
                 _settling = false;
                 FinishExitVisual(info, onComplete);
                 return;
+            }
+
+            // Khi lỗ không kề đầu mút (booster Chui lỗ từ xa): nảy lên rồi thu nhỏ biến mất tại chỗ thay vì kéo dài thân qua bàn.
+            if (info.Cells != null && info.Cells.Length > 0)
+            {
+                int manhattan = Mathf.Abs(info.HoleCell.R - info.Cells[0].R) + Mathf.Abs(info.HoleCell.C - info.Cells[0].C);
+                if (manhattan > 1)
+                {
+                    PlayRemoteExit(info, exitCount, onComplete);
+                    return;
+                }
             }
 
             // Đường đi = vị trí thật hiện tại của các khớp (đầu → đuôi), lỗ nối vào phía chui.
@@ -888,6 +937,7 @@ namespace GeckoGo.Features.Gameplay
             _exitFrom = 0f;
             _offset = 0f;
             _exiting = true;
+            SetAllSkinsSelectOutline(false);
             _exitEnd = info.End;
             _isPartialExit = exitCount < _jointCount
                 && _activeSkinCount > 1
@@ -923,6 +973,199 @@ namespace GeckoGo.Features.Gameplay
             _pendingExitCallback = onComplete;
 
             StartExitTween();
+        }
+
+        /// <summary>
+        /// Hiệu ứng biến mất tại chỗ khi tắc kè bị xóa trực tiếp khỏi bảng (booster Xóa màu):
+        /// punch scale nhỏ rồi thu về 0 (~0,25 s) rồi ẩn và trả trạng thái pool như khi rời bảng hẳn.
+        /// </summary>
+        public void PlayRemove()
+        {
+            KillTween(ref _shakeTween);
+            KillTween(ref _liftTween);
+            KillTween(ref _exitTween);
+            KillSequence(ref _remoteExitSequence);
+            KillSequence(ref _removeSequence);
+            KillTween(ref _spawnTween);
+            KillSequence(ref _punchSequence);
+            ReleaseNestedUnderlay();
+
+            _dragging = false;
+            ClearPreview();
+            _settling = false;
+            _exiting = false;
+            _isRemoteExit = false;
+            _isPartialExit = false;
+            _pendingExitCallback = null;
+            SetAllSkinsSelectOutline(false);
+            SetAllSkinsMouthOpen(false);
+
+            if (!gameObject.activeInHierarchy || _jointCount <= 0)
+            {
+                _removing = false;
+                _spawnScale = 1f;
+                HideAllParts();
+                gameObject.SetActive(false);
+                return;
+            }
+
+            _removing = true;
+            _spawnScale = 1f;
+            _punchScale = 1f;
+
+            Sequence seq = DOTween.Sequence();
+            seq.Append(DOTween.To(() => _spawnScale, v => _spawnScale = v, RemovePunchScale, RemoveGrowDuration).SetEase(Ease.OutQuad));
+            seq.Append(DOTween.To(() => _spawnScale, v => _spawnScale = v, 0f, RemoveShrinkDuration).SetEase(Ease.InBack));
+            seq.SetLink(gameObject);
+            seq.OnUpdate(ApplyPathJoints);
+            seq.OnComplete(() =>
+            {
+                if (_removeSequence == seq)
+                {
+                    _removeSequence = null;
+                }
+
+                _removing = false;
+                _spawnScale = 1f;
+                if (this != null)
+                {
+                    HideAllParts();
+                    gameObject.SetActive(false);
+                }
+            });
+            seq.OnKill(() =>
+            {
+                if (_removeSequence == seq)
+                {
+                    _removeSequence = null;
+                    _removing = false;
+                    _spawnScale = 1f;
+                }
+            });
+
+            _removeSequence = seq;
+        }
+
+        private void PlayRemoteExit(ExitInfo info, int exitCount, Action<Gecko, ExitInfo> onComplete)
+        {
+            CaptureJointPositions(_settleFrom);
+            _exitVisualStart.Clear();
+            _exitVisualStart.AddRange(_settleFrom);
+            _dragging = false;
+            ClearPreview();
+            _settling = false;
+            _interpWorldPoints.Clear();
+            ClearAllSkinsRailSlice();
+            SetAllSkinsSelectOutline(false);
+
+            _exiting = true;
+            _isRemoteExit = true;
+            _exitEnd = info.End;
+            _isPartialExit = exitCount < _jointCount;
+            if (_isPartialExit)
+            {
+                if (info.End == GeckoEnd.Head)
+                {
+                    _remoteExitStartJoint = 0;
+                    _remoteExitEndJoint = exitCount - 1;
+                }
+                else
+                {
+                    _remoteExitStartJoint = _jointCount - exitCount;
+                    _remoteExitEndJoint = _jointCount - 1;
+                }
+            }
+            else
+            {
+                _remoteExitStartJoint = 0;
+                _remoteExitEndJoint = _jointCount - 1;
+            }
+
+            _pendingExitInfo = info;
+            _pendingExitCallback = onComplete;
+            _remoteExitScale = 1f;
+            _remoteExitLift = 0f;
+
+            if (!gameObject.activeInHierarchy)
+            {
+                Action<Gecko, ExitInfo> callback = _pendingExitCallback;
+                _pendingExitCallback = null;
+                _exiting = false;
+                FinishExitVisual(info, callback);
+                return;
+            }
+
+            AudioManager.PlayPitched(SoundId.HoleDive, _exitComboPitch);
+
+            float cellSize = _board != null ? _board.CellSize : 1f;
+            float peakLift = RemoteExitLiftCells * cellSize;
+            float endLift = 0.1f * cellSize;
+
+            Sequence seq = DOTween.Sequence();
+            seq.Append(DOTween.To(() => _remoteExitScale, v => _remoteExitScale = v, RemoteExitPunchScale, RemoteExitGrowDuration).SetEase(Ease.OutQuad));
+            seq.Join(DOTween.To(() => _remoteExitLift, v => _remoteExitLift = v, peakLift, RemoteExitGrowDuration).SetEase(Ease.OutQuad));
+            seq.Append(DOTween.To(() => _remoteExitScale, v => _remoteExitScale = v, 0f, RemoteExitShrinkDuration).SetEase(Ease.InBack));
+            seq.Join(DOTween.To(() => _remoteExitLift, v => _remoteExitLift = v, endLift, RemoteExitShrinkDuration).SetEase(Ease.InQuad));
+            seq.SetLink(gameObject);
+            seq.OnUpdate(ApplyRemoteExitPose);
+            seq.OnComplete(() =>
+            {
+                Action<Gecko, ExitInfo> callback = _pendingExitCallback;
+                ExitInfo completedInfo = _pendingExitInfo;
+                _pendingExitCallback = null;
+
+                if (_remoteExitSequence == seq)
+                {
+                    _remoteExitSequence = null;
+                }
+
+                _exiting = false;
+                FinishExitVisual(completedInfo, callback);
+            });
+            seq.OnKill(() =>
+            {
+                if (_remoteExitSequence == seq)
+                {
+                    _remoteExitSequence = null;
+                    _pendingExitCallback = null;
+                    _exiting = false;
+                    _isRemoteExit = false;
+                    _isPartialExit = false;
+                    _remoteExitScale = 1f;
+                    _remoteExitLift = 0f;
+                    _hasNestedReveal = false;
+                    _pendingNestedColor = null;
+                    _pendingNestedColor2 = null;
+                    _nestedUnderlayVisible = false;
+                    ReleaseNestedUnderlay();
+                    SetAllSkinsJointHeightReference(null);
+                }
+            });
+
+            _remoteExitSequence = seq;
+        }
+
+        private void ApplyRemoteExitPose()
+        {
+            if (_board == null || _jointCount <= 0 || _exitVisualStart.Count < _jointCount)
+            {
+                return;
+            }
+
+            for (int i = 0; i < _jointCount; i++)
+            {
+                Vector3 pos = _exitVisualStart[i];
+                float scale = 1f;
+                if (i >= _remoteExitStartJoint && i <= _remoteExitEndJoint)
+                {
+                    pos.y += _remoteExitLift;
+                    scale = _remoteExitScale;
+                }
+
+                SetJoint(i, pos, scale);
+            }
+
+            UpdateHeadRotation();
         }
 
         /// <summary>Rung ngang nhẹ khi bước kéo bị chặn bởi lỗ / khay / cơ chế.</summary>
@@ -965,6 +1208,8 @@ namespace GeckoGo.Features.Gameplay
 
             KillTween(ref _shakeTween);
             KillTween(ref _liftTween);
+
+            SetAllSkinsSelectOutline(_isLifted && !_exiting);
 
             if (!gameObject.activeInHierarchy)
             {
@@ -1175,6 +1420,11 @@ namespace GeckoGo.Features.Gameplay
             _pendingNestedColor2 = next2;
             _nestedUnderlayVisible = false;
 
+            if (_isRemoteExit)
+            {
+                return;
+            }
+
             AlignExitPathForNested();
             SetupNestedUnderlay(next, next2);
         }
@@ -1255,6 +1505,10 @@ namespace GeckoGo.Features.Gameplay
         {
             _pendingExitCallback = null;
             _exiting = false;
+            _isRemoteExit = false;
+            _remoteExitScale = 1f;
+            _remoteExitLift = 0f;
+            _removing = false;
             _isPartialExit = false;
             _pendingRespawnAfterExit = false;
             _hasNestedReveal = false;
@@ -1270,6 +1524,8 @@ namespace GeckoGo.Features.Gameplay
             SetAllSkinsReveal(1f);
             SetAllSkinsMouthOpen(false);
             KillTween(ref _exitTween);
+            KillSequence(ref _remoteExitSequence);
+            KillSequence(ref _removeSequence);
             KillTween(ref _shakeTween);
             KillTween(ref _liftTween);
             KillTween(ref _spawnTween);
@@ -1279,7 +1535,7 @@ namespace GeckoGo.Features.Gameplay
 
         private void LateUpdate()
         {
-            if (_jointCount <= 0)
+            if (_jointCount <= 0 || _removing || _isRemoteExit)
             {
                 return;
             }
@@ -1314,7 +1570,7 @@ namespace GeckoGo.Features.Gameplay
                     _previewLead = 0f;
                 }
 
-                ApplyPathJoints(dt, snapDense: false);
+                ApplyPathJoints(dt, snapDense: false, DragPointsSmoothSpeed);
             }
             else if (_settling)
             {
@@ -1455,7 +1711,7 @@ namespace GeckoGo.Features.Gameplay
             ApplyPathJoints(0f, true);
         }
 
-        private void ApplyPathJoints(float dt, bool snapDense)
+        private void ApplyPathJoints(float dt, bool snapDense, float smoothSpeed = SnakePointsSmoothSpeed)
         {
             if (_board == null || _jointCount <= 0 || _path.Count == 0)
             {
@@ -1607,7 +1863,7 @@ namespace GeckoGo.Features.Gameplay
             }
             else
             {
-                float smoothT = 1f - Mathf.Exp(-SnakePointsSmoothSpeed * dt);
+                float smoothT = 1f - Mathf.Exp(-smoothSpeed * dt);
                 for (int i = 0; i < _targetWorldPoints.Count; i++)
                 {
                     _interpWorldPoints[i] = Vector3.Lerp(_interpWorldPoints[i], _targetWorldPoints[i], smoothT);
@@ -1810,6 +2066,7 @@ namespace GeckoGo.Features.Gameplay
         {
             bool respawn = _pendingRespawnAfterExit;
             bool hadNestedReveal = _hasNestedReveal;
+            bool wasRemoteExit = _isRemoteExit;
             bool wasPartialLinkedExit = _isPartialExit;
             int prevSegCount = _activeSegments.Count;
             Color? nextNestedColor = _pendingNestedColor;
@@ -1823,7 +2080,11 @@ namespace GeckoGo.Features.Gameplay
             _nestedUnderlay = null;
             _nestedUnderlayVisible = false;
             _isLifted = false;
+            SetAllSkinsSelectOutline(false);
             _exiting = false;
+            _isRemoteExit = false;
+            _remoteExitScale = 1f;
+            _remoteExitLift = 0f;
             _isPartialExit = false;
             // Độ trượt lúc chui lỗ không còn ý nghĩa sau khi xong; để lại thì IsAnimating đúng mãi
             // (|_offset| > SettleEpsilon) và GameplayController không bao giờ xét thắng / thua.
@@ -1869,6 +2130,10 @@ namespace GeckoGo.Features.Gameplay
                     }
 
                     ReturnUnderlayToBoard(underlay);
+                    if (wasRemoteExit)
+                    {
+                        PlaySpawn();
+                    }
                 }
                 else
                 {
@@ -2623,6 +2888,15 @@ namespace GeckoGo.Features.Gameplay
             for (int i = 0; i < _extraSkins.Count; i++)
             {
                 _extraSkins[i]?.SetMouthOpen(open);
+            }
+        }
+
+        private void SetAllSkinsSelectOutline(bool on)
+        {
+            skin?.SetSelectOutline(on);
+            for (int i = 0; i < _extraSkins.Count; i++)
+            {
+                _extraSkins[i]?.SetSelectOutline(on);
             }
         }
 

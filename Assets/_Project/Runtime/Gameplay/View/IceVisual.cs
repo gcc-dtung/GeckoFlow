@@ -1,4 +1,4 @@
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Hàm toán học thuần cho hiệu ứng băng (KH-001) và giới hạn phát hạt theo frame,

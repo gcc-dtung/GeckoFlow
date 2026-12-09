@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
-using GeckoGo.Core.Contracts;
+using SnackyGo.Core.Contracts;
 
-namespace GeckoGo.Core.Foundation
+namespace SnackyGo.Core.Foundation
 {
     /// <summary>
     /// Kênh sự kiện toàn game theo kiểu (Observer / Publish-Subscribe): bên phát không cần biết ai nghe, bên nghe không cần

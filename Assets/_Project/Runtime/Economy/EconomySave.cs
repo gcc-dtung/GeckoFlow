@@ -1,6 +1,6 @@
 using System;
 
-namespace GeckoGo.Features.Economy
+namespace SnackyGo.Features.Economy
 {
     /// <summary>Section "economy" trong save: số coin hiện có và cờ đã cấp coin khởi đầu.</summary>
     [Serializable]

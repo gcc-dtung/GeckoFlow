@@ -1,8 +1,7 @@
 {
-  "name": "GeckoGo.Editor",
+  "name": "SnackyGo.Runtime",
   "rootNamespace": "",
   "references": [
-    "GeckoGo.Runtime",
     "Unity.TextMeshPro",
     "UnityEngine.UI",
     "DOTween.Modules",
@@ -11,9 +10,7 @@
     "spine-csharp",
     "Coffee.UIParticle"
   ],
-  "includePlatforms": [
-    "Editor"
-  ],
+  "includePlatforms": [],
   "excludePlatforms": [],
   "allowUnsafeCode": false,
   "overrideReferences": false,

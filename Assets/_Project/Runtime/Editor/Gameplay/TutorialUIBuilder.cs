@@ -1,6 +1,6 @@
 using System;
-using GeckoGo.Core.Foundation;
-using GeckoGo.Shared;
+using SnackyGo.Core.Foundation;
+using SnackyGo.Shared;
 using TMPro;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -8,7 +8,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Công cụ Editor dựng hệ thống Tutorial và popup giới thiệu cơ chế trên scene <c>Main</c>:
@@ -22,7 +22,7 @@ namespace GeckoGo.Features.Gameplay
         private const string HudCanvasName = "Canvas_HUD";
         private const string PopupCanvasName = "Canvas_Popup";
         private const string DimMaterialPath = "Assets/_Project/Source/Effect/Materials/M_TutorialDim.mat";
-        private const string DimShaderName = "GeckoGo/UI/TutorialDim";
+        private const string DimShaderName = "SnackyGo/UI/TutorialDim";
 
         private static readonly Color BubbleTextColor = new Color32(0x2B, 0x3A, 0x8C, 0xFF);
 
@@ -42,7 +42,7 @@ namespace GeckoGo.Features.Gameplay
             }
         }
 
-        [MenuItem("Tools/GeckoGo/Gameplay/Build Tutorial UI", priority = 104)]
+        [MenuItem("Tools/SnackyGo/Gameplay/Build Tutorial UI", priority = 104)]
         public static void BuildTutorialUI()
         {
             Scene activeScene = SceneManager.GetActiveScene();
@@ -189,8 +189,9 @@ namespace GeckoGo.Features.Gameplay
 
             // Bong bóng chữ có hình đại diện tròn bên trái (raycastTarget = false để không chắn kéo thả).
             RectTransform messageBox = EditorChildren.Rect(safeRect, "MessageBox");
-            messageBox.anchorMin = new Vector2(0.5f, 0.165f);
-            messageBox.anchorMax = new Vector2(0.5f, 0.165f);
+            // Chữ hướng dẫn đặt trên cao (góp ý: đọc trước, không che bảng / tay chỉ).
+            messageBox.anchorMin = new Vector2(0.5f, 0.875f);
+            messageBox.anchorMax = new Vector2(0.5f, 0.875f);
             messageBox.pivot = new Vector2(0.5f, 0.5f);
             messageBox.anchoredPosition = Vector2.zero;
             messageBox.sizeDelta = new Vector2(600f, 84f);

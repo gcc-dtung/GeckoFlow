@@ -3,7 +3,7 @@ using UnityEditor;
 using UnityEditor.Animations;
 using UnityEngine;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Nhập model tắc kè gốc của Gecko Out (bản khôi phục trong <c>Assets/ThirdParty</c>) vào <c>_Project</c>:
@@ -34,7 +34,7 @@ namespace GeckoGo.Features.Gameplay
         /// <summary>Độ sáng (luminance) màu thân chuẩn trong atlas đỏ gốc – mốc tính độ đậm nhạt khi đổi màu.</summary>
         private const float ReferenceBodyLuminance = 0.404f;
 
-        [MenuItem("Tools/GeckoGo/Art/Import Gecko Model")]
+        [MenuItem("Tools/SnackyGo/Art/Import Gecko Model")]
         public static void Import()
         {
             GameObject source = AssetDatabase.LoadAssetAtPath<GameObject>(SourceSnakePrefab);

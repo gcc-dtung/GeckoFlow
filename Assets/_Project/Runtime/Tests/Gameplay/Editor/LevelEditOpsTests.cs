@@ -4,12 +4,12 @@ using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
 
-namespace GeckoGo.Features.Gameplay.Tests
+namespace SnackyGo.Features.Gameplay.Tests
 {
     /// <summary>
     /// EditMode: kiểm thử các thao tác chỉnh sửa màn chơi thuần trong <see cref="LevelEditOps"/>
     /// và cầu nối <see cref="PlayTestLevel"/> (không đụng asset trên đĩa).
-    /// Chạy: Window → General → Test Runner → EditMode (lọc assembly GeckoGo.Tests).
+    /// Chạy: Window → General → Test Runner → EditMode (lọc assembly SnackyGo.Tests).
     /// </summary>
     public class LevelEditOpsTests
     {
@@ -197,7 +197,7 @@ namespace GeckoGo.Features.Gameplay.Tests
             // Kẹp biên 1..9.
             Assert.IsTrue(LevelEditOps.ResizeBoard(board, 0, 15));
             Assert.AreEqual(1, board.rows);
-            Assert.AreEqual(9, board.cols);
+            Assert.AreEqual(LevelEditOps.MaxBoardCols, board.cols);
         }
 
         [Test]

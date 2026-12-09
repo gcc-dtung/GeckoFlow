@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>Section "progress" trong save: tiến trình màn chơi và kỷ lục sao của người chơi (chỉ số 0-based).</summary>
     [Serializable]

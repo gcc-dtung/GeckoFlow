@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Bộ sinh bản nháp màn chơi thuần C# theo thuật toán "chơi ngược" (T-024):

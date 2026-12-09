@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace GeckoGo.Shared
+namespace SnackyGo.Shared
 {
     /// <summary>
     /// Ảnh nền UI luôn phủ kín RectTransform cha (panel / canvas) trên mọi tỉ lệ màn hình.

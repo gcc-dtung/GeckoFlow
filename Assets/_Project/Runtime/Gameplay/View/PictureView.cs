@@ -1,10 +1,10 @@
 using System.Collections.Generic;
 using DG.Tweening;
-using GeckoGo.Core.Foundation;
+using SnackyGo.Core.Foundation;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Hàm toán học thuần tính kích thước ô pixel và chuyển đổi tọa độ ô tranh sang thế giới XZ.
@@ -123,6 +123,37 @@ namespace GeckoGo.Features.Gameplay
             float z = fit.OriginZ - ((r + 0.5f) * fit.PixelSize);
             return new Vector3(x, y, z);
         }
+
+        /// <summary>
+        /// Chuyển tọa độ thế giới XZ sang tọa độ ô tranh (r, c), nghịch đảo của <see cref="CellToWorld"/>.
+        /// Trả về <c>false</c> nếu điểm nằm ngoài biên tranh [0..Height-1, 0..Width-1] hoặc thông số khớp không hợp lệ.
+        /// </summary>
+        public static bool TryWorldToCell(in FitResult fit, Vector3 world, out int r, out int c)
+        {
+            if (fit.Width <= 0 || fit.Height <= 0 || fit.PixelSize <= 0f)
+            {
+                r = 0;
+                c = 0;
+                return false;
+            }
+
+            float localX = world.x - fit.OriginX;
+            float localZFromTop = fit.OriginZ - world.z;
+
+            int col = Mathf.FloorToInt(localX / fit.PixelSize);
+            int row = Mathf.FloorToInt(localZFromTop / fit.PixelSize);
+
+            if (row < 0 || row >= fit.Height || col < 0 || col >= fit.Width)
+            {
+                r = 0;
+                c = 0;
+                return false;
+            }
+
+            r = row;
+            c = col;
+            return true;
+        }
     }
 
     /// <summary>
@@ -132,7 +163,7 @@ namespace GeckoGo.Features.Gameplay
     /// Tranh 32×32 ở chế độ ghép kín dùng tối đa 20.480 đỉnh (tự chuyển sang <see cref="IndexFormat.UInt32"/> nếu vượt 65.535 đỉnh),
     /// chấp nhận được vì chỉ build 1 lần khi nạp màn/đổi bố cục và chỉ cập nhật vertex buffer khi có pixel bị ăn.
     /// </summary>
-    public class PictureView : MonoBehaviour
+    public partial class PictureView : MonoBehaviour
     {
         private const int FallbackVertsPerPixel = 20;
         private const int FallbackIndicesPerPixel = 30;
@@ -164,6 +195,10 @@ namespace GeckoGo.Features.Gameplay
         private const float EatBurstUpwardBias = 0.45f;
         private const float ClearConfettiYOffset = 0.45f;
         private const float ClearConfettiFallbackSpeed = 2.6f;
+        private const float PixelPopDuration = 0.26f;
+        private const float PixelPopGrowPart = 0.35f;
+        private const float PixelPopScale = 1.45f;
+        private const float PixelPopLift = 0.35f;
 
         private static readonly Color MissingPaletteColor = Color.magenta;
 
@@ -237,6 +272,19 @@ namespace GeckoGo.Features.Gameplay
         private float _standUpAmount;
         private Tween _standUpTween;
         private int[] _colorCounts = new int[0];
+        private readonly List<PixelPop> _pops = new List<PixelPop>();
+
+        private struct PixelPop
+        {
+            public int VertStart;
+            public Vector3 Center;
+            public Vector3 World;
+            public Color Color;
+            public float Start;
+        }
+
+        /// <summary>Bật thì pixel bị ăn phồng lên rồi thu nhỏ biến mất (booster Xóa màu) thay vì biến mất ngay.</summary>
+        public bool PopOnEat { get; set; }
         private readonly float[] _rippleAppliedRingLift = new float[RippleRadius + 1];
         private readonly float[] _rippleNextRingLift = new float[RippleRadius + 1];
         private Cell _rippleOrigin;
@@ -273,6 +321,7 @@ namespace GeckoGo.Features.Gameplay
         /// </summary>
         public void Init(PictureModel picture, Color[] palette, GameplayLayout layout, BoardView wallSource = null)
         {
+            StopIntro();
             ClearHighlightState(restoreMeshColors: false);
             ClearRippleState(restoreVertices: false);
             ClearStandUpState(restoreVertices: false);
@@ -928,6 +977,86 @@ namespace GeckoGo.Features.Gameplay
             return PictureGeometry.CellToWorld(_fit, r, c, SurfaceY);
         }
 
+        private void CollapsePixel(int vertStart, Vector3 collapsedPos)
+        {
+            for (int i = 0; i < _vertsPerPixel; i++)
+            {
+                _vertices[vertStart + i] = collapsedPos;
+                if (vertStart + i < _baseVertices.Count)
+                {
+                    _baseVertices[vertStart + i] = collapsedPos;
+                }
+            }
+        }
+
+        private void Update()
+        {
+            if (_pops.Count == 0)
+            {
+                return;
+            }
+
+            float now = Time.time;
+            for (int p = _pops.Count - 1; p >= 0; p--)
+            {
+                PixelPop pop = _pops[p];
+                float t = (now - pop.Start) / PixelPopDuration;
+                if (t >= 1f)
+                {
+                    CollapsePixel(pop.VertStart, pop.Center);
+                    EmitEatBurst(pop.World, pop.Color);
+                    _pops[p] = _pops[_pops.Count - 1];
+                    _pops.RemoveAt(_pops.Count - 1);
+                    continue;
+                }
+
+                // Phồng nhanh (OutQuad) rồi thu về 0 (InBack nhẹ), nảy lên theo Y.
+                float scale;
+                float lift;
+                if (t < PixelPopGrowPart)
+                {
+                    float k = t / PixelPopGrowPart;
+                    k = 1f - ((1f - k) * (1f - k));
+                    scale = Mathf.LerpUnclamped(1f, PixelPopScale, k);
+                    lift = PixelPopLift * k;
+                }
+                else
+                {
+                    float k = (t - PixelPopGrowPart) / (1f - PixelPopGrowPart);
+                    float back = k * k * ((2.2f * k) - 1.2f);
+                    scale = Mathf.Max(0f, Mathf.LerpUnclamped(PixelPopScale, 0f, back));
+                    lift = PixelPopLift * (1f - (k * 0.5f));
+                }
+
+                Vector3 offset = new Vector3(0f, lift, 0f);
+                for (int i = 0; i < _vertsPerPixel; i++)
+                {
+                    Vector3 bv = _baseVertices[pop.VertStart + i];
+                    _vertices[pop.VertStart + i] = pop.Center + ((bv - pop.Center) * scale) + offset;
+                }
+            }
+
+            _verticesDirty = true;
+        }
+
+        /// <summary>Kết thúc ngay mọi pixel đang pop (thu gọn đỉnh, không phát bụi).</summary>
+        private void FinishPops()
+        {
+            for (int p = 0; p < _pops.Count; p++)
+            {
+                if (_pops[p].VertStart + _vertsPerPixel <= _vertices.Count)
+                {
+                    CollapsePixel(_pops[p].VertStart, _pops[p].Center);
+                }
+            }
+
+            if (_pops.Count > 0)
+            {
+                _pops.Clear();
+                _verticesDirty = true;
+            }
+        }
+
         private void LateUpdate()
         {
             if (_mesh == null)
@@ -950,6 +1079,8 @@ namespace GeckoGo.Features.Gameplay
 
         private void OnDisable()
         {
+            StopIntro();
+            FinishPops();
             ClearHighlightState(restoreMeshColors: true);
             ClearRippleState(restoreVertices: true);
             ClearStandUpState(restoreVertices: true);
@@ -957,6 +1088,7 @@ namespace GeckoGo.Features.Gameplay
 
         private void OnDestroy()
         {
+            StopIntro();
             ClearHighlightState(restoreMeshColors: false);
             ClearRippleState(restoreVertices: false);
             ClearStandUpState(restoreVertices: false);
@@ -966,6 +1098,7 @@ namespace GeckoGo.Features.Gameplay
 
         private void OnLayoutChanged()
         {
+            StopIntro();
             if (_picture == null || _layout == null)
             {
                 return;
@@ -1001,13 +1134,22 @@ namespace GeckoGo.Features.Gameplay
                 (PixelBottomY + SurfaceY) * 0.5f,
                 worldCenter.z - _fit.CenterZ);
 
-            for (int i = 0; i < _vertsPerPixel; i++)
+            if (PopOnEat)
             {
-                _vertices[vertStart + i] = collapsedPos;
-                if (vertStart + i < _baseVertices.Count)
+                // Giữ đỉnh gốc trong _baseVertices tới khi pop xong; _pixelVertexStart = -1 nên các lớp khác bỏ qua pixel này.
+                _pops.Add(new PixelPop
                 {
-                    _baseVertices[vertStart + i] = collapsedPos;
-                }
+                    VertStart = vertStart,
+                    Center = collapsedPos,
+                    World = worldCenter,
+                    Color = ResolvePaletteColor(colorIndex),
+                    Start = Time.time,
+                });
+            }
+            else
+            {
+                CollapsePixel(vertStart, collapsedPos);
+                EmitEatBurst(worldCenter, ResolvePaletteColor(colorIndex));
             }
 
             _verticesDirty = true;
@@ -1019,7 +1161,6 @@ namespace GeckoGo.Features.Gameplay
                 colorCleared = _colorCounts[colorIndex] == 0;
             }
 
-            EmitEatBurst(worldCenter, ResolvePaletteColor(colorIndex));
             if (_picture.PixelsLeft == 0)
             {
                 ClearRippleState(restoreVertices: false);
@@ -1044,6 +1185,7 @@ namespace GeckoGo.Features.Gameplay
 
         private void RebuildMesh()
         {
+            _pops.Clear();
             Rect pictureRect = _layout.Current.Picture;
             int width = _picture.Width;
             int height = _picture.Height;
@@ -1318,6 +1460,14 @@ namespace GeckoGo.Features.Gameplay
             float innerMaxX = _fit.OriginX + _fit.GridWidth + wallClearance;
             float innerMaxZ = _fit.OriginZ + wallClearance;
             float innerMinZ = _fit.OriginZ - _fit.GridHeight - bottomCorridorHeight;
+            if (_layout != null)
+            {
+                // Khung tranh ôm luôn dải khay ngay dưới tranh (bố cục SnakyLayout), rộng ít nhất bằng dải khay dù tranh hẹp.
+                Rect tray = _layout.Current.Tray;
+                innerMinZ = Mathf.Min(innerMinZ, tray.yMin - 0.12f);
+                innerMinX = Mathf.Min(innerMinX, tray.xMin - 0.12f);
+                innerMaxX = Mathf.Max(innerMaxX, tray.xMax + 0.12f);
+            }
 
             Rect innerRect = Rect.MinMaxRect(innerMinX, innerMinZ, innerMaxX, innerMaxZ);
 
@@ -1332,7 +1482,7 @@ namespace GeckoGo.Features.Gameplay
 
             float wallHeight = Mathf.Max(0.32f, SurfaceY + 0.10f);
             float innerCornerRadius = Mathf.Min(0.14f, _fit.PixelSize * 0.35f);
-            float bottomCornerRadius = Mathf.Min(0.36f, Mathf.Min(sideWidth * 0.45f, innerRect.height * 0.22f));
+            float bottomCornerRadius = 0f; // chân trụ vuông: bo góc sẽ khuyết tường, lộ mép tối của tấm nền bên dưới
 
             Transform frameTransform = frame != null ? frame : frameMeshFilter != null ? frameMeshFilter.transform : null;
             if (frameTransform != null)
@@ -1361,17 +1511,17 @@ namespace GeckoGo.Features.Gameplay
             if (backPlateMeshFilter != null)
             {
                 EnsureProceduralMesh(ref _backPlateMesh, backPlateMeshFilter, "PictureBackPlateMesh");
-                // Tấm nền giấu mép (có bóng trong) dưới tường: thừa 0.25 lên trên và 2 bên. Đáy dừng ở chỗ tường bắt đầu bo cong,
-                // nếu kéo tới đáy tường thì mép tối 2 bên lộ ra dưới góc bo thành vệt bóng vòng quanh góc.
+                // Tấm nền giấu mép (có bóng trong) dưới tường: thừa 0.25 lên trên và 2 bên, đáy kéo tới đáy tường
+                // để dưới khay không lộ dải nền ngoài khác màu.
                 float tuck = 0.25f;
-                float bottomCut = bottomCornerRadius;
+                float bottomCut = 0f;
                 Vector2 plateSize = new Vector2(
                     innerRect.width + (tuck * 2f),
                     innerRect.height + tuck - bottomCut);
                 ProceduralMeshes.FillRoundedRectPlate(
                     _backPlateMesh,
                     plateSize,
-                    Mathf.Min(SlimBackPlateCornerRadius, innerCornerRadius + tuck),
+                    0.02f, // góc vuông: góc đáy bo tròn sẽ hở bóng tối cạnh chân tường
                     BackPlateHeight,
                     BackPlateCornerSegments);
 

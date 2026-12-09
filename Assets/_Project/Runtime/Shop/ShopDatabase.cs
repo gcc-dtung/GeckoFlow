@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace GeckoGo.Features.Shop
+namespace SnackyGo.Features.Shop
 {
     /// <summary>Loại gói sản phẩm trong Shop.</summary>
     public enum ShopProductKind
@@ -35,7 +35,7 @@ namespace GeckoGo.Features.Shop
     /// Danh sách gói bán trong Shop (<c>Data/Config/ShopDatabase.asset</c>).
     /// Thứ tự trong <see cref="products"/> là thứ tự hiển thị thẻ Shop.
     /// </summary>
-    [CreateAssetMenu(menuName = "GeckoGo/Config/Shop Database", fileName = "ShopDatabase")]
+    [CreateAssetMenu(menuName = "SnackyGo/Config/Shop Database", fileName = "ShopDatabase")]
     public class ShopDatabase : ScriptableObject
     {
         public List<ShopProduct> products = new List<ShopProduct>();

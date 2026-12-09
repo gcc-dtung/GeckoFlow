@@ -1,6 +1,6 @@
 using System;
 
-namespace GeckoGo.Core.Foundation
+namespace SnackyGo.Core.Foundation
 {
     /// <summary>Section "settings" của save v2: nhạc, âm thanh, rung (AudioManager).</summary>
     [Serializable]

@@ -3,7 +3,7 @@ using UnityEngine;
 using System.Runtime.InteropServices;
 #endif
 
-namespace GeckoGo.Core.Foundation
+namespace SnackyGo.Core.Foundation
 {
     /// <summary>
     /// Kiểu rung. Giá trị số khớp Plugins/iOS/HapticsIOS.mm, thêm mới thì thêm ở cuối.

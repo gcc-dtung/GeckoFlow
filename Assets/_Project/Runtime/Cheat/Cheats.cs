@@ -1,7 +1,7 @@
 #if !DISABLE_CHEATS
 using UnityEngine;
 
-namespace GeckoGo.Game
+namespace SnackyGo.Game
 {
     /// <summary>
     /// Cài cheat lúc mở game: GameBootstrap gọi <see cref="Install"/> cuối Awake (sau khi mọi service / component đã Init).

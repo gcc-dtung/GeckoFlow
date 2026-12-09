@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace GeckoGo.Shared
+namespace SnackyGo.Shared
 {
     /// <summary>
     /// Gốc của 1 tab trong Main Menu (vd Shop, Home...), đặt ở object gốc của prefab tab.

@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Giao diện mở rộng cho các cơ chế trên bảng tắc kè (băng, đá, khóa, sàn màu, cửa xoay…).
@@ -51,6 +51,15 @@ namespace GeckoGo.Features.Gameplay
 
         /// <summary>Gọi sau mỗi lần bộ đếm lượt tăng (sau mỗi lần có tắc kè vào lỗ).</summary>
         void OnTurn(BoardModel board);
+
+        /// <summary>Gọi khi tắc kè bị xóa thẳng khỏi bảng không qua lỗ (booster Xóa màu).</summary>
+        void OnGeckoRemoved(BoardModel board, Gecko gecko);
+
+        /// <summary>
+        /// Xử lý booster Búa đánh vào ô <paramref name="cell"/>: phá ngay 1 lớp vật cản / trạng thái nếu có
+        /// và trả về <c>true</c>; ngược lại không làm gì và trả về <c>false</c>.
+        /// </summary>
+        bool TryHammer(BoardModel board, Cell cell);
 
         /// <summary>Tạo bản sao độc lập của cơ chế để dùng khi nhân bản <see cref="BoardModel"/>.</summary>
         IBoardMechanic Clone();
@@ -133,6 +142,17 @@ namespace GeckoGo.Features.Gameplay
         /// <inheritdoc />
         public virtual void OnTurn(BoardModel board)
         {
+        }
+
+        /// <inheritdoc />
+        public virtual void OnGeckoRemoved(BoardModel board, Gecko gecko)
+        {
+        }
+
+        /// <inheritdoc />
+        public virtual bool TryHammer(BoardModel board, Cell cell)
+        {
+            return false;
         }
 
         /// <inheritdoc />

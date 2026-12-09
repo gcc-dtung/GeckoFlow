@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Luật thuần kiểm tra trạng thái mở khóa và nhận diện màn có cơ chế mới trong popup Chọn màn (GDD mục 8.3).

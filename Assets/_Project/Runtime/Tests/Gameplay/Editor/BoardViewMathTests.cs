@@ -1,7 +1,7 @@
 using NUnit.Framework;
 using UnityEngine;
 
-namespace GeckoGo.Features.Gameplay.Tests
+namespace SnackyGo.Features.Gameplay.Tests
 {
     /// <summary>
     /// Kiểm thử đơn vị cho <see cref="BoardGeometry"/>: căn khung 9×9 / 3×7, chặn trần kích thước ô,
@@ -48,8 +48,8 @@ namespace GeckoGo.Features.Gameplay.Tests
         [Test]
         public void Compute_Bang3x7TrongVungRongVaVungHep_FitDungChanTranMaxCellSizeVaCanGiua()
         {
-            // Trường hợp 1: vùng đủ rộng -> chặn trần ở MaxCellSize (1.6) và căn giữa.
-            Rect largeRect = new Rect(-7f, -5f, 14f, 10f);
+            // Trường hợp 1: vùng đủ rộng -> chặn trần ở MaxCellSize (2.2) và căn giữa.
+            Rect largeRect = new Rect(-9f, -5f, 18f, 10f);
             BoardGeometry.Metrics largeMetrics = BoardGeometry.Compute(largeRect, 3, 7);
 
             Assert.AreEqual(BoardGeometry.MaxCellSize, largeMetrics.CellSize, Epsilon);

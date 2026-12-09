@@ -1,7 +1,7 @@
 using System;
 using UnityEngine;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Quản lý bố cục màn chơi và camera orthographic (mặc định 90° nhìn thẳng từ trên xuống, hỗ trợ chỉnh góc nghiêng).
@@ -23,7 +23,19 @@ namespace GeckoGo.Features.Gameplay
         private bool _hasCalculated;
         private int _pictureWidth;
         private int _pictureHeight;
+        private int _boardRows;
+        private int _boardCols;
 
+        /// <summary>Báo kích thước bảng để tranh và bảng co giãn cho nhau (tính lại nếu đổi).</summary>
+        public void SetBoardSize(int rows, int cols)
+        {
+            if (_boardRows == rows && _boardCols == cols) return;
+            _boardRows = rows;
+            _boardCols = cols;
+            Recalculate();
+        }
+
+        /// <summary>Báo kích thước tranh để tính khung tranh (tính lại nếu đổi).</summary>
         public void SetPictureSize(int width, int height)
         {
             if (_pictureWidth == width && _pictureHeight == height) return;
@@ -98,7 +110,7 @@ namespace GeckoGo.Features.Gameplay
                 safeBottomFraction = 0f;
             }
 
-            _current = LayoutMath.Compute(aspect, safeTopFraction, safeBottomFraction, _pictureWidth, _pictureHeight);
+            _current = LayoutMath.Compute(aspect, safeTopFraction, safeBottomFraction, _pictureWidth, _pictureHeight, _boardRows, _boardCols);
             // Move region centers to their screen anchors without stretching any mesh.
             float sinPitch = Mathf.Sin(cameraPitch * Mathf.Deg2Rad);
             _current.Picture = PlaceForPitch(_current.Picture, sinPitch);

@@ -1,11 +1,11 @@
-using GeckoGo.Core.Contracts;
-using GeckoGo.Core.Foundation;
-using GeckoGo.Features.Gameplay;
-using GeckoGo.Features.Settings;
-using GeckoGo.Shared;
+using SnackyGo.Core.Contracts;
+using SnackyGo.Core.Foundation;
+using SnackyGo.Features.Gameplay;
+using SnackyGo.Features.Settings;
+using SnackyGo.Shared;
 using UnityEngine;
 
-namespace GeckoGo.Game
+namespace SnackyGo.Game
 {
     /// <summary>
     /// Điều phối chuyển giữa Main Menu và màn chơi, đồng thời cài <see cref="IScreenNavigator"/> và <see cref="IMenuPopups"/>.

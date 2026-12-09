@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace GeckoGo.Shared
+namespace SnackyGo.Shared
 {
     /// <summary>
     /// Phóng to / thu nhỏ và sáng / mờ nhẹ theo hình sin, lặp mãi (vd quầng sáng sau icon).

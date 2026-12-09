@@ -1,4 +1,4 @@
-Shader "GeckoGo/VertexColorLit"
+Shader "SnackyGo/VertexColorLit"
 {
     Properties
     {

@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace GeckoGo.Shared
+namespace SnackyGo.Shared
 {
     /// <summary>
     /// Đặt trên Canvas: mọi Button bên trong (kể cả đang tắt) có phản hồi khi nhấn (ButtonPress: tối đi khi giữ tay).

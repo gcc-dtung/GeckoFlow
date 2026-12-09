@@ -2,14 +2,14 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Kho dữ liệu màn chơi và tranh pixel dạng <see cref="ScriptableObject"/>.
     /// Tham chiếu trực tiếp các <see cref="TextAsset"/> JSON (không dùng Resources.Load),
     /// giải mã lười (lazy) và lưu cache trong dictionary.
     /// </summary>
-    [CreateAssetMenu(fileName = "LevelDatabase", menuName = "GeckoGo/Config/Level Database")]
+    [CreateAssetMenu(fileName = "LevelDatabase", menuName = "SnackyGo/Config/Level Database")]
     public class LevelDatabase : ScriptableObject
     {
         [SerializeField] private List<TextAsset> levels = new List<TextAsset>();
@@ -118,7 +118,8 @@ namespace GeckoGo.Features.Gameplay
         }
 #endif
 
-        private void ResetCache()
+        /// <summary>Xóa cache màn / tranh (Editor gọi khi file JSON trong Data/ đổi để không đọc bản cũ).</summary>
+        public void ResetCache()
         {
             _levelCache = null;
             _pictureCache = null;

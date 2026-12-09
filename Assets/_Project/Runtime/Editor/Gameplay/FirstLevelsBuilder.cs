@@ -6,7 +6,7 @@ using UnityEditor;
 using UnityEngine;
 using Random = System.Random;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Dựng 10 màn đầu (T-024, GDD 6.1 + 6.2) bằng Level Lab: mỗi màn thử nhiều seed, giữ bản giải được (Verify)
@@ -56,7 +56,7 @@ namespace GeckoGo.Features.Gameplay
             };
         }
 
-        [MenuItem("Tools/GeckoGo/Gameplay/Build First 10 Levels", priority = 105)]
+        [MenuItem("Tools/SnackyGo/Gameplay/Build First 10 Levels", priority = 105)]
         public static void BuildAllMenu()
         {
             Debug.Log("[FirstLevelsBuilder]\n" + BuildAll(true));

@@ -1,10 +1,10 @@
-using GeckoGo.Core.Contracts;
-using GeckoGo.Shared;
+using SnackyGo.Core.Contracts;
+using SnackyGo.Shared;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace GeckoGo.Features.Settings
+namespace SnackyGo.Features.Settings
 {
     /// <summary>
     /// Popup cài đặt: 3 nút tròn Nhạc / Âm thanh / Rung (<see cref="SettingToggleView"/>), nút X, Chơi lại, Home, Tiếp tục,

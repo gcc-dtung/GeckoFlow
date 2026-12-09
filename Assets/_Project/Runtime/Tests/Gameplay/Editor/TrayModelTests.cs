@@ -2,11 +2,11 @@ using System;
 using System.Collections.Generic;
 using NUnit.Framework;
 
-namespace GeckoGo.Features.Gameplay.Tests
+namespace SnackyGo.Features.Gameplay.Tests
 {
     /// <summary>
     /// EditMode: kiểm thử model khay chờ tắc kè (<see cref="TrayModel"/> và <see cref="TraySlot"/>).
-    /// Chạy: Window → General → Test Runner → EditMode (lọc assembly GeckoGo.Tests).
+    /// Chạy: Window → General → Test Runner → EditMode (lọc assembly SnackyGo.Tests).
     /// </summary>
     public class TrayModelTests
     {

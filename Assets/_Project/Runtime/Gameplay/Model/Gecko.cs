@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Trạng thái một con tắc kè trên bảng: danh sách ô thân từ đầu tới đuôi và các đoạn màu.

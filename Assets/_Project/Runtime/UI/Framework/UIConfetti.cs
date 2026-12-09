@@ -1,7 +1,7 @@
 using Coffee.UIExtensions;
 using UnityEngine;
 
-namespace GeckoGo.Shared
+namespace SnackyGo.Shared
 {
     /// <summary>
     /// Confetti bằng ParticleSystem vẽ lên uGUI qua UIParticle (package com.coffee.ui-particle):

@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>Thông tin chỉ đọc của một lớp màu bên trong của tắc kè lồng nhau.</summary>
     public readonly struct InnerLayer

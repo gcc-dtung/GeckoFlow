@@ -1,15 +1,15 @@
 using DG.Tweening;
-using GeckoGo.Core.Contracts;
-using GeckoGo.Core.Foundation;
+using SnackyGo.Core.Contracts;
+using SnackyGo.Core.Foundation;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace GeckoGo.Game
+namespace SnackyGo.Game
 {
     /// <summary>
     /// Hiệu ứng nảy khi bấm vào linh vật ở màn Home: nhảy bật lên rồi đáp xuống đàn hồi kèm co giãn nhẹ,
     /// phát âm ngắn vui và rung nhẹ. Gán <c>target</c> là object cha (Mascot root) để không xung đột
-    /// <c>anchoredPosition</c> với <see cref="GeckoGo.Shared.UIFloat"/> trên chính linh vật.
+    /// <c>anchoredPosition</c> với <see cref="SnackyGo.Shared.UIFloat"/> trên chính linh vật.
     /// </summary>
     public class MascotTapBounce : MonoBehaviour
     {

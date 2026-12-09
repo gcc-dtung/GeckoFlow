@@ -2,7 +2,7 @@ using System.IO;
 using UnityEditor;
 using UnityEngine;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Công cụ Editor bake sẵn các mesh bo tròn dùng chung cho in-game vào thư mục <c>Source/Art/InGame/Meshes</c>.
@@ -13,7 +13,7 @@ namespace GeckoGo.Features.Gameplay
         private const string OutputFolder = "Assets/_Project/Source/Art/InGame/Meshes";
 
         /// <summary>Bake toàn bộ bộ mesh in-game và lưu asset.</summary>
-        [MenuItem("Tools/GeckoGo/Art/Bake Meshes")]
+        [MenuItem("Tools/SnackyGo/Art/Bake Meshes")]
         public static void BakeAll()
         {
             EnsureFolder(OutputFolder);
@@ -53,7 +53,7 @@ namespace GeckoGo.Features.Gameplay
         /// <summary>
         /// Bake mesh khối pixel nhân vật chibi (thân gối bo tròn bóng + 2 chân nhỏ dễ thương ở đáy, UV chuẩn cho mặt trước & mặt trên).
         /// </summary>
-        [MenuItem("Tools/GeckoGo/Art/Bake Pixel Chibi Mesh")]
+        [MenuItem("Tools/SnackyGo/Art/Bake Pixel Chibi Mesh")]
         public static Mesh BakePixelChibi()
         {
             const string folder = OutputFolder + "/DataGame";

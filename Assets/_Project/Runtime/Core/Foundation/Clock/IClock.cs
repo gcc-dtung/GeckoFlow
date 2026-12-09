@@ -1,6 +1,6 @@
 using System;
 
-namespace GeckoGo.Core.Foundation
+namespace SnackyGo.Core.Foundation
 {
     /// <summary>Đồng hồ chống chỉnh giờ máy (năng lượng, điểm danh, quà theo ngày). Cài đặt: TrustedClockService.</summary>
     public interface IClock

@@ -1,7 +1,8 @@
 #if !DISABLE_CHEATS
-using GeckoGo.Features.Gameplay;
+using SnackyGo.Core.Foundation;
+using SnackyGo.Features.Gameplay;
 
-namespace GeckoGo.Game
+namespace SnackyGo.Game
 {
     /// <summary>
     /// Tab "Màn chơi" trong Cheat / Debug Panel: chuyển màn, chơi lại, thắng ngay, mở thêm ô khay và ăn nhanh theo màu (GDD mục 6.4).
@@ -68,6 +69,8 @@ namespace GeckoGo.Game
             menu.Row(Tab,
                 new CheatButton("Thắng ngay", gameplay.CheatWin, closePanel: true),
                 new CheatButton("+1 ô khay", () => gameplay.CheatAddTraySlot()));
+            menu.Button(Tab, "Booster +5 mỗi loại", () => AddBoosters(gameplay, 5));
+            menu.Button(Tab, "Reset tutorial booster", () => ResetBoosterTutorials(gameplay));
 
             // Hàng nút ăn theo bảng màu của tranh hiện tại (tối đa 8 màu, nhãn đọc động theo tranh đang chơi).
             menu.Header(Tab, "Ăn pixel đang lộ theo màu");
@@ -130,6 +133,38 @@ namespace GeckoGo.Game
             {
                 gameplay.CheatEatColor(colorIndex);
             }
+        }
+
+        private static void AddBoosters(GameplayController gameplay, int amount)
+        {
+            ISaveService save = Cheats.Services != null ? Cheats.Services.Save : null;
+            if (save == null)
+            {
+                return;
+            }
+
+            BoosterSave data = save.Get<BoosterSave>(BoosterSave.Key);
+            for (int i = 0; i < BoosterRules.Count; i++)
+            {
+                data.AddCount((BoosterType)i, amount);
+            }
+
+            save.MarkDirty();
+            gameplay?.NotifyBoostersChanged();
+        }
+
+        private static void ResetBoosterTutorials(GameplayController gameplay)
+        {
+            ISaveService save = Cheats.Services != null ? Cheats.Services.Save : null;
+            if (save == null)
+            {
+                return;
+            }
+
+            BoosterSave data = save.Get<BoosterSave>(BoosterSave.Key);
+            data.ResetTutorials();
+            save.MarkDirty();
+            gameplay?.NotifyBoostersChanged();
         }
     }
 }

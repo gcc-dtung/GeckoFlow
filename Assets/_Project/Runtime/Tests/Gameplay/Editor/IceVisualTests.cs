@@ -1,10 +1,10 @@
 using NUnit.Framework;
 
-namespace GeckoGo.Features.Gameplay.Tests
+namespace SnackyGo.Features.Gameplay.Tests
 {
     /// <summary>
     /// EditMode: kiểm thử công thức thuần <see cref="IceVisual"/> (độ nứt băng theo số lượt và giới hạn số hạt theo frame).
-    /// Chạy: Window → General → Test Runner → EditMode (lọc assembly GeckoGo.Tests).
+    /// Chạy: Window → General → Test Runner → EditMode (lọc assembly SnackyGo.Tests).
     /// </summary>
     public class IceVisualTests
     {

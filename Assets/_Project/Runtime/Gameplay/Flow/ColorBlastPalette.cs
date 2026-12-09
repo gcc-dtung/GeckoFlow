@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Bảng 28 màu chuẩn của game. Tranh lưu màu khối (<see cref="Entry.Block"/>, "màu trong dữ liệu 3D");
@@ -25,6 +25,21 @@ namespace GeckoGo.Features.Gameplay
                 Top = PaletteColors.ParseHex(top);
                 Highlight = PaletteColors.ParseHex(highlight);
                 Edge = PaletteColors.ParseHex(edge);
+            }
+
+            /// <summary>Bản sao giữ tên và màu khối (khóa tra cứu), thay 3 tông hiển thị.</summary>
+            public Entry WithTones(Color top, Color highlight, Color edge)
+            {
+                return new Entry(Name, Block, top, highlight, edge);
+            }
+
+            private Entry(string name, Color block, Color top, Color highlight, Color edge)
+            {
+                Name = name;
+                Block = block;
+                Top = top;
+                Highlight = highlight;
+                Edge = edge;
             }
         }
 
@@ -62,6 +77,15 @@ namespace GeckoGo.Features.Gameplay
             new Entry("PastelOrange", "#D2914F", "#F8A855", "#FDCE94", "#E58B33"),
             new Entry("Ice", "#FFFFFF", "#FFFFFF", "#FFFFFF", "#B9D9F5"),
         };
+
+        /// <summary>
+        /// Đổi 3 tông hiển thị của màu thứ <paramref name="index"/> (Palette Tuner trong Editor dùng để xem thử).
+        /// Màu khối giữ nguyên vì tranh tra cứu theo nó. Chỉ có hiệu lực tới lần nạp lại code nếu không lưu vào file.
+        /// </summary>
+        public static void SetTones(int index, Color top, Color highlight, Color edge)
+        {
+            Entries[index] = Entries[index].WithTones(top, highlight, edge);
+        }
 
         // Hex 8 bit đổi qua float rồi lại: so khớp theo sai số nhỏ thay vì ==.
         private const float MatchEpsilon = 1.5f / 255f;

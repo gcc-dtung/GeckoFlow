@@ -1,6 +1,6 @@
 using System;
 
-namespace GeckoGo.Core.Foundation
+namespace SnackyGo.Core.Foundation
 {
     /// <summary>Ngày theo lịch dạng số (số ngày từ 1/1/1970), dùng cho phần thưởng / sự kiện theo ngày.</summary>
     public static class DayNumber

@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>Kiểu khớp nối tại phía đuôi của một đoạn trong chuỗi tắc kè dính nối đuôi.</summary>
     public enum LinkedTailJoint

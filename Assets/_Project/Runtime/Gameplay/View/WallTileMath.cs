@@ -1,7 +1,7 @@
 using System;
 using System.Text;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Toán học thuần cho bộ gạch tường TileFace (không phụ thuộc UnityEngine).

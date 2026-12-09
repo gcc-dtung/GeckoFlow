@@ -1,7 +1,7 @@
 using System;
 using UnityEngine;
 
-namespace GeckoGo.Core.Foundation
+namespace SnackyGo.Core.Foundation
 {
     /// <summary>
     /// IAP giả lập khi chưa tích hợp SDK thanh toán thật (Google Play Billing / App Store / Unity IAP).

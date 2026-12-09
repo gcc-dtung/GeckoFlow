@@ -1,4 +1,4 @@
-namespace GeckoGo.Core.Contracts
+namespace SnackyGo.Core.Contracts
 {
     /// <summary>
     /// Mở popup dùng chung từ feature bất kỳ (App cài đặt, vd ScreenFlow). Thêm hàm khi game có popup chung mới.

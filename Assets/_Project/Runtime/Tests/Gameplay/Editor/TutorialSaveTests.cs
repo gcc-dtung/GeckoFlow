@@ -1,9 +1,9 @@
 using System.Collections.Generic;
-using GeckoGo.Core.Foundation;
-using GeckoGo.Game;
+using SnackyGo.Core.Foundation;
+using SnackyGo.Game;
 using NUnit.Framework;
 
-namespace GeckoGo.Features.Gameplay.Tests
+namespace SnackyGo.Features.Gameplay.Tests
 {
     /// <summary>
     /// EditMode: kiểm thử <see cref="TutorialSave"/>, <see cref="TutorialProgress"/> (đánh dấu cơ chế đã xem,

@@ -1,7 +1,7 @@
 using NUnit.Framework;
 using UnityEngine;
 
-namespace GeckoGo.Features.Gameplay.Tests
+namespace SnackyGo.Features.Gameplay.Tests
 {
     /// <summary>
     /// Kiểm thử đơn vị cho bộ sinh mesh hình học bo tròn <see cref="ProceduralMeshes"/>:

@@ -1,4 +1,4 @@
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Thông tin về một đoạn tắc kè vừa chui vào lỗ thành công (dùng cho sự kiện, cơ chế và phần View).

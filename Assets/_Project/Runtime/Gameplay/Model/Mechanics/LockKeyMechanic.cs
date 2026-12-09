@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Cơ chế khóa &amp; chìa trên tắc kè (GDD mục 5.2): tắc kè bị xích khóa màu (vàng / bạc / đồng) không thể kéo.
@@ -146,12 +146,27 @@ namespace GeckoGo.Features.Gameplay
         public override void OnGeckoExited(BoardModel board, Gecko gecko, ExitInfo info)
         {
             // Chìa chỉ dùng đúng 1 lần khi tắc kè mang chìa vào lỗ lần đầu tiên.
-            if (!_keys.TryGetValue(info.GeckoId, out string keyColor))
+            UseKey(info.GeckoId);
+        }
+
+        /// <inheritdoc />
+        public override void OnGeckoRemoved(BoardModel board, Gecko gecko)
+        {
+            // Con mang chìa bị Xóa màu: coi như chìa đã dùng, không thì ổ khóa không bao giờ mở.
+            if (gecko != null)
+            {
+                UseKey(gecko.Id);
+            }
+        }
+
+        private void UseKey(int geckoId)
+        {
+            if (!_keys.TryGetValue(geckoId, out string keyColor))
             {
                 return;
             }
 
-            _keys.Remove(info.GeckoId);
+            _keys.Remove(geckoId);
             DecrementMissing(keyColor);
 
             if (GetMissingKeys(keyColor) <= 0)
@@ -160,6 +175,25 @@ namespace GeckoGo.Features.Gameplay
             }
 
             Changed?.Invoke();
+        }
+
+        /// <inheritdoc />
+        public override bool TryHammer(BoardModel board, Cell cell)
+        {
+            if (board == null)
+            {
+                return false;
+            }
+
+            int geckoId = board.GeckoIdAt(cell);
+            if (geckoId < 0 || !IsLocked(geckoId, out _))
+            {
+                return false;
+            }
+
+            _lockedGeckos.Remove(geckoId);
+            Changed?.Invoke();
+            return true;
         }
 
         /// <inheritdoc />

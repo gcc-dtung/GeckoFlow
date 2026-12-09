@@ -1,8 +1,8 @@
 using System;
-using GeckoGo.Core.Contracts;
-using GeckoGo.Core.Foundation;
+using SnackyGo.Core.Contracts;
+using SnackyGo.Core.Foundation;
 
-namespace GeckoGo.Features.Economy
+namespace SnackyGo.Features.Economy
 {
     /// <summary>
     /// Lắng nghe <see cref="LevelCompletedEvent"/> để thưởng coin vào ví theo mức khó màn chơi (GDD 7.3).

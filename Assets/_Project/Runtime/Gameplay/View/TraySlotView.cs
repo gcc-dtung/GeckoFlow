@@ -2,7 +2,7 @@ using DG.Tweening;
 using TMPro;
 using UnityEngine;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Hiển thị một ô trên khay chờ tắc kè: nền ô, biểu tượng khóa, số pixel còn lại (TMP 3D xoay hướng lên camera).
@@ -91,6 +91,7 @@ namespace GeckoGo.Features.Gameplay
         private Tween _punchTween;
         private Tween _countPunchTween;
         private Tween _warningTween;
+        private Tween _holePunchTween;
         private bool _isWarning;
         private Sequence _popSequence;
         private Sequence _shockwaveSequence;
@@ -478,6 +479,54 @@ namespace GeckoGo.Features.Gameplay
             _punchTween = tween;
         }
 
+        /// <summary>
+        /// Chỉ lỗ khay nảy (ô khay đứng yên) khi pixel / đốt từ tranh về miệng rắn trên khay. Ô không có lỗ khay thì nhún cả ô như cũ.
+        /// </summary>
+        public void PunchHole()
+        {
+            if (!UsesEmerge)
+            {
+                Punch();
+                return;
+            }
+
+            CaptureBaseScalesIfNeeded();
+            if (_popSequence != null)
+            {
+                return; // lỗ đang mở / đóng: để hoạt ảnh đó chạy hết.
+            }
+
+            KillHolePunchTween();
+            Transform t = trayHole;
+            t.localScale = _holeBaseScale;
+            Tween tw = null;
+            tw = t.DOPunchScale(_holeBaseScale * PunchScaleAmount, PunchDuration, PunchVibrato, PunchElasticity)
+                .SetLink(gameObject)
+                .OnKill(() =>
+                {
+                    if (_holePunchTween == tw)
+                    {
+                        _holePunchTween = null;
+                    }
+
+                    if (t != null)
+                    {
+                        t.localScale = _holeBaseScale;
+                    }
+                });
+            _holePunchTween = tw;
+        }
+
+        private void KillHolePunchTween()
+        {
+            if (_holePunchTween != null)
+            {
+                Tween toKill = _holePunchTween;
+                _holePunchTween = null;
+                toKill.Kill();
+            }
+        }
+
         /// <summary>Phát hoạt ảnh bung thu gọn khi ô khay vừa được dọn trống.</summary>
         public void PopClear()
         {
@@ -573,10 +622,10 @@ namespace GeckoGo.Features.Gameplay
             ApplyColorKeepBlock(trayHoleRing, color);
             if (trayHoleRing != null)
             {
-                // Viền xoay giống hệt lỗ trên bảng (HoleView).
+                // Viền lỗ trên khay chỉ tô màu, không vệt xoay (góp ý: nhìn lâu bị chóng mặt).
                 trayHoleRing.GetPropertyBlock(_sharedPropBlock);
-                _sharedPropBlock.SetFloat(RingBandsId, HoleView.RingBandsStrength);
-                _sharedPropBlock.SetFloat(RingSpinSpeedId, HoleView.RingIdleSpinSpeed);
+                _sharedPropBlock.SetFloat(RingBandsId, 0f);
+                _sharedPropBlock.SetFloat(RingSpinSpeedId, 0f);
                 trayHoleRing.SetPropertyBlock(_sharedPropBlock);
             }
 
@@ -717,6 +766,7 @@ namespace GeckoGo.Features.Gameplay
         private void KillTweens()
         {
             KillPunchTween();
+            KillHolePunchTween();
             KillCountPunchTween();
             KillPopSequence();
         }

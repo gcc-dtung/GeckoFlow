@@ -2,7 +2,7 @@
 // Màu băng xanh nhạt trong suốt, viền sáng Fresnel + viền mép UV (rõ cả trên đĩa phẳng và camera ortho nhìn thẳng xuống),
 // dải sáng chéo giả lập bề mặt băng bóng, và mạng vết nứt sinh bằng hàm Voronoi theo _CrackAmount (0 = nguyên, 1 = nứt hết)
 // hoặc texture vết nứt tùy chọn (_CrackTex). Hỗ trợ đổi thuộc tính qua MaterialPropertyBlock.
-Shader "GeckoGo/IceOverlay"
+Shader "SnackyGo/IceOverlay"
 {
     Properties
     {

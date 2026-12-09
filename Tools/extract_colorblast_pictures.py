@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Extract real pixel-art PictureData JSON files for GeckoGo from ColorBlastBlockShooter
+Extract real pixel-art PictureData JSON files for SnackyGo from ColorBlastBlockShooter
 Level_*.bytes assets (GZip-compressed Google Protobuf `DataLevel` binaries).
 
 Format summary (discovered from ColorBlastBlockShooter):
@@ -12,7 +12,7 @@ Format summary (discovered from ColorBlastBlockShooter):
       - `mechanic = value % 100` (1 = Normal, 5 = Hidden, 0 = Empty, others = special blockers)
       - `idColor  = (value // 100) % 100` (1-based: 1..27 -> `PixelMaterial (idColor - 1)`)
   - Y-axis orientation: Unity world-space bottom-up in source (`raw[0]` is bottom row),
-    so rows are reversed vertically (`rows[0]` = top row) to match GeckoGo `PictureData`.
+    so rows are reversed vertically (`rows[0]` = top row) to match SnackyGo `PictureData`.
 
 Usage examples:
   python Tools/extract_colorblast_pictures.py --stats
@@ -222,7 +222,7 @@ def extract_color_grid(
     mechs_seen = set()
     grid: List[List[int]] = []
 
-    # Reverse Y so index 0 is the TOP row (GeckoGo PictureData convention).
+    # Reverse Y so index 0 is the TOP row (SnackyGo PictureData convention).
     for raw_row in reversed(raw_rows):
         row: List[int] = []
         for c in range(orig_w):
@@ -302,7 +302,7 @@ def build_picture_data(
     source_label: str,
     theme: str = "ColorBlast",
 ) -> dict:
-    """Build and strictly validate a GeckoGo PictureData dict."""
+    """Build and strictly validate a SnackyGo PictureData dict."""
     w = info["width"]
     h = info["height"]
     if not (MIN_DIM <= w <= MAX_DIM and MIN_DIM <= h <= MAX_DIM):
@@ -350,7 +350,7 @@ def build_picture_data(
 
 
 def validate_picture_data(picture: dict) -> None:
-    """Mirror GeckoGo PictureData & LevelValidator.ValidatePicture rules."""
+    """Mirror SnackyGo PictureData & LevelValidator.ValidatePicture rules."""
     w = picture["width"]
     h = picture["height"]
     if not (MIN_DIM <= w <= MAX_DIM and MIN_DIM <= h <= MAX_DIM):
@@ -572,7 +572,7 @@ def print_ascii_preview(picture: dict, palette_map: Dict[int, Tuple[str, str, st
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Extract ColorBlast pixel-art into GeckoGo PictureData JSONs.")
+    parser = argparse.ArgumentParser(description="Extract ColorBlast pixel-art into SnackyGo PictureData JSONs.")
     parser.add_argument("--source-dir", default=DEFAULT_SOURCE_DIR, help="Path to DataNormal directory")
     parser.add_argument("--materials-dir", default=DEFAULT_MATERIALS_DIR, help="Path to PixelMaterial .asset directory")
     parser.add_argument("--output-dir", default=DEFAULT_OUTPUT_DIR, help="Output directory for PictureData JSONs")

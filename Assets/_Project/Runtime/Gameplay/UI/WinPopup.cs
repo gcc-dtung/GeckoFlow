@@ -1,14 +1,14 @@
 using System;
 using System.Collections.Generic;
 using DG.Tweening;
-using GeckoGo.Core.Contracts;
-using GeckoGo.Core.Foundation;
-using GeckoGo.Shared;
+using SnackyGo.Core.Contracts;
+using SnackyGo.Core.Foundation;
+using SnackyGo.Shared;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Popup thắng màn theo giao diện PawShika:

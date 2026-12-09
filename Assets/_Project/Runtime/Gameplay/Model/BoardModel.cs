@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Model C# thuần của bảng tắc kè: quản lý lưới tường, tắc kè (đơn hoặc nhiều đoạn),
@@ -54,6 +54,9 @@ namespace GeckoGo.Features.Gameplay
 
         /// <summary>Phát ra sau khi một đoạn tắc kè vào lỗ và rời khỏi bảng.</summary>
         public event Action<ExitInfo> GeckoExited;
+
+        /// <summary>Phát ra sau khi một tắc kè bị loại bỏ trực tiếp khỏi bảng (ví dụ booster Xóa màu, không tính lượt).</summary>
+        public event Action<Gecko> GeckoRemoved;
 
         /// <summary>
         /// Phát ra khi một tắc kè trên bảng được thay thế / đổi trạng thái tại chỗ sau khi vào lỗ
@@ -558,6 +561,131 @@ namespace GeckoGo.Features.Gameplay
         }
 
         /// <summary>
+        /// Cho tắc kè <paramref name="gecko"/> chui thẳng vào lỗ <paramref name="holeId"/> bằng đầu mút <paramref name="end"/>
+        /// mà không cần đứng kề lỗ (dùng cho booster Chui lỗ). Kiểm tra trạng thái giữ tắc kè, lỗ mở, đúng màu và khay còn chỗ;
+        /// khi hợp lệ sẽ chạy đúng luồng <see cref="ApplyHoleExit"/> (tăng lượt, phát <see cref="GeckoExited"/> và chạy cơ chế).
+        /// </summary>
+        public bool TryForceExit(Gecko gecko, GeckoEnd end, int holeId, out StepBlock reason)
+        {
+            if (gecko == null || gecko.IsGone || gecko.Cells.Count == 0 || gecko.Segments.Count == 0)
+            {
+                reason = StepBlock.GeckoCannotMove;
+                return false;
+            }
+
+            StepBlock moveBlock = GetMoveBlock(gecko);
+            if (moveBlock != StepBlock.None)
+            {
+                reason = moveBlock;
+                return false;
+            }
+
+            StepBlock exitBlock = GetExitBlock(gecko, end);
+            if (exitBlock != StepBlock.None)
+            {
+                reason = exitBlock;
+                return false;
+            }
+
+            if (holeId < 0 || holeId >= _holes.Count)
+            {
+                reason = StepBlock.HoleClosed;
+                return false;
+            }
+
+            Hole hole = _holes[holeId];
+            if (hole == null || hole.IsGone)
+            {
+                reason = StepBlock.HoleClosed;
+                return false;
+            }
+
+            if (hole.CurrentColor != gecko.EndColor(end))
+            {
+                reason = StepBlock.HoleWrongColor;
+                return false;
+            }
+
+            StepBlock holeBlock = GetHoleBlock(hole);
+            if (holeBlock != StepBlock.None)
+            {
+                reason = holeBlock;
+                return false;
+            }
+
+            if (!_hasTraySpace())
+            {
+                reason = StepBlock.TrayFull;
+                return false;
+            }
+
+            ApplyHoleExit(gecko, end, holeId);
+            reason = StepBlock.None;
+            return true;
+        }
+
+        /// <summary>
+        /// Loại bỏ trực tiếp một tắc kè khỏi bảng (dùng cho booster Xóa màu): giải phóng các ô chiếm chỗ,
+        /// đặt <see cref="Gecko.IsGone"/> = <c>true</c>, xóa danh sách ô / đoạn và phát <see cref="GeckoRemoved"/>.
+        /// Không tăng <see cref="Turns"/>.
+        /// </summary>
+        public bool RemoveGecko(Gecko gecko)
+        {
+            if (gecko == null || gecko.IsGone)
+            {
+                return false;
+            }
+
+            List<Cell> cells = gecko.Cells;
+            for (int i = 0; i < cells.Count; i++)
+            {
+                Cell cell = cells[i];
+                if (InBounds(cell) && _occupancy[Index(cell)] == gecko.Id)
+                {
+                    _occupancy[Index(cell)] = -1;
+                }
+            }
+
+            int color = gecko.HeadColor;
+            cells.Clear();
+            gecko.Segments.Clear();
+            gecko.IsGone = true;
+
+            // Con này không bao giờ vào lỗ nữa: tiêu luôn 1 lượt màu của nó trong lỗ, không thì lỗ chờ mãi.
+            ConsumeHoleColorOf(color);
+
+            for (int i = 0; i < _mechanics.Count; i++)
+            {
+                _mechanics[i].OnGeckoRemoved(this, gecko);
+            }
+
+            GeckoRemoved?.Invoke(gecko);
+            return true;
+        }
+
+        /// <summary>
+        /// Dùng booster Búa đánh vào ô <paramref name="cell"/>: duyệt các cơ chế theo thứ tự,
+        /// cơ chế đầu tiên phá thành công sẽ dừng và trả về <c>true</c>. Không tăng <see cref="Turns"/>.
+        /// </summary>
+        public bool TryHammer(Cell cell)
+        {
+            if (!InBounds(cell))
+            {
+                return false;
+            }
+
+            for (int i = 0; i < _mechanics.Count; i++)
+            {
+                if (_mechanics[i].TryHammer(this, cell))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
         /// Tạo bản sao sâu độc lập của toàn bộ bảng (tường, lưới chiếm chỗ, tắc kè, lỗ và các cơ chế).
         /// Tham chiếu delegate <see cref="HasTraySpace"/> được giữ nguyên; các sự kiện C# không được sao chép.
         /// </summary>
@@ -790,6 +918,49 @@ namespace GeckoGo.Features.Gameplay
             gecko.Segments.Clear();
             gecko.Segments.Add(new GeckoSegment(replacement.Color, replacement.Value, cellsBefore.Length));
             gecko.IsGone = false;
+        }
+
+        /// <summary>
+        /// Bỏ 1 mục màu <paramref name="color"/> khỏi hàng đợi lỗ (rắn bị Xóa màu): ưu tiên lỗ đang nhận đúng màu đó,
+        /// không có thì lỗ còn màu đó ở phía sau hàng đợi. Lỗ vĩnh viễn không đổi. Hết màu thì lỗ biến mất.
+        /// </summary>
+        private void ConsumeHoleColorOf(int color)
+        {
+            if (color < 0)
+            {
+                return;
+            }
+
+            Hole fallback = null;
+            for (int i = 0; i < _holes.Count; i++)
+            {
+                Hole hole = _holes[i];
+                if (hole == null || hole.IsGone || hole.Kind == HoleKind.Permanent)
+                {
+                    continue;
+                }
+
+                if (hole.CurrentColor == color)
+                {
+                    ConsumeHole(hole);
+                    return;
+                }
+
+                if (fallback == null && hole.Colors.Contains(color))
+                {
+                    fallback = hole;
+                }
+            }
+
+            if (fallback != null)
+            {
+                fallback.Colors.Remove(color);
+                if (fallback.Colors.Count == 0)
+                {
+                    fallback.IsGone = true;
+                    _holeAt[Index(fallback.Cell)] = -1;
+                }
+            }
         }
 
         private void ConsumeHole(Hole hole)

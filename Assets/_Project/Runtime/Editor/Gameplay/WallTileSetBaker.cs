@@ -3,7 +3,7 @@ using System.IO;
 using UnityEditor;
 using UnityEngine;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Công cụ Editor bake bộ 15 mesh tường TileFace từ <c>ThirdParty/ModelGallery</c> sang <c>_Project</c>,
@@ -23,7 +23,7 @@ namespace GeckoGo.Features.Gameplay
         private const string WallAtlasPath = "Assets/_Project/Source/Art/InGame/Textures/T_WallAtlas.png";
         private const string WallMaterialFolder = "Assets/_Project/Source/Effect/Materials";
         private const string WallMaterialPath = "Assets/_Project/Source/Effect/Materials/M_Wall.mat";
-        private const string SoftToyShaderName = "GeckoGo/SoftToy";
+        private const string SoftToyShaderName = "SnackyGo/SoftToy";
 
         // Ngưỡng phân tích hình học của gạch tường trên ô đơn vị [-0.5..0.5].
         private const float SideNormalThreshold = 0.9f;
@@ -44,7 +44,7 @@ namespace GeckoGo.Features.Gameplay
         private static readonly Color32 WallBevelColor = new Color32(176, 198, 218, 255);    // Cột 4: vát bo cạnh
         private static readonly Color32 WallSideColor = new Color32(150, 174, 197, 255);     // Cột 5: mặt bên
 
-        // Thông số material M_Wall (shader GeckoGo/SoftToy).
+        // Thông số material M_Wall (shader SnackyGo/SoftToy).
         private static readonly Color WallSpecColor = new Color(1f, 1f, 1f, 0.05f);
         private static readonly Color WallRimLightColor = new Color(1f, 1f, 1f, 0f);
         private static readonly Color WallAmbientColor = new Color(0.7f, 0.72f, 0.78f, 1f);
@@ -72,7 +72,7 @@ namespace GeckoGo.Features.Gameplay
         /// <summary>
         /// Bake toàn bộ 15 mesh tường, asset <c>WallTileSet</c>, texture <c>T_WallAtlas</c> và material <c>M_Wall</c>.
         /// </summary>
-        [MenuItem("Tools/GeckoGo/Art/Bake Wall Tiles")]
+        [MenuItem("Tools/SnackyGo/Art/Bake Wall Tiles")]
         public static void BakeAll()
         {
             EnsureFolder(WallMeshFolder);
@@ -184,7 +184,7 @@ namespace GeckoGo.Features.Gameplay
             // Bước 5: Tạo / cập nhật texture atlas tường T_WallAtlas.png với 5 pixel bảng màu tường mới.
             Texture2D wallAtlas = BakeWallAtlasTexture();
 
-            // Bước 6: Tạo / cập nhật material M_Wall.mat dùng shader GeckoGo/SoftToy.
+            // Bước 6: Tạo / cập nhật material M_Wall.mat dùng shader SnackyGo/SoftToy.
             BakeWallMaterial(wallAtlas);
 
             AssetDatabase.SaveAssets();

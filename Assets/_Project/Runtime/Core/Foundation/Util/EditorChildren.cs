@@ -2,7 +2,7 @@
 using UnityEditor;
 using UnityEngine;
 
-namespace GeckoGo.Core.Foundation
+namespace SnackyGo.Core.Foundation
 {
     /// <summary>
     /// Chỉ trong Editor: dựng sẵn object con cho component (thay cho tạo / AddComponent lúc chạy, guide 8.3).

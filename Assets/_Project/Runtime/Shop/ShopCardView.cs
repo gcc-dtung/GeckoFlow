@@ -4,7 +4,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace GeckoGo.Features.Shop
+namespace SnackyGo.Features.Shop
 {
     /// <summary>
     /// Thẻ hiển thị một gói trong Shop: icon, tên, mô tả phần thưởng, nút giá, nhãn "Lời nhất" khi <c>bestValue</c>,

@@ -3,7 +3,7 @@ using DG.Tweening;
 using TMPro;
 using UnityEngine;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Hiển thị ổ khóa 3D kèm vòng xích quanh đầu / cổ tắc kè bị khóa (<c>LockRig_Silver</c> / <c>LockRig_Gold</c>).

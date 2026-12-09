@@ -1,6 +1,6 @@
 using NUnit.Framework;
 
-namespace GeckoGo.Features.Gameplay.Tests
+namespace SnackyGo.Features.Gameplay.Tests
 {
     /// <summary>EditMode: tìm đường cho đầu đang kéo tới ô ngón tay chỉ (<see cref="DragPathfinder"/>).</summary>
     public class DragPathfinderTests
@@ -55,6 +55,33 @@ namespace GeckoGo.Features.Gameplay.Tests
             var finder = new DragPathfinder();
             Assert.IsFalse(finder.TryFirstStep(board, g, GeckoEnd.Head, new Cell(0, 2), 24, out _));
             Assert.IsFalse(board.CheckStep(g, GeckoEnd.Head, new Cell(0, 1)).Ok);
+        }
+
+        [Test]
+        public void TryFirstStep_DuongCheo_DiBacThangBamDuongThang()
+        {
+            // Bảng trống, đầu (4,0), đích chéo (1,3): lần lượt bước theo đường ngắm phải ra bậc thang (xen kẽ 2 trục), không chữ L.
+            BoardModel board = new BoardModel(5, 5);
+            Gecko g = board.AddGecko(0, 10, new[] { new Cell(4, 0) });
+            var finder = new DragPathfinder();
+            Cell target = new Cell(1, 3);
+
+            bool lastWasRow = false;
+            for (int i = 0; i < 6; i++)
+            {
+                Cell head = g.EndCell(GeckoEnd.Head);
+                Assert.IsTrue(finder.TryFirstStep(board, g, GeckoEnd.Head, target, 24, target.R, target.C, out Cell next));
+                bool isRow = next.R != head.R;
+                if (i > 0)
+                {
+                    Assert.AreNotEqual(lastWasRow, isRow, $"Bước {i} đi cùng trục bước trước (chữ L)");
+                }
+
+                lastWasRow = isRow;
+                Assert.IsTrue(board.TryStep(g, GeckoEnd.Head, next).Ok);
+            }
+
+            Assert.AreEqual(target, g.EndCell(GeckoEnd.Head));
         }
 
         [Test]

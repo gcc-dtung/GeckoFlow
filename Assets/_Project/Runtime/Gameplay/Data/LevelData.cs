@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Dữ liệu tuần tự hóa JSON của một màn chơi (GDD mục 10.3).
@@ -22,6 +22,9 @@ namespace GeckoGo.Features.Gameplay
 
         /// <summary>Danh sách mã cơ chế được giới thiệu lần đầu ở màn này.</summary>
         public List<string> introMechanics = new List<string>();
+
+        /// <summary>Giới hạn thời gian của màn (giây, GDD 2.3); 0 = dùng mặc định <c>GameplayController.DefaultTimeLimitSeconds</c>.</summary>
+        public int timeLimit;
 
         /// <summary>Số ô khay mở sẵn khi bắt đầu màn (mặc định 4, tối đa <see cref="TrayModel.MaxSlots"/>).</summary>
         public int traySlots = 4;

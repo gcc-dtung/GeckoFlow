@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using NUnit.Framework;
 using UnityEngine;
 
-namespace GeckoGo.Features.Gameplay.Tests
+namespace SnackyGo.Features.Gameplay.Tests
 {
     /// <summary>
     /// Kiểm thử đơn vị cho <see cref="GeckoSkinMath"/>: đường thẳng, góc rẽ chữ L bo cung tròn,

@@ -1,4 +1,4 @@
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Luật tính sao thuần cho một ván chơi (GDD mục 7.2):

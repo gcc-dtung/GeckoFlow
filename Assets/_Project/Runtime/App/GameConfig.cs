@@ -1,16 +1,16 @@
 using UnityEngine;
-using GeckoGo.Core.Foundation;
-using GeckoGo.Features.Gameplay;
-using GeckoGo.Features.Shop;
+using SnackyGo.Core.Foundation;
+using SnackyGo.Features.Gameplay;
+using SnackyGo.Features.Shop;
 
-namespace GeckoGo.Game
+namespace SnackyGo.Game
 {
     /// <summary>
     /// File cấu hình gốc (Data/Config/GameConfig): mở 1 file là thấy mọi config của game.
     /// GameBootstrap giữ tham chiếu và truyền config con cho từng component qua Init.
     /// Thêm feature có config riêng: thêm 1 field trỏ tới ScriptableObject của feature đó (đặt ở Data/Config).
     /// </summary>
-    [CreateAssetMenu(menuName = "GeckoGo/Config/Game Config", fileName = "GameConfig")]
+    [CreateAssetMenu(menuName = "SnackyGo/Config/Game Config", fileName = "GameConfig")]
     public class GameConfig : ScriptableObject
     {
         [Header("Âm thanh")]

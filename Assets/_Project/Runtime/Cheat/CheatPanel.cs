@@ -4,7 +4,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
-namespace GeckoGo.Game
+namespace SnackyGo.Game
 {
     /// <summary>
     /// Cheat Panel trong game (chạy cả bản build APK): bấm nhanh 3 lần vào góc trên trái màn hình
@@ -33,6 +33,7 @@ namespace GeckoGo.Game
 
         private float _fpsTimer;
         private int _fpsFrames;
+        private float _worstFrame;
 
         private GameObject _blocker;
         private bool _stylesReady;
@@ -43,6 +44,9 @@ namespace GeckoGo.Game
 
         /// <summary>FPS đo được (cập nhật mỗi 0.5 giây).</summary>
         public static float Fps { get; private set; }
+
+        /// <summary>Frame lâu nhất trong 0.5 giây gần nhất (ms), để bắt giật mà FPS trung bình che mất.</summary>
+        public static float WorstMs { get; private set; }
 
         /// <summary>Hiện bộ đếm FPS góc trên phải (nhớ qua lần mở sau).</summary>
         public static bool ShowFps
@@ -70,6 +74,7 @@ namespace GeckoGo.Game
         {
             if (_blocker != null) Destroy(_blocker);
             if (Instance == this) Instance = null;
+            PerfStats.Dispose();
         }
 
         private void Update()
@@ -142,11 +147,16 @@ namespace GeckoGo.Game
         private void UpdateFps()
         {
             _fpsFrames++;
-            _fpsTimer += Time.unscaledDeltaTime;
+            float dt = Time.unscaledDeltaTime;
+            _fpsTimer += dt;
+            if (dt > _worstFrame) _worstFrame = dt;
             if (_fpsTimer < 0.5f) return;
             Fps = _fpsFrames / _fpsTimer;
+            WorstMs = _worstFrame * 1000f;
             _fpsFrames = 0;
             _fpsTimer = 0f;
+            _worstFrame = 0f;
+            PerfStats.Sync(ShowFps);
         }
 
         // ---------- Vẽ ----------
@@ -169,7 +179,7 @@ namespace GeckoGo.Game
 
             if (showFps)
             {
-                GUI.Label(new Rect(w - 190f, top + 6f, 180f, 34f), $"{Fps:0} FPS", _fpsStyle);
+                GUI.Label(new Rect(w - 330f, top + 6f, 320f, 108f), $"{Fps:0} FPS · tệ nhất {WorstMs:0} ms\n{PerfStats.Line()}", _fpsStyle);
             }
 
             CheatMenu menu = CheatMenu.Current;
@@ -367,9 +377,10 @@ namespace GeckoGo.Game
             _tabOn = new GUIStyle(_tabOff) { normal = { background = tabOn, textColor = Color.white }, hover = { background = tabOn, textColor = Color.white } };
             _fpsStyle = new GUIStyle(GUI.skin.label)
             {
-                fontSize = 22,
+                fontSize = 20,
                 fontStyle = FontStyle.Bold,
                 alignment = TextAnchor.MiddleCenter,
+                wordWrap = true,
                 normal = { background = Solid(new Color(0f, 0f, 0f, 0.55f)), textColor = Color.green },
             };
         }

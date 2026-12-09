@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
-using GeckoGo.Core.Foundation;
+using SnackyGo.Core.Foundation;
 using UnityEngine;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Intro thứ tự <c>Order = 10</c>: kiểm tra <see cref="LevelData.introMechanics"/> có cơ chế nào người chơi chưa xem

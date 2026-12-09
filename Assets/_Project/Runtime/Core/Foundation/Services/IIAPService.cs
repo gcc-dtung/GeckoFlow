@@ -1,6 +1,6 @@
 using System;
 
-namespace GeckoGo.Core.Foundation
+namespace SnackyGo.Core.Foundation
 {
     /// <summary>Mua bằng tiền thật (In-App Purchase). Hiện chỉ có FakeIAPService; tích hợp SDK thì thêm 1 class cài interface này.</summary>
     public interface IIAPService

@@ -1,11 +1,11 @@
 using System;
-using GeckoGo.Core.Foundation;
-using GeckoGo.Features.Gameplay;
+using SnackyGo.Core.Foundation;
+using SnackyGo.Features.Gameplay;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace GeckoGo.Game
+namespace SnackyGo.Game
 {
     /// <summary>
     /// Một ô màn chơi trong lưới <see cref="LevelSelectPopup"/>: hiển thị số màn, 0–3 sao nhỏ,

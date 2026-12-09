@@ -1,10 +1,10 @@
 using System;
 using DG.Tweening;
 using UnityEngine;
-using GeckoGo.Core.Contracts;
-using GeckoGo.Core.Foundation;
+using SnackyGo.Core.Contracts;
+using SnackyGo.Core.Foundation;
 
-namespace GeckoGo.Shared
+namespace SnackyGo.Shared
 {
     /// <summary>
     /// Base popup (guide 10.6): nền tối mờ dần + bảng bật lên (scale 0.6 -> vượt nhẹ -> 1, Ease.OutBack). Tween chạy theo thời gian thực

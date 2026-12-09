@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace GeckoGo.Core.Foundation
+namespace SnackyGo.Core.Foundation
 {
     /// <summary>
     /// Singleton cho **hạ tầng** (guide 3, hiện chỉ AudioManager): 1 instance đặt sẵn trong scene, đăng ký ở Awake,

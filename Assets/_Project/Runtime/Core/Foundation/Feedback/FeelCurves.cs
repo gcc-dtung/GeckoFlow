@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace GeckoGo.Core.Foundation
+namespace SnackyGo.Core.Foundation
 {
     /// <summary>
     /// Công thức hiệu ứng game feel (hàm thuần: không tween, không MonoBehaviour).

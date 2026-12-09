@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Cơ chế lỗ đóng băng (GDD mục 5.2): lỗ phủ băng số lượt N > 0 tạm thời đóng và chặn tắc kè vào lỗ (<see cref="StepBlock.HoleFrozen"/>).
@@ -93,6 +93,25 @@ namespace GeckoGo.Features.Gameplay
                     CountChanged?.Invoke(hole.Id, next);
                 }
             }
+        }
+
+        /// <inheritdoc />
+        public override bool TryHammer(BoardModel board, Cell cell)
+        {
+            if (board == null)
+            {
+                return false;
+            }
+
+            int holeId = board.HoleIdAt(cell);
+            if (holeId < 0 || GetCount(holeId) <= 0)
+            {
+                return false;
+            }
+
+            _counts.Remove(holeId);
+            CountChanged?.Invoke(holeId, 0);
+            return true;
         }
 
         /// <inheritdoc />

@@ -1,4 +1,4 @@
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Một bước di chuyển đơn lẻ của tắc kè trên bảng: kéo đầu mút <see cref="End"/> sang ô <see cref="Target"/>.

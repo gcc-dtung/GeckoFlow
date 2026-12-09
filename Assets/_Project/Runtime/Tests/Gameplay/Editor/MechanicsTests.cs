@@ -1,14 +1,14 @@
 using System.Collections.Generic;
 using NUnit.Framework;
 
-namespace GeckoGo.Features.Gameplay.Tests
+namespace SnackyGo.Features.Gameplay.Tests
 {
     /// <summary>
     /// EditMode: kiểm thử 5 cơ chế bảng đầu tiên (tắc kè đóng băng, lỗ đóng băng, đá có số,
     /// khóa &amp; chìa, lỗ nhả tắc kè), nhân bản <see cref="BoardModel.Clone"/>,
     /// dựng màn bằng <see cref="LevelBuilder"/>, kiểm hợp lệ bằng <see cref="LevelValidator"/>
     /// và tương tác với <see cref="MoveFinder"/> / <see cref="GameRules"/>.
-    /// Chạy: Window → General → Test Runner → EditMode (lọc assembly GeckoGo.Tests).
+    /// Chạy: Window → General → Test Runner → EditMode (lọc assembly SnackyGo.Tests).
     /// </summary>
     public class MechanicsTests
     {

@@ -1,13 +1,13 @@
 using System;
 using UnityEngine;
-using GeckoGo.Core.Foundation;
-using GeckoGo.Features.Economy;
-using GeckoGo.Features.Gameplay;
-using GeckoGo.Features.Settings;
-using GeckoGo.Features.Shop;
-using GeckoGo.Shared;
+using SnackyGo.Core.Foundation;
+using SnackyGo.Features.Economy;
+using SnackyGo.Features.Gameplay;
+using SnackyGo.Features.Settings;
+using SnackyGo.Features.Shop;
+using SnackyGo.Shared;
 
-namespace GeckoGo.Game
+namespace SnackyGo.Game
 {
     /// <summary>
     /// Composition root (UnityCodingGuidelines 4.5): nơi duy nhất tạo service và nối feature với nhau, chạy trước mọi script khác.
@@ -30,8 +30,10 @@ namespace GeckoGo.Game
         [Header("Gameplay")]
         [SerializeField] private GameplayController gameplay;
         [SerializeField] private GameplayUI gameplayUI;
+        [SerializeField] private BoosterBar boosterBar;
         [SerializeField] private WinPopup winPopup;
         [SerializeField] private TrayFullPopup trayFullPopup;
+        [SerializeField] private BoosterBuyPopup boosterBuyPopup;
         [SerializeField] private LosePopup losePopup;
         [SerializeField] private QuitLevelPopup quitLevelPopup;
 
@@ -39,7 +41,9 @@ namespace GeckoGo.Game
         [SerializeField] private LevelIntroSequencer introSequencer;
         [SerializeField] private MechanicIntro mechanicIntro;
         [SerializeField] private LevelTutorial levelTutorial;
+        [SerializeField] private BoosterTutorial boosterTutorial;
         [SerializeField] private MechanicIntroPopup mechanicIntroPopup;
+        [SerializeField] private TutorialView tutorialView;
         [SerializeField] private TutorialHand tutorialHand;
 
         [Header("Settings")]
@@ -54,9 +58,6 @@ namespace GeckoGo.Game
 
         [Header("Economy")]
         [SerializeField] private CoinHUD[] coinHuds;
-
-        [Header("Shop")]
-        [SerializeField] private ShopPanel shopPanel;
 
         private WinCoinReward _winCoinReward;
 
@@ -110,6 +111,9 @@ namespace GeckoGo.Game
                 Require(gameplayUI)?.Init(gameplay, screenFlow);
             }
 
+            Require(boosterBuyPopup)?.Init(coins, ads, save);
+            Require(boosterBar)?.Init(gameplay, save, coins, boosterBuyPopup);
+
             Require(winPopup)?.Init(coins, ads, screenFlow, config.winCoins, config.winCoinsHard);
             Require(losePopup)?.Init(gameplay);
             Require(trayFullPopup)?.Init(coins, ads, losePopup, config.traySlotCoinCost);
@@ -137,7 +141,8 @@ namespace GeckoGo.Game
 
             Require(mechanicIntro)?.Init(save, config.mechanicInfos);
             Require(levelTutorial)?.Init(save, gameplay, mainCamera);
-            Require(introSequencer)?.Init(gameplay, new ILevelIntro[] { mechanicIntro, levelTutorial });
+            Require(boosterTutorial)?.Init(save, boosterBar, tutorialView, tutorialHand);
+            Require(introSequencer)?.Init(gameplay, new ILevelIntro[] { gameplay != null ? gameplay.PictureView : null, mechanicIntro, levelTutorial, boosterTutorial });
 
             if (noticePopup != null)
             {
@@ -160,8 +165,6 @@ namespace GeckoGo.Game
                     }
                 }
             }
-
-            Require(shopPanel)?.Init(shop, config.shop);
 
 #if !DISABLE_CHEATS
             Cheats.Install(s, this);

@@ -1,6 +1,6 @@
 using NUnit.Framework;
 
-namespace GeckoGo.Game.Tests
+namespace SnackyGo.Game.Tests
 {
     /// <summary>
     /// EditMode: kiểm thử phần tính toán thuần của <see cref="MainMenuNavigator"/> và <see cref="MenuTabBar"/>

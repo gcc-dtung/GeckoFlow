@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace GeckoGo.Shared
+namespace SnackyGo.Shared
 {
     /// <summary>
     /// Bay / trôi từ <c>from</c> tới <c>to</c> (anchoredPosition) kèm lượn sóng dọc, nghỉ ngẫu nhiên rồi lặp (dơi trên trời, hồn ma nhỏ đi ngang sân).

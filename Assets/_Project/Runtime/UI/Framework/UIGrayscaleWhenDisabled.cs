@@ -2,7 +2,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace GeckoGo.Shared
+namespace SnackyGo.Shared
 {
     /// <summary>
     /// Nút bị tắt (interactable = false) thì chuyển xám thay vì tối đi: mọi Image con dùng material grayscale,

@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace GeckoGo.Core.Foundation
+namespace SnackyGo.Core.Foundation
 {
     /// <summary>
     /// Khóa thao tác trên lưới theo "chủ khóa": ai cần chặn kéo thả (intro, tutorial, Reveal đang tự đặt khối, ván không Playing...)

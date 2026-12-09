@@ -1,4 +1,4 @@
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Ngữ cảnh của màn chơi vừa nạp truyền cho các <see cref="ILevelIntro"/>:

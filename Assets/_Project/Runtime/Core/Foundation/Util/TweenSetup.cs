@@ -1,7 +1,7 @@
 using DG.Tweening;
 using UnityEngine;
 
-namespace GeckoGo.Core.Foundation
+namespace SnackyGo.Core.Foundation
 {
     /// <summary>
     /// Khởi tạo DOTween trước khi scene nạp, đặt sẵn sức chứa đủ cho lúc đông hiệu ứng nhất

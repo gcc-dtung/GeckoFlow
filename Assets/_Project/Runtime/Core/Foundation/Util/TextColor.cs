@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace GeckoGo.Core.Foundation
+namespace SnackyGo.Core.Foundation
 {
     /// <summary>
     /// Project dùng Linear color space nhưng shader TextMeshPro Mobile không đổi màu đỉnh từ gamma sang linear,

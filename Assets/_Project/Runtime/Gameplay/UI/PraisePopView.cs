@@ -1,11 +1,11 @@
 using System;
 using System.Collections.Generic;
 using DG.Tweening;
-using GeckoGo.Core.Foundation;
+using SnackyGo.Core.Foundation;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Hiệu ứng chữ khen dạng ảnh nháy lên nhanh (pop) kèm 6 ngôi sao nhỏ,

@@ -2,7 +2,7 @@ using System;
 using DG.Tweening;
 using UnityEngine;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Hiển thị vòng dây thừng vàng và chìa khóa 3D trên cổ tắc kè mang chìa (<c>KeyRig_Silver</c> / <c>KeyRig_Gold</c>).

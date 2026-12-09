@@ -1,15 +1,16 @@
 using DG.Tweening;
-using GeckoGo.Core.Contracts;
+using SnackyGo.Core.Contracts;
 using UnityEngine;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>Loại popup hiển thị khi màn chơi kết thúc thua.</summary>
     public enum DefeatPopupKind
     {
         None,
         TrayFull,
-        Lose
+        Lose,
+        TimeUp
     }
 
     /// <summary>
@@ -47,6 +48,8 @@ namespace GeckoGo.Features.Gameplay
                     return canContinue ? DefeatPopupKind.TrayFull : DefeatPopupKind.Lose;
                 case GameOutcome.NoMoves:
                     return DefeatPopupKind.Lose;
+                case GameOutcome.TimeUp:
+                    return DefeatPopupKind.TimeUp;
                 default:
                     return DefeatPopupKind.None;
             }
@@ -223,6 +226,16 @@ namespace GeckoGo.Features.Gameplay
                     if (trayFullPopup != null)
                     {
                         trayFullPopup.Show(_controller, canContinue: true);
+                    }
+                    else if (losePopup != null)
+                    {
+                        losePopup.Show(_controller);
+                    }
+                    break;
+                case DefeatPopupKind.TimeUp:
+                    if (trayFullPopup != null)
+                    {
+                        trayFullPopup.ShowTimeUp(_controller);
                     }
                     else if (losePopup != null)
                     {

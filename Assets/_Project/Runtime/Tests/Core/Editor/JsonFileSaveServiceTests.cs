@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using NUnit.Framework;
 
-namespace GeckoGo.Core.Foundation.Tests
+namespace SnackyGo.Core.Foundation.Tests
 {
     /// <summary>EditMode: JsonSections (tách cấp ngoài) và JsonFileSaveService (section, ghi an toàn) trên thư mục tạm.</summary>
     public class JsonFileSaveServiceTests
@@ -29,7 +29,7 @@ namespace GeckoGo.Core.Foundation.Tests
         [SetUp]
         public void SetUp()
         {
-            _dir = Path.Combine(Path.GetTempPath(), "GeckoGoSaveTests_" + Guid.NewGuid().ToString("N"));
+            _dir = Path.Combine(Path.GetTempPath(), "SnackyGoSaveTests_" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(_dir);
             _path = Path.Combine(_dir, "save.json");
         }

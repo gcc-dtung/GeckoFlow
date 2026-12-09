@@ -1,10 +1,10 @@
 using System;
-using GeckoGo.Core.Contracts;
-using GeckoGo.Features.Economy;
-using GeckoGo.Shared;
+using SnackyGo.Core.Contracts;
+using SnackyGo.Features.Economy;
+using SnackyGo.Shared;
 using UnityEngine;
 
-namespace GeckoGo.Game
+namespace SnackyGo.Game
 {
     /// <summary>
     /// Tab Home của Main Menu (HomePanel.prefab): nút PLAY và thanh coin.

@@ -1,4 +1,4 @@
-namespace GeckoGo.Core.Contracts
+namespace SnackyGo.Core.Contracts
 {
     /// <summary>Luồng màn hình chuyển giữa Main Menu và màn chơi.</summary>
     public readonly struct ScreenChangedEvent : IGameEvent

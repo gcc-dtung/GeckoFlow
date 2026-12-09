@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Các hàm toán học thuần cho việc dựng đường tâm mượt, biên dạng bán kính và lấy mẫu dọc thân tắc kè.

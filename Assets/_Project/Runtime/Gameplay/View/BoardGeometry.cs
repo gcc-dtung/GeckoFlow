@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Toán học căn khung và chuyển đổi tọa độ ô lưới ↔ thế giới XZ cho <see cref="BoardView"/>.
@@ -12,7 +12,7 @@ namespace GeckoGo.Features.Gameplay
         public const float DefaultMargin = 0.45f;
 
         /// <summary>Kích thước cạnh ô tối đa (đơn vị thế giới).</summary>
-        public const float MaxCellSize = 1.6f;
+        public const float MaxCellSize = 2.2f;
 
         /// <summary>
         /// Thông số hình học của lưới bảng sau khi căn giữa trong vùng <c>Board</c> trên mặt phẳng XZ.

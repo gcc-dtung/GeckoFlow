@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Runtime.CompilerServices;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Tham số đầu vào để sinh bản nháp màn chơi theo phương pháp chơi ngược (<see cref="LevelDraftGenerator"/>).

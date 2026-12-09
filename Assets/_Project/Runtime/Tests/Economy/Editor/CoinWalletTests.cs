@@ -1,13 +1,13 @@
-using GeckoGo.Core.Contracts;
-using GeckoGo.Core.Foundation;
+using SnackyGo.Core.Contracts;
+using SnackyGo.Core.Foundation;
 using NUnit.Framework;
 
-namespace GeckoGo.Features.Economy.Tests
+namespace SnackyGo.Features.Economy.Tests
 {
     /// <summary>
     /// EditMode: kiểm thử <see cref="CoinWallet"/> (Add, TrySpend, Changed, startCoins, lưu section "economy")
     /// và <see cref="WinCoinReward"/> (thưởng coin khi thắng màn thường / khó).
-    /// Chạy: Window → General → Test Runner → EditMode (lọc assembly GeckoGo.Tests).
+    /// Chạy: Window → General → Test Runner → EditMode (lọc assembly SnackyGo.Tests).
     /// </summary>
     public class CoinWalletTests
     {

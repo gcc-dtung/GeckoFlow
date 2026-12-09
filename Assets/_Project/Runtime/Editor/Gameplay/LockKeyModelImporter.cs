@@ -3,7 +3,7 @@ using System.IO;
 using UnityEditor;
 using UnityEngine;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Nhập model khóa &amp; chìa (ổ khóa + xích quanh đầu, vòng xích quấn thân, chìa buộc dây thừng, hiệu ứng xích vỡ, âm thanh)
@@ -45,7 +45,7 @@ namespace GeckoGo.Features.Gameplay
 
         private static readonly Dictionary<Object, Object> Copied = new Dictionary<Object, Object>();
 
-        [MenuItem("Tools/GeckoGo/Art/Import Lock-Key Models")]
+        [MenuItem("Tools/SnackyGo/Art/Import Lock-Key Models")]
         public static void Import()
         {
             Copied.Clear();

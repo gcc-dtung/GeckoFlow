@@ -1,6 +1,6 @@
 using System;
 
-namespace GeckoGo.Core.Foundation
+namespace SnackyGo.Core.Foundation
 {
     /// <summary>Quảng cáo có thưởng. Hiện chỉ có FakeAdsService; tích hợp MAX / AdMob thì thêm 1 class cài interface này.</summary>
     public interface IAdsService

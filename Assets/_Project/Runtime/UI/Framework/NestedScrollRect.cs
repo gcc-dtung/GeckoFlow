@@ -2,7 +2,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
-namespace GeckoGo.Shared
+namespace SnackyGo.Shared
 {
     /// <summary>
     /// ScrollRect cuộn dọc nằm trong vùng vuốt ngang (MenuSwipe): bắt đầu kéo mà ngang nhiều hơn dọc thì chuyển cả lượt kéo

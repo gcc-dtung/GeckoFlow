@@ -4,7 +4,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
-namespace GeckoGo.Shared
+namespace SnackyGo.Shared
 {
     /// <summary>
     /// Base popup hướng dẫn sự kiện / liveops (nút "i" xanh): nền tối, băng-rôn tiêu đề treo dây bật lên,

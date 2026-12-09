@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Một nước đi hoàn chỉnh đưa một đoạn tắc kè vào lỗ hợp lệ trên bảng (bước cuối trong <see cref="Path"/> là bước vào lỗ).

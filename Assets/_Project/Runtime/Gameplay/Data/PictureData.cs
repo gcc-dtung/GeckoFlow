@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Một mục trong bảng màu của bức tranh pixel: ánh xạ ký tự đại diện sang mã màu hex (#RRGGBB).
@@ -26,10 +26,13 @@ namespace GeckoGo.Features.Gameplay
         public const int MinDimension = 15;
         public const int MaxDimension = 32;
 
-        /// <summary>Tranh mới có mỗi chiều 15–32 ô; giữ cỡ 21×14 cho các màn cũ.</summary>
+        /// <summary>Bề rộng tối đa: tranh được nới 2 bên (<see cref="PictureWiden"/>) để lấp khung rộng.</summary>
+        public const int MaxWidth = 48;
+
+        /// <summary>Tranh mới cao 15–32 ô, rộng 15–48 ô; giữ cỡ 21×14 cho các màn cũ.</summary>
         public static bool IsSupportedSize(int width, int height)
         {
-            return (width >= MinDimension && width <= MaxDimension
+            return (width >= MinDimension && width <= MaxWidth
                 && height >= MinDimension && height <= MaxDimension)
                 || (width == 21 && height == 14);
         }

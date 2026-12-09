@@ -1,8 +1,8 @@
 using System;
-using GeckoGo.Core.Foundation;
-using GeckoGo.Features.Gameplay;
-using GeckoGo.Features.Settings;
-using GeckoGo.Shared;
+using SnackyGo.Core.Foundation;
+using SnackyGo.Features.Gameplay;
+using SnackyGo.Features.Settings;
+using SnackyGo.Shared;
 using TMPro;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -10,7 +10,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
-namespace GeckoGo.Game
+namespace SnackyGo.Game
 {
     /// <summary>
     /// Công cụ Editor đảm bảo các popup prefab dùng chung (<see cref="NoticePopup"/>, <see cref="SettingsPopup"/>,
@@ -59,7 +59,7 @@ namespace GeckoGo.Game
             }
         }
 
-        [MenuItem("Tools/GeckoGo/UI/Build Menu Popups", priority = 103)]
+        [MenuItem("Tools/SnackyGo/UI/Build Menu Popups", priority = 103)]
         public static void BuildMenuPopups()
         {
             Scene activeScene = SceneManager.GetActiveScene();

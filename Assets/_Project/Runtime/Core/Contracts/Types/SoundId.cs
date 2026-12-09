@@ -1,4 +1,4 @@
-namespace GeckoGo.Core.Contracts
+namespace SnackyGo.Core.Contracts
 {
     /// <summary>
     /// Các âm thanh của game. Clip gán trong AudioDatabase (mỗi âm nhiều clip thì phát ngẫu nhiên).

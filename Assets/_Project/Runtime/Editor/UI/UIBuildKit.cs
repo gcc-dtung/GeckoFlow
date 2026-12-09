@@ -1,12 +1,12 @@
 using System;
-using GeckoGo.Core.Foundation;
+using SnackyGo.Core.Foundation;
 using TMPro;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
-namespace GeckoGo.Shared
+namespace SnackyGo.Shared
 {
     /// <summary>
     /// Bộ hàm tiện ích Editor dựng UI dùng chung cho <c>GameplayUIBuilder</c> và <c>MenuUIBuilder</c>:

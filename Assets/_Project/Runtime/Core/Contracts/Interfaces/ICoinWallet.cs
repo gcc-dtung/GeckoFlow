@@ -1,6 +1,6 @@
 using System;
 
-namespace GeckoGo.Core.Contracts
+namespace SnackyGo.Core.Contracts
 {
     /// <summary>
     /// Hợp đồng ví coin dùng chung giữa các feature (Economy cài đặt, Shop và các mảng khác dùng mà không tham chiếu thẳng Economy).

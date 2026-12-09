@@ -1,4 +1,4 @@
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Một đoạn màu của tắc kè (tắc kè thường có 1 đoạn; tắc kè dính nối đuôi có nhiều đoạn).

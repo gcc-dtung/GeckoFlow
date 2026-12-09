@@ -40,7 +40,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2040278940409390862}
-  m_Mesh: {fileID: 4300000, guid: 5db39ae1c6d87dd4db9d37aa261ba0cb, type: 2}
+  m_Mesh: {fileID: 4300000, guid: f23cc52ebc4f4d44c8e0709d85dd4814, type: 2}
 --- !u!23 &5035128007301698986
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -302,4 +302,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   body: {fileID: 5035128007301698986}
   icon: {fileID: 0}
+  iceFilter: {fileID: 0}
   countText: {fileID: 3206323706051170671}
+  rockRubble: {fileID: 0}
+  rockDebris: {fileID: 0}

@@ -1,11 +1,11 @@
 using NUnit.Framework;
 
-namespace GeckoGo.Features.Gameplay.Tests
+namespace SnackyGo.Features.Gameplay.Tests
 {
     /// <summary>
     /// EditMode: kiểm thử mọi tổ hợp của <see cref="StarRules.Compute"/> (thắng/thua, có/không dùng booster,
     /// số ô khay bị chiếm tối đa dưới / đúng / vượt ngưỡng).
-    /// Chạy: Window → General → Test Runner → EditMode (lọc assembly GeckoGo.Tests).
+    /// Chạy: Window → General → Test Runner → EditMode (lọc assembly SnackyGo.Tests).
     /// </summary>
     public class StarRulesTests
     {

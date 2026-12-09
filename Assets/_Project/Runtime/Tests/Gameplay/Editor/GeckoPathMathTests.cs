@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using NUnit.Framework;
 using UnityEngine;
 
-namespace GeckoGo.Features.Gameplay.Tests
+namespace SnackyGo.Features.Gameplay.Tests
 {
     /// <summary>Test toán học chuyển động trượt theo đường của tắc kè (GeckoPathMath).</summary>
     public class GeckoPathMathTests

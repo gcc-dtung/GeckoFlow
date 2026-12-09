@@ -1,5 +1,5 @@
 // Shader nền tối tutorial có tối đa 4 lỗ sáng hình chữ nhật bo góc (spotlight) trong không gian canvas gốc.
-Shader "GeckoGo/UI/TutorialDim"
+Shader "SnackyGo/UI/TutorialDim"
 {
     Properties
     {

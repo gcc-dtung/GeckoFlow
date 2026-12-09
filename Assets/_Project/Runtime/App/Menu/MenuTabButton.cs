@@ -3,7 +3,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace GeckoGo.Game
+namespace SnackyGo.Game
 {
     /// <summary>
     /// Một tab của thanh điều hướng dưới Main Menu. Đang chọn: icon to ra, nhô lên, hiện chữ.

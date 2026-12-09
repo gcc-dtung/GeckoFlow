@@ -38,7 +38,7 @@ Material:
     - _GridSeamWidth: 0.055
     - _RimPower: 3
     - _RingBands: 0
-    - _Saturation: 1
+    - _Saturation: 0.87
     - _ShowFace: 0
     - _SideShade: 1
     - _TopBrightness: 1

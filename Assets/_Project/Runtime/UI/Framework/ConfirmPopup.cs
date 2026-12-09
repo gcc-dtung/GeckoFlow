@@ -3,7 +3,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace GeckoGo.Shared
+namespace SnackyGo.Shared
 {
     /// <summary>
     /// Hỏi lại trước thao tác khó hoàn tác (vd "Leave Team?"): tiêu đề, câu hỏi, nút Có (xanh) / Không (đỏ) và X.

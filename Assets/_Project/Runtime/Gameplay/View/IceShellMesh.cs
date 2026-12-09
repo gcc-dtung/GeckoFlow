@@ -1,7 +1,7 @@
 ﻿using System.Collections.Generic;
 using UnityEngine;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>Dựng vỏ băng kín theo hợp các ô, với tọa độ tính theo ô và gốc tại đầu.</summary>
     public static class IceShellMesh

@@ -2,12 +2,12 @@ using System.IO;
 using UnityEditor;
 using UnityEngine;
 
-namespace GeckoGo.Core.Foundation
+namespace SnackyGo.Core.Foundation
 {
-    /// <summary>Tools → GeckoGo → Save Data: xem, mở thư mục, xóa file save (save.json trong persistentDataPath).</summary>
+    /// <summary>Tools → SnackyGo → Save Data: xem, mở thư mục, xóa file save (save.json trong persistentDataPath).</summary>
     public static class SaveDataMenu
     {
-        [MenuItem("Tools/GeckoGo/Save Data/Log Save", priority = 21)]
+        [MenuItem("Tools/SnackyGo/Save Data/Log Save", priority = 21)]
         public static void LogSave()
         {
             string path = JsonFileSaveService.DefaultPath;
@@ -19,14 +19,14 @@ namespace GeckoGo.Core.Foundation
             Debug.Log($"[SaveData] {path}\n{File.ReadAllText(path)}");
         }
 
-        [MenuItem("Tools/GeckoGo/Save Data/Open Save Folder", priority = 22)]
+        [MenuItem("Tools/SnackyGo/Save Data/Open Save Folder", priority = 22)]
         public static void OpenFolder()
         {
             Directory.CreateDirectory(Application.persistentDataPath);
             EditorUtility.RevealInFinder(JsonFileSaveService.DefaultPath);
         }
 
-        [MenuItem("Tools/GeckoGo/Save Data/Delete Save", priority = 23)]
+        [MenuItem("Tools/SnackyGo/Save Data/Delete Save", priority = 23)]
         public static void DeleteSave()
         {
             if (EditorApplication.isPlaying)

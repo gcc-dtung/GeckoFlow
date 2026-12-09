@@ -1,9 +1,9 @@
 using System.Collections.Generic;
-using GeckoGo.Core.Contracts;
-using GeckoGo.Core.Foundation;
+using SnackyGo.Core.Contracts;
+using SnackyGo.Core.Foundation;
 using UnityEngine;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Hiển thị các tắc kè từ khay đang bò trên tranh ăn pixel bằng pool đốt thân và đầu riêng cho từng ô khay.

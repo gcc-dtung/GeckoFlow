@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace GeckoGo.Shared
+namespace SnackyGo.Shared
 {
     /// <summary>
     /// Phát lại chuỗi khung hình dựng sẵn từ animation Spine (vd nhân vật trang trí ở Home): mỗi khung một sprite + vị trí (anchoredPosition).

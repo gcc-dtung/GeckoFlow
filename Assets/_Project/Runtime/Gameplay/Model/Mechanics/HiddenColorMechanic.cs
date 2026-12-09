@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Cơ chế giấu màu (GDD mục 5.2): tắc kè bị giấu màu trong N lượt (N &gt; 0) vẫn kéo di chuyển bình thường

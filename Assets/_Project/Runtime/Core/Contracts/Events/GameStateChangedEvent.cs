@@ -1,4 +1,4 @@
-namespace GeckoGo.Core.Contracts
+namespace SnackyGo.Core.Contracts
 {
     /// <summary>Ván chơi đổi trạng thái (Playing / Paused / Won / Lost).</summary>
     public readonly struct GameStateChangedEvent : IGameEvent

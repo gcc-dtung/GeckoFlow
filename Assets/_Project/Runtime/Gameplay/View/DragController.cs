@@ -1,11 +1,11 @@
 using System;
 using System.Collections.Generic;
-using GeckoGo.Core.Foundation;
+using SnackyGo.Core.Foundation;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.Controls;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Điều khiển thao tác chạm / kéo tắc kè trên bảng bằng Input System (chuột trong Editor và cảm ứng trên thiết bị).
@@ -19,10 +19,10 @@ namespace GeckoGo.Features.Gameplay
         private const int MaxPathLength = 24;
 
         /// <summary>
-        /// Tốc độ bò tối đa khi kéo (ô / giây): khớp <c>GameSettings.snakeMovementSpeed = 20</c> của Gecko Out.
+        /// Tốc độ bò tối đa khi kéo (ô / giây). Góp ý: 20 (Gecko Out) thấy trễ, 30 thấy nhanh và giật → 24.
         /// Ngân sách bước tích lũy theo thời gian, giữ dự trữ nhỏ để kéo nhanh vẫn bám sát tay.
         /// </summary>
-        public const float StepsPerSecond = 20f;
+        public const float StepsPerSecond = 24f;
 
         private const float MaxStepBudget = 2f;
 
@@ -408,9 +408,11 @@ namespace GeckoGo.Features.Gameplay
                     break;
                 }
 
-                // Như Gecko Out: ô ngón tay chỉ tới được (kể cả phải vòng qua vật cản) thì đi theo đường ngắn nhất.
+                // Như Gecko Out: ô ngón tay chỉ tới được (kể cả phải vòng qua vật cản) thì đi theo đường ngắn nhất;
+                // trong các đường ngắn nhất chọn đường bám đường thẳng tới ngón tay (đi chéo bậc thang, không chữ L).
                 int maxPath = Mathf.Max(MaxPathLength, _board.Rows * _board.Cols);
-                if (_pathfinder.TryFirstStep(_board, _dragGecko, _dragEnd, target, maxPath, out Cell pathNext))
+                FingerCellCoords(currentEnd, worldPoint, out float aimR, out float aimC);
+                if (_pathfinder.TryFirstStep(_board, _dragGecko, _dragEnd, target, maxPath, aimR, aimC, out Cell pathNext))
                 {
                     StepResult pathResult = _board.TryStep(_dragGecko, _dragEnd, pathNext);
                     if (pathResult.Ok)
@@ -580,7 +582,8 @@ namespace GeckoGo.Features.Gameplay
             }
 
             int maxPath = Mathf.Max(MaxPathLength, _board.Rows * _board.Cols);
-            if (_pathfinder.TryFirstStep(_board, _dragGecko, _dragEnd, target, maxPath, out Cell next))
+            FingerCellCoords(endCell, worldPoint, out float aimR, out float aimC);
+            if (_pathfinder.TryFirstStep(_board, _dragGecko, _dragEnd, target, maxPath, aimR, aimC, out Cell next))
             {
                 Vector3 endWorld = _boardView.CellToWorld(endCell);
                 Vector3 nextWorld = _boardView.CellToWorld(next);
@@ -588,6 +591,15 @@ namespace GeckoGo.Features.Gameplay
             }
 
             return worldPoint;
+        }
+
+        /// <summary>Vị trí ngón tay đổi sang tọa độ ô dạng số thực (hàng tăng theo -Z), lấy ô <paramref name="reference"/> làm mốc.</summary>
+        private void FingerCellCoords(Cell reference, Vector3 worldPoint, out float r, out float c)
+        {
+            Vector3 refWorld = _boardView.CellToWorld(reference);
+            float size = _boardView.CellSize > 1e-5f ? _boardView.CellSize : 1f;
+            c = reference.C + ((worldPoint.x - refWorld.x) / size);
+            r = reference.R - ((worldPoint.z - refWorld.z) / size);
         }
 
         /// <summary>

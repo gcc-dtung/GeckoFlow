@@ -1,4 +1,4 @@
-namespace GeckoGo.Core.Contracts
+namespace SnackyGo.Core.Contracts
 {
     /// <summary>Người chơi vừa thắng một màn thường (không phải Play-test).</summary>
     public readonly struct LevelCompletedEvent : IGameEvent

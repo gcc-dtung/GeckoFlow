@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Model C# thuần của bức tranh pixel: quản lý màu từng ô, vùng ô trống thông xuống mép dưới,
@@ -184,6 +184,33 @@ namespace GeckoGo.Features.Gameplay
             }
         }
 
+        /// <summary>Xóa danh sách <paramref name="result"/> rồi điền toàn bộ tọa độ pixel chưa ăn có màu <paramref name="color"/> (kể cả pixel bị bọc).</summary>
+        public void CollectColorCells(int color, List<Cell> result)
+        {
+            if (result == null)
+            {
+                throw new ArgumentNullException(nameof(result));
+            }
+
+            result.Clear();
+            if (color == Empty)
+            {
+                return;
+            }
+
+            for (int r = 0; r < Height; r++)
+            {
+                int rowOffset = r * Width;
+                for (int c = 0; c < Width; c++)
+                {
+                    if (_colors[rowOffset + c] == color)
+                    {
+                        result.Add(new Cell(r, c));
+                    }
+                }
+            }
+        }
+
         /// <summary>Khoảng cách từ ô (r, c) tới mép khung tranh gần nhất (0 = ngay trên mép).</summary>
         public static int EdgeDist(int r, int c, int width, int height)
         {
@@ -209,6 +236,11 @@ namespace GeckoGo.Features.Gameplay
         /// </summary>
         public bool TryPickPixel(int color, out Cell cell)
         {
+            return TryPickPixelInternal(color, requireExposed: true, out cell);
+        }
+
+        private bool TryPickPixelInternal(int color, bool requireExposed, out Cell cell)
+        {
             if (color == Empty)
             {
                 cell = default;
@@ -227,7 +259,12 @@ namespace GeckoGo.Features.Gameplay
                 int rowOffset = r * Width;
                 for (int c = 0; c < Width; c++)
                 {
-                    if (_colors[rowOffset + c] != color || !IsExposedInternal(r, c))
+                    if (_colors[rowOffset + c] != color)
+                    {
+                        continue;
+                    }
+
+                    if (requireExposed && !IsExposedInternal(r, c))
                     {
                         continue;
                     }
@@ -292,6 +329,64 @@ namespace GeckoGo.Features.Gameplay
                 return false;
             }
 
+            EatPixelInternal(r, c);
+            return true;
+        }
+
+        /// <summary>
+        /// Ăn trực tiếp một pixel tại (r, c) bất kể đang lộ hay bị bọc kín (dùng cho booster Xóa màu).
+        /// Giữ đúng <see cref="PixelsLeft"/>, cập nhật vùng thông khi chạm vùng thông và phát <see cref="PixelEaten"/>.
+        /// Trả về <c>false</c> nếu tọa độ ngoài biên hoặc ô đã trống.
+        /// </summary>
+        public bool ForceEatPixel(int r, int c)
+        {
+            if (!InBounds(r, c) || _colors[r * Width + c] == Empty)
+            {
+                return false;
+            }
+
+            EatPixelInternal(r, c);
+            return true;
+        }
+
+        /// <summary>
+        /// Ăn tối đa <paramref name="count"/> pixel màu <paramref name="color"/> (dùng cho booster Xóa màu):
+        /// ưu tiên ăn pixel đang lộ trước theo thứ tự <see cref="TryPickPixel"/>; hết pixel lộ thì ăn cả pixel bị bọc
+        /// (ưu tiên gần mép). Cập nhật <see cref="PixelsLeft"/>, vùng thông và phát <see cref="PixelEaten"/> cho từng pixel.
+        /// Trả về tổng số pixel đã ăn.
+        /// </summary>
+        public int ForceEatColor(int color, int count)
+        {
+            if (color == Empty || count <= 0 || PixelsLeft <= 0)
+            {
+                return 0;
+            }
+
+            int eaten = 0;
+            while (eaten < count && PixelsLeft > 0)
+            {
+                Cell target;
+                if (TryPickPixelInternal(color, requireExposed: true, out target))
+                {
+                    EatPixelInternal(target.R, target.C);
+                    eaten++;
+                }
+                else if (TryPickPixelInternal(color, requireExposed: false, out target))
+                {
+                    EatPixelInternal(target.R, target.C);
+                    eaten++;
+                }
+                else
+                {
+                    break;
+                }
+            }
+
+            return eaten;
+        }
+
+        private void EatPixelInternal(int r, int c)
+        {
             int idx = r * Width + c;
             int eatenColor = _colors[idx];
             _colors[idx] = Empty;
@@ -303,7 +398,6 @@ namespace GeckoGo.Features.Gameplay
             }
 
             PixelEaten?.Invoke(new Cell(r, c), eatenColor);
-            return true;
         }
 
         /// <summary>Tính vùng thông ban đầu bằng BFS từ các ô trống trên hàng đáy (3 cạnh trái/trên/phải bị chặn bởi tường).</summary>

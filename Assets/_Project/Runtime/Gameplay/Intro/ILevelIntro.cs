@@ -1,6 +1,6 @@
 using System;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Một bước intro chạy tuần tự sau khi nạp màn (popup giới thiệu cơ chế, tutorial màn 1–2…).

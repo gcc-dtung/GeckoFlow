@@ -1,17 +1,17 @@
 using System;
 using DG.Tweening;
-using GeckoGo.Core.Contracts;
-using GeckoGo.Core.Foundation;
+using SnackyGo.Core.Contracts;
+using SnackyGo.Core.Foundation;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace GeckoGo.Game
+namespace SnackyGo.Game
 {
     /// <summary>
     /// Nút PLAY trên Home: hiển thị "Level n" theo tiến trình hiện tại, thở nhẹ bằng DOTween để mời bấm;
     /// bấm -> <see cref="ScreenFlow.Play"/>.
-    /// GeckoGo chưa dùng DifficultyTheme nên luôn hiển thị kiểu thường (<c>hardFrame</c> tắt).
+    /// SnackyGo chưa dùng DifficultyTheme nên luôn hiển thị kiểu thường (<c>hardFrame</c> tắt).
     /// </summary>
     [RequireComponent(typeof(Button))]
     public class PlayButtonView : MonoBehaviour

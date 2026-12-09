@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using GeckoGo.Core.Foundation;
+using SnackyGo.Core.Foundation;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Section <c>"tutorial"</c> trong save: lưu trạng thái hoàn thành tutorial màn 1–2,

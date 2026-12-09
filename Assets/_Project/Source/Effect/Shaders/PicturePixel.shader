@@ -1,14 +1,14 @@
 // Shader chuyên dụng cho khối pixel nhân vật chibi của phần tranh (URP 14).
 // Mặt trên: hiệu ứng đệm nhựa bóng nhẹ, viền rãnh màu mềm giữa các ô pixel.
 // Mặt trước (-Z): hai mắt tròn dễ thương có đốm sáng trắng + đổ bóng chân mềm.
-Shader "GeckoGo/PicturePixel"
+Shader "SnackyGo/PicturePixel"
 {
     Properties
     {
         [MainColor] _BaseColor ("Base Color", Color) = (1, 1, 1, 1)
         _TopBrightness ("Top Brightness", Range(0.5, 1.5)) = 1.06
         _SideShade ("Side Shade", Range(0.25, 1.0)) = 0.62
-        _Saturation ("Color Saturation", Range(0.5, 2.0)) = 1.14
+        _Saturation ("Color Saturation (sRGB)", Range(0.5, 2.0)) = 1
         _ColorDepth ("Color Richness (Gamma)", Range(0.7, 1.8)) = 1.05
         _GridSeamStrength ("Grid Seam Strength", Range(0, 0.5)) = 0.14
         _GridSeamWidth ("Grid Seam Width", Range(0.01, 0.15)) = 0.055
@@ -70,6 +70,7 @@ Shader "GeckoGo/PicturePixel"
             #pragma multi_compile_instancing
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "GeckoToonLighting.hlsl"
 
             struct Attributes
             {
@@ -121,9 +122,8 @@ Shader "GeckoGo/PicturePixel"
 
                 half3 baseCol = saturate(IN.color.rgb * _BaseColor.rgb);
 
-                // Tăng độ tươi (saturation) và độ đậm (gamma richness) mà vẫn giữ trắng tinh khiết không đổi.
-                half luma = dot(baseCol, half3(0.299h, 0.587h, 0.114h));
-                baseCol = saturate(lerp(half3(luma, luma, luma), baseCol, _Saturation));
+                // Độ bão hòa tính trong sRGB (< 1 dịu màu như game mẫu) và độ đậm (gamma richness), trắng giữ nguyên.
+                baseCol = saturate(SnackyMuteColor(baseCol, _Saturation));
                 baseCol = pow(max(baseCol, half3(0.0001h, 0.0001h, 0.0001h)), _ColorDepth);
 
                 // Phân tách mặt trên (+Y) và mép bo/cạnh bên để khối nổi 3D đậm đà, viền khối sắc nét kiểu kẹo bóng.

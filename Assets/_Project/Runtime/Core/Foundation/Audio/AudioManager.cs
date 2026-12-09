@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using DG.Tweening;
 using UnityEngine;
-using GeckoGo.Core.Contracts;
+using SnackyGo.Core.Contracts;
 
-namespace GeckoGo.Core.Foundation
+namespace SnackyGo.Core.Foundation
 {
     /// <summary>
     /// Quản lý âm thanh:

@@ -7,10 +7,10 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
-    /// Cửa sổ Editor thiết kế màn chơi GeckoGo (<c>Tools/GeckoGo/Level Editor</c>):
+    /// Cửa sổ Editor thiết kế màn chơi SnackyGo (<c>Tools/SnackyGo/Level Editor</c>):
     /// vẽ tường / lỗ / tắc kè trực tiếp trên lưới, sửa thuộc tính và đoạn màu,
     /// xem bảng cân bằng màu theo thời gian thực, kiểm tra bằng <see cref="LevelValidator"/> và chạy Play-test ngay trên scene Main.
     /// </summary>
@@ -19,7 +19,7 @@ namespace GeckoGo.Features.Gameplay
         private const string LevelsFolder = "Assets/_Project/Data/Levels";
         private const string MainScenePath = "Assets/_Project/Scenes/Main.unity";
         private const string FallbackDatabasePath = "Assets/_Project/Data/Config/LevelDatabase.asset";
-        private const string LastPathPrefKey = "GeckoGo.LevelEditor.LastAssetPath";
+        private const string LastPathPrefKey = "SnackyGo.LevelEditor.LastAssetPath";
         private const int MaxUndoSteps = 50;
 
         private const float MinCellSize = 24f;
@@ -27,7 +27,7 @@ namespace GeckoGo.Features.Gameplay
         private const float SwatchWidth = 42f;
         private const float SwatchHeight = 28f;
 
-        private static readonly int BoardGridControlHint = "GeckoGoLevelEditorBoardGrid".GetHashCode();
+        private static readonly int BoardGridControlHint = "SnackyGoLevelEditorBoardGrid".GetHashCode();
 
         private static readonly string[] ToolLabels = { "Tường", "Lỗ", "Tắc kè", "Đá", "Ổ nhả", "Sàn màu", "Xóa", "Chọn" };
         private static readonly string[] HoleKindLabels = { "Thường (normal)", "Vĩnh viễn (perm)" };
@@ -107,6 +107,9 @@ namespace GeckoGo.Features.Gameplay
         private LevelDatabase _database;
         private string[] _pictureLabels = Array.Empty<string>();
         private PictureData _currentPicture;
+        private bool _paletteTunerOpen;
+        private int _widenPerSide = -1;
+        private int _widenFillIndex = -1;
         private List<ColorBalance> _balance = new List<ColorBalance>();
         private bool _validationDirty = true;
 
@@ -142,7 +145,7 @@ namespace GeckoGo.Features.Gameplay
         private GUIStyle _miniBoldCenteredStyle;
 
         /// <summary>Mở hoặc đưa cửa sổ Level Editor lên phía trước.</summary>
-        [MenuItem("Tools/GeckoGo/Level Editor", priority = 110)]
+        [MenuItem("Tools/SnackyGo/Level Editor", priority = 110)]
         public static void Open()
         {
             LevelEditorWindow window = GetWindow<LevelEditorWindow>("Level Editor");
@@ -211,6 +214,13 @@ namespace GeckoGo.Features.Gameplay
             DrawLevelProperties();
             EditorGUILayout.Space(6f);
             DrawToolAndPalette();
+            EditorGUILayout.Space(6f);
+            _paletteTunerOpen = EditorGUILayout.Foldout(_paletteTunerOpen, "Chỉnh màu hiển thị (áp cho cả game)", true, EditorStyles.foldoutHeader);
+            if (_paletteTunerOpen)
+            {
+                PaletteTunerGUI.Draw(_currentPicture);
+            }
+
             EditorGUILayout.Space(6f);
             DrawBoardGrid();
             EditorGUILayout.Space(8f);
@@ -364,17 +374,21 @@ namespace GeckoGo.Features.Gameplay
                 EditorGUI.BeginChangeCheck();
                 bool newHard = EditorGUILayout.Toggle("Màn khó (hard)", _level.hard);
                 int newTraySlots = EditorGUILayout.IntSlider("Số ô khay (traySlots)", _level.traySlots, 1, TrayModel.MaxSlots);
+                int newTimeLimit = Mathf.Max(0, EditorGUILayout.IntField(
+                    new GUIContent("Thời gian (giây)", "Timer đếm ngược của màn; 0 = mặc định " + GameplayController.DefaultTimeLimitSeconds + " giây"),
+                    _level.timeLimit));
                 if (EditorGUI.EndChangeCheck())
                 {
                     PushUndo();
                     _level.hard = newHard;
                     _level.traySlots = newTraySlots;
+                    _level.timeLimit = newTimeLimit;
                     MarkDirty();
                 }
 
                 EditorGUI.BeginChangeCheck();
                 int newRows = EditorGUILayout.IntSlider("Số hàng (rows)", _level.board.rows, LevelEditOps.MinBoardSize, LevelEditOps.MaxBoardSize);
-                int newCols = EditorGUILayout.IntSlider("Số cột (cols)", _level.board.cols, LevelEditOps.MinBoardSize, LevelEditOps.MaxBoardSize);
+                int newCols = EditorGUILayout.IntSlider("Số cột (cols)", _level.board.cols, LevelEditOps.MinBoardSize, LevelEditOps.MaxBoardCols);
                 if (EditorGUI.EndChangeCheck())
                 {
                     PushUndo();
@@ -466,8 +480,109 @@ namespace GeckoGo.Features.Gameplay
             if (_currentPicture != null)
             {
                 EditorGUILayout.LabelField("Kích thước tranh", $"{_currentPicture.width} × {_currentPicture.height} ô (tự vừa khung)");
+                DrawWidenPicture();
             }
-            EditorGUILayout.HelpBox("Chọn tranh riêng cho từng level. Tranh mới hỗ trợ mỗi chiều 15–32 ô (15×15 đến 32×32).", MessageType.Info);
+            EditorGUILayout.HelpBox("Chọn tranh riêng cho từng level. Tranh cao 15–32 ô, rộng 15–48 ô (nới 2 bên cho kín khung).", MessageType.Info);
+        }
+
+        /// <summary>Nới tranh 2 bên bằng pixel thật cho tranh lấp khung rộng (<see cref="PictureWiden"/>), lưu luôn tranh + màn.</summary>
+        private void DrawWidenPicture()
+        {
+            int suggested = PictureWiden.SuggestColumnsPerSide(_currentPicture.width, _currentPicture.height);
+            var keys = new List<string> { "Gương" };
+            foreach (PaletteEntry entry in _currentPicture.palette)
+            {
+                keys.Add(entry.key);
+            }
+
+            if (_widenPerSide < 0)
+            {
+                _widenPerSide = suggested;
+            }
+
+            if (_widenFillIndex < 0 || _widenFillIndex >= keys.Count)
+            {
+                _widenFillIndex = 0;
+            }
+
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                _widenPerSide = Mathf.Max(0, EditorGUILayout.IntField(new GUIContent("Nới 2 bên (cột / bên)", $"Gợi ý {suggested} cột để tranh gần tỉ lệ {PictureWiden.TargetAspect}"), _widenPerSide));
+                _widenFillIndex = EditorGUILayout.Popup(_widenFillIndex, keys.ToArray(), GUILayout.Width(64f));
+                using (new EditorGUI.DisabledScope(_widenPerSide <= 0 || keys.Count == 0))
+                {
+                    if (GUILayout.Button("Nới tranh", GUILayout.Width(80f)))
+                    {
+                        WidenCurrentPicture(_widenPerSide, _widenFillIndex == 0 ? PictureWiden.MirrorFill : keys[_widenFillIndex][0]);
+                    }
+                }
+            }
+
+            int boardSuggested = BoardWiden.SuggestColumnsPerSide(_level, _currentPicture);
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                EditorGUILayout.LabelField(new GUIContent($"Nới bảng: gợi ý {boardSuggested} cột / bên",
+                    "Thêm cột trống 2 bên khi bảng đang bị giới hạn theo chiều cao (ô bảng không nhỏ đi)."));
+                using (new EditorGUI.DisabledScope(boardSuggested <= 0))
+                {
+                    if (GUILayout.Button("Nới bảng", GUILayout.Width(80f)))
+                    {
+                        PushUndo();
+                        if (BoardWiden.TryWiden(_level, boardSuggested, out string boardError))
+                        {
+                            MarkDirty();
+                        }
+                        else
+                        {
+                            EditorUtility.DisplayDialog("Nới bảng", boardError, "OK");
+                        }
+                    }
+                }
+            }
+        }
+
+        private void WidenCurrentPicture(int perSide, char fillKey)
+        {
+            string path = FindPictureAssetPath(_currentPicture.id);
+            if (path == null)
+            {
+                EditorUtility.DisplayDialog("Nới tranh", $"Không tìm thấy file tranh '{_currentPicture.id}'.", "OK");
+                return;
+            }
+
+            string how = fillKey == PictureWiden.MirrorFill ? "soi gương cột mép" : $"màu '{fillKey}'";
+            if (!EditorUtility.DisplayDialog("Nới tranh",
+                    $"Thêm {perSide} cột mỗi bên ({how}). Pixel thêm là pixel thật, cộng đều vào tắc kè cùng màu.\n" +
+                    "Ghi thẳng file tranh và lưu màn, không Undo được (dùng git để hoàn tác).", "Nới", "Hủy"))
+            {
+                return;
+            }
+
+            if (!PictureWiden.TryWiden(_currentPicture, _level, perSide, fillKey, out string error))
+            {
+                EditorUtility.DisplayDialog("Nới tranh", error, "OK");
+                return;
+            }
+
+            System.IO.File.WriteAllText(path, _currentPicture.ToJson());
+            AssetDatabase.ImportAsset(path);
+            _widenPerSide = -1;
+            MarkDirty();
+            SaveLevel(saveAs: false);
+        }
+
+        private static string FindPictureAssetPath(string pictureId)
+        {
+            foreach (string guid in AssetDatabase.FindAssets(pictureId + " t:TextAsset"))
+            {
+                string candidate = AssetDatabase.GUIDToAssetPath(guid);
+                if (System.IO.Path.GetFileNameWithoutExtension(candidate) == pictureId)
+                {
+                    return candidate;
+                }
+            }
+
+            return null;
         }
 
         // ---------- 3. Công cụ & Bảng màu ----------
@@ -613,7 +728,7 @@ namespace GeckoGo.Features.Gameplay
         {
             BoardData board = _level.board;
             int rows = Mathf.Clamp(board.rows, LevelEditOps.MinBoardSize, LevelEditOps.MaxBoardSize);
-            int cols = Mathf.Clamp(board.cols, LevelEditOps.MinBoardSize, LevelEditOps.MaxBoardSize);
+            int cols = Mathf.Clamp(board.cols, LevelEditOps.MinBoardSize, LevelEditOps.MaxBoardCols);
 
             EditorGUILayout.LabelField($"Lưới bảng ({rows}×{cols})", EditorStyles.boldLabel);
 

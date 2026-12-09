@@ -1,9 +1,9 @@
 using System;
-using GeckoGo.Core.Contracts;
-using GeckoGo.Core.Foundation;
+using SnackyGo.Core.Contracts;
+using SnackyGo.Core.Foundation;
 using UnityEngine;
 
-namespace GeckoGo.Features.Economy
+namespace SnackyGo.Features.Economy
 {
     /// <summary>
     /// Ví coin của người chơi (lưu ở section "economy"). GameBootstrap tạo một instance và truyền qua Init

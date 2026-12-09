@@ -3,13 +3,13 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-namespace GeckoGo.Shared
+namespace SnackyGo.Shared
 {
     /// <summary>
     /// Chuẩn bị UI dùng chung trong Editor để lúc chạy không phải tìm / gắn component (guide 8.3):
     /// UIButtonPress gắn ButtonPress cho Button con chưa có; ButtonPress, UIButtonSounds, UIGrayscaleWhenDisabled thu lại
     /// danh sách con. Chạy khi lưu scene, khi lưu prefab trong Prefab Mode và trước khi vào Play mode.
-    /// Tay: Tools/GeckoGo/UI/Setup Buttons (scene đang mở + mọi prefab UI của dự án).
+    /// Tay: Tools/SnackyGo/UI/Setup Buttons (scene đang mở + mọi prefab UI của dự án).
     /// </summary>
     [InitializeOnLoad]
     public static class UIAutoSetup
@@ -31,7 +31,7 @@ namespace GeckoGo.Shared
             };
         }
 
-        [MenuItem("Tools/GeckoGo/UI/Setup Buttons")]
+        [MenuItem("Tools/SnackyGo/UI/Setup Buttons")]
         public static void SetupAll()
         {
             int changed = 0;

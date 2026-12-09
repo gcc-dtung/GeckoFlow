@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Hệ hạt dùng chung cho hiệu ứng mở khóa &amp; vỡ xích (<c>ChainBreakFx_Silver</c>):

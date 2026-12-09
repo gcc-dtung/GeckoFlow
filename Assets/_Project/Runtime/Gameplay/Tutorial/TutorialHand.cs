@@ -1,10 +1,10 @@
 using System.Collections.Generic;
 using DG.Tweening;
-using GeckoGo.Core.Foundation;
+using SnackyGo.Core.Foundation;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Bàn tay hướng dẫn trên UI (<c>Canvas_HUD</c>): đổi tọa độ thế giới sang tọa độ Canvas qua camera truyền từ <see cref="Init"/>,
@@ -30,6 +30,9 @@ namespace GeckoGo.Features.Gameplay
         [SerializeField] private float loopDelay = 0.45f;
         [SerializeField] private float pointBobOffset = 28f;
         [SerializeField] private float pointBobDuration = 0.42f;
+
+        // Sprite gốc chỉ lên: lật dọc để ngón chỉ xuống, nghiêng để chỉ chéo từ trên-phải xuống dưới-trái (góp ý tutorial).
+        private const float PointTiltDegrees = -25f;
 
         private readonly List<Vector2> _waypoints = new List<Vector2>();
 
@@ -61,7 +64,11 @@ namespace GeckoGo.Features.Gameplay
 
             if (handRect != null)
             {
-                _baseScale = handRect.localScale;
+                handRect.localRotation = Quaternion.Euler(0f, 0f, PointTiltDegrees);
+                Vector3 s = handRect.localScale;
+                s.y = -Mathf.Abs(s.y);
+                handRect.localScale = s;
+                _baseScale = s;
             }
 
             // Sprite vẽ bằng code dùng HideFlags.DontSave nên gán lúc Awake khi chưa có sprite art (ProjectConventions 10).
@@ -207,22 +214,43 @@ namespace GeckoGo.Features.Gameplay
                 return;
             }
 
+            PlayPointLocal(targetLocal);
+        }
+
+        /// <summary>Lặp động tác nhấp nhô chỉ vào vị trí tọa độ pixel màn hình <paramref name="screenPos"/> (dùng cho nút UI overlay).</summary>
+        public void PlayPointScreen(Vector2 screenPos)
+        {
+            KillLoop();
+            _isDragMode = false;
+
+            if (handRect == null || !TryScreenToLocal(screenPos, out Vector2 targetLocal))
+            {
+                gameObject.SetActive(false);
+                return;
+            }
+
+            PlayPointLocal(targetLocal);
+        }
+
+        private void PlayPointLocal(Vector2 targetLocal)
+        {
             gameObject.SetActive(true);
             if (hand != null)
             {
                 hand.enabled = true;
             }
 
-            handRect.anchoredPosition = targetLocal;
+            // Tay lùi ngược hướng ngón rồi chạm xuống đúng điểm.
+            Vector2 fingerDir = Quaternion.Euler(0f, 0f, PointTiltDegrees) * Vector3.down;
+            Vector2 backPos = targetLocal - fingerDir * pointBobOffset;
+            handRect.anchoredPosition = backPos;
             handRect.localScale = _baseScale;
             SetAlpha(0f);
 
-            Vector2 downPos = targetLocal + new Vector2(0f, -pointBobOffset);
-
             Sequence seq = DOTween.Sequence();
             seq.Append(Fade(1f, fadeDuration));
-            seq.Append(handRect.DOAnchorPos(downPos, pointBobDuration).SetEase(Ease.InOutSine));
             seq.Append(handRect.DOAnchorPos(targetLocal, pointBobDuration).SetEase(Ease.InOutSine));
+            seq.Append(handRect.DOAnchorPos(backPos, pointBobDuration).SetEase(Ease.InOutSine));
             seq.SetLoops(-1);
             seq.SetUpdate(true);
             seq.SetLink(gameObject);
@@ -249,12 +277,23 @@ namespace GeckoGo.Features.Gameplay
         private bool TryWorldToLocal(Vector3 worldPos, out Vector2 localPos)
         {
             localPos = Vector2.zero;
-            if (_camera == null || parentRect == null)
+            if (_camera == null)
             {
                 return false;
             }
 
             Vector3 screenPos = _camera.WorldToScreenPoint(worldPos);
+            return TryScreenToLocal(new Vector2(screenPos.x, screenPos.y), out localPos);
+        }
+
+        private bool TryScreenToLocal(Vector2 screenPos, out Vector2 localPos)
+        {
+            localPos = Vector2.zero;
+            if (parentRect == null)
+            {
+                return false;
+            }
+
             Camera uiCamera = parentCanvas != null && parentCanvas.renderMode != RenderMode.ScreenSpaceOverlay
                 ? parentCanvas.worldCamera
                 : null;

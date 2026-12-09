@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>Khung HUD liền với thẻ level ở giữa, vẽ trực tiếp để co giãn không méo sprite.</summary>
     [RequireComponent(typeof(CanvasRenderer))]

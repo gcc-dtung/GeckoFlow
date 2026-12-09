@@ -4,7 +4,7 @@ using System.Globalization;
 using UnityEngine;
 using UnityEngine.Networking;
 
-namespace GeckoGo.Core.Foundation
+namespace SnackyGo.Core.Foundation
 {
     /// <summary>
     /// Đồng hồ chống chỉnh giờ máy cho năng lượng và điểm danh (luật ở TrustedClockModel).

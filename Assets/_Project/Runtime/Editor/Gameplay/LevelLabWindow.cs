@@ -7,10 +7,10 @@ using UnityEditor;
 using UnityEngine;
 using SysRandom = System.Random;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
-    /// Cửa sổ Editor phòng thí nghiệm sinh bản nháp và đo độ khó màn chơi (<c>Tools/GeckoGo/Level Lab</c>, T-024):
+    /// Cửa sổ Editor phòng thí nghiệm sinh bản nháp và đo độ khó màn chơi (<c>Tools/SnackyGo/Level Lab</c>, T-024):
     /// chọn tranh từ <see cref="LevelDatabase"/>, nhập <see cref="DraftParams"/>, gắn cơ chế an toàn,
     /// sinh bản nháp kiểm chứng bằng <see cref="LevelPlaytester"/>, xem nhanh lưới, gửi sang Level Editor hoặc lưu JSON.
     /// </summary>
@@ -19,7 +19,7 @@ namespace GeckoGo.Features.Gameplay
         private const string LevelsFolder = "Assets/_Project/Data/Levels";
         private const string TempDraftAssetPath = "Assets/_Project/Data/Levels/_levellab_draft.json";
         private const string FallbackDatabasePath = "Assets/_Project/Data/Config/LevelDatabase.asset";
-        private const string LevelEditorLastPathPrefKey = "GeckoGo.LevelEditor.LastAssetPath";
+        private const string LevelEditorLastPathPrefKey = "SnackyGo.LevelEditor.LastAssetPath";
         private const int DefaultRandomBotRuns = 50;
 
         private const float MinCellSize = 24f;
@@ -138,7 +138,7 @@ namespace GeckoGo.Features.Gameplay
         private GUIStyle _errorLabelStyle;
 
         /// <summary>Mở cửa sổ Level Lab trong Unity Editor.</summary>
-        [MenuItem("Tools/GeckoGo/Level Lab", priority = 115)]
+        [MenuItem("Tools/SnackyGo/Level Lab", priority = 115)]
         public static void Open()
         {
             LevelLabWindow window = GetWindow<LevelLabWindow>("Level Lab");

@@ -4,7 +4,7 @@ using DG.Tweening;
 using TMPro;
 using UnityEngine;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Hiển thị một dấu hiệu cơ chế trên bảng (khối băng, đá có số, ổ khóa, chìa, lỗ nhả tắc kè…).

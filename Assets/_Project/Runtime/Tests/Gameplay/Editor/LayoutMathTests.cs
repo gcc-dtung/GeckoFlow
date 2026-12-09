@@ -2,7 +2,7 @@ using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
 
-namespace GeckoGo.Features.Gameplay.Tests
+namespace SnackyGo.Features.Gameplay.Tests
 {
     /// <summary>
     /// Kiểm thử đơn vị cho <see cref="LayoutMath"/> và cấu hình camera của <see cref="GameplayLayout"/>.
@@ -11,153 +11,123 @@ namespace GeckoGo.Features.Gameplay.Tests
     {
         private const float Epsilon = 1e-4f;
 
+        private const float Px = 1f / LayoutMath.PxPerUnit;
+        private static float DesignAspect => LayoutMath.DesignWidth / LayoutMath.DesignHeight;
+
         [TestCase(15, 15)]
         [TestCase(32, 32)]
         [TestCase(15, 32)]
         [TestCase(32, 15)]
         [TestCase(21, 14)]
-        public void Compute_PerLevelPicture_KeepsTraySeparateAndFitsSafeArea(int width, int height)
+        public void Compute_PerLevelPicture_GiuTiLeTranhVaKhayNgayDuoi(int width, int height)
         {
             const float aspect = 9f / 19.5f;
-            var layout = LayoutMath.Compute(aspect, 0.05f, 0.04f, width, height);
+            var layout = LayoutMath.Compute(aspect, 0.05f, 0.04f, width, height, 7, 7);
             float columns = width + 2 * PictureModel.SideCorridorWidth;
             float rows = height + PictureModel.BottomCorridorRows - PictureModel.TopCorridorRow;
             Assert.AreEqual(columns / rows, layout.Picture.width / layout.Picture.height, Epsilon);
-            Assert.AreEqual(22f / LayoutMath.PxPerUnit, layout.Picture.yMin - layout.Tray.yMax, Epsilon);
-            Assert.AreEqual(28f / LayoutMath.PxPerUnit, layout.Tray.yMin - layout.Board.yMax, Epsilon);
+            Assert.AreEqual(LayoutMath.TrayGapPx * Px, layout.Picture.yMin - layout.Tray.yMax, Epsilon);
+            Assert.AreEqual(LayoutMath.TrayBoardGapPx * Px, layout.Tray.yMin - layout.Board.yMax, Epsilon);
             AssertAllRectsInsideVisibleArea(layout, aspect);
         }
 
         [Test]
-        public void Compute_DungTiLeThietKe540x1000_CacVungKhopToaDoPixel()
+        public void Compute_TiLeThietKe_TranhVuongRongGanKinVaBoosterNeoDay()
         {
-            float designAspect = LayoutMath.DesignWidth / LayoutMath.DesignHeight;
-            LayoutMath.LayoutResult layout = LayoutMath.Compute(designAspect, 0f, 0f);
+            var layout = LayoutMath.Compute(DesignAspect, 0f, 0f, 0, 0, 0, 0);
 
-            float expectedOrtho = (LayoutMath.DesignHeight * 0.5f) / LayoutMath.PxPerUnit;
-            Assert.AreEqual(expectedOrtho, layout.OrthoSize, Epsilon);
+            Assert.AreEqual((LayoutMath.DesignHeight * 0.5f) * Px, layout.OrthoSize, Epsilon);
+            AssertRectMatchesDesignPx(layout.Hud, 0f, 540f, 0f, 79f, "Hud");
+            AssertRectMatchesDesignPx(layout.Booster, 0f, 540f, 908f, 1000f, "Booster");
+            Assert.AreEqual(LayoutMath.ContentWidthPx * Px, layout.Board.width, Epsilon);
+            Assert.AreEqual(LayoutMath.BoardBoosterGapPx * Px, layout.Board.yMin - layout.Booster.yMax, Epsilon);
 
-            // Kiểm tra từng vùng khớp công thức x = (px - 270) / 41, z = (500 - py) / 41.
-            AssertRectMatchesDesignPx(layout.Hud, 0f, 540f, 0f, 74f, "Hud");
-            AssertRectMatchesDesignPx(layout.Picture, 75f, 465f, 100f, 490f, "Picture");
-            AssertRectMatchesDesignPx(layout.Tray, 70f, 470f, 512f, 566f, "Tray");
-            AssertRectMatchesDesignPx(layout.Board, 24f, 516f, 594f, 890f, "Board");
-            AssertRectMatchesDesignPx(layout.Booster, 0f, 540f, 914f, 1000f, "Booster");
-            Assert.AreEqual(86f / LayoutMath.PxPerUnit, layout.Booster.height, Epsilon);
-
-            // Khung tranh rộng 492 / 41 = 12 đơn vị và căn giữa tại x = 0.
+            // Thiếu chỗ cho tranh vuông 524 px: tranh co lại, bảng giữ chiều cao tối thiểu mặc định.
             Assert.AreEqual(layout.Picture.width, layout.Picture.height, Epsilon);
+            Assert.AreEqual(LayoutMath.DefaultBoardHeightPx * Px, layout.Board.height, Epsilon);
             Assert.AreEqual(0f, layout.Picture.center.x, Epsilon);
-            Assert.Less(layout.Tray.width, layout.Board.width);
-            Assert.AreEqual(12f, layout.Board.width, Epsilon);
-
-            // Khoảng cách Khay - Bảng ở tỉ lệ chuẩn là 10 px.
-            float trayBoardGap = layout.Tray.yMin - layout.Board.yMax;
-            Assert.AreEqual(28f / LayoutMath.PxPerUnit, trayBoardGap, Epsilon);
+            AssertAllRectsInsideVisibleArea(layout, DesignAspect);
         }
 
         [Test]
-        public void Compute_ManHinhDai9x19_5_GianVungBang()
+        public void Compute_TranhDet_DayBangLenChoTrong()
         {
-            float tallAspect = 9f / 19.5f;
-            LayoutMath.LayoutResult layout = LayoutMath.Compute(tallAspect, 0f, 0f);
+            const float aspect = 9f / 20f;
+            var square = LayoutMath.Compute(aspect, 0f, 0f, 20, 20, 7, 7);
+            var flat = LayoutMath.Compute(aspect, 0f, 0f, 30, 10, 7, 7);
 
-            float expectedVisibleWidth = LayoutMath.DesignWidth / LayoutMath.PxPerUnit;
-            float expectedVisibleHeight = expectedVisibleWidth / tallAspect;
-            float expectedOrtho = expectedVisibleHeight * 0.5f;
+            Assert.AreEqual(LayoutMath.ContentWidthPx * Px, flat.Picture.width, Epsilon);
+            Assert.Less(flat.Picture.height, square.Picture.height);
+            Assert.Greater(flat.Board.yMax, square.Board.yMax);
+            Assert.Greater(flat.Board.height, square.Board.height);
+            Assert.AreEqual(square.Booster.yMax, flat.Booster.yMax, Epsilon);
+        }
 
-            Assert.AreEqual(expectedOrtho, layout.OrthoSize, Epsilon);
+        [Test]
+        public void Compute_BangCao_TranhCoLaiDeOBangKhongNhoHonToiThieu()
+        {
+            const float aspect = 9f / 16f;
+            var layout = LayoutMath.Compute(aspect, 0f, 0f, 20, 20, 9, 9);
 
-            // Nhóm trên chạm mép trên (+OrthoSize), nhóm dưới chạm mép dưới (-OrthoSize).
-            Assert.AreEqual(layout.OrthoSize, layout.Hud.yMax, Epsilon);
-            Assert.AreEqual(-layout.OrthoSize, layout.Booster.yMin, Epsilon);
+            Assert.Less(layout.Picture.width, LayoutMath.ContentWidthPx * Px);
+            var metrics = BoardGeometry.Compute(layout.Board, 9, 9);
+            Assert.GreaterOrEqual(metrics.CellSize, LayoutMath.MinBoardCellPx * Px - Epsilon);
+            AssertAllRectsInsideVisibleArea(layout, aspect);
+        }
 
-            // Khoảng cách nội bộ của nhóm trên và nhóm dưới không đổi.
-            Assert.AreEqual(26f / LayoutMath.PxPerUnit, layout.Hud.yMin - layout.Picture.yMax, Epsilon);
-            Assert.AreEqual(22f / LayoutMath.PxPerUnit, layout.Picture.yMin - layout.Tray.yMax, Epsilon);
-            Assert.AreEqual(24f / LayoutMath.PxPerUnit, layout.Board.yMin - layout.Booster.yMax, Epsilon);
+        [Test]
+        public void ComputePictureHeightPx_BangLayCoODayBeRongTruoc_TranhCoToiMucUuTien()
+        {
+            // Dư chỗ: bảng 6x6 đủ ô đầy bề rộng, tranh giữ chiều cao tự nhiên.
+            Assert.AreEqual(200f, LayoutMath.ComputePictureHeightPx(1000f, 200f, 6, 6), Epsilon);
+            // Thiếu chỗ: tranh co nhưng không dưới mức ưu tiên khi bảng còn co được về ô tối thiểu.
+            float h = LayoutMath.ComputePictureHeightPx(726f, 524f, 7, 7);
+            Assert.AreEqual(LayoutMath.PreferredMinPictureHeightPx, h, Epsilon);
+            Assert.GreaterOrEqual(726f - h, LayoutMath.MinBoardHeightPx(7, 7) - Epsilon);
+        }
 
-            // Phần chiều cao dư dồn hoàn toàn vào vùng Bảng: khoảng Khay–Bảng giữ 10 px thiết kế, Bảng cao thêm đúng phần dư.
-            float designGap = 28f / LayoutMath.PxPerUnit;
-            float extraHeight = expectedVisibleHeight - (LayoutMath.DesignHeight / LayoutMath.PxPerUnit);
-            float designBoardHeight = (LayoutMath.BoardBottomPx - LayoutMath.BoardTopPx) / LayoutMath.PxPerUnit;
-            Assert.AreEqual(designGap, layout.Tray.yMin - layout.Board.yMax, Epsilon);
-            Assert.AreEqual(designBoardHeight + extraHeight, layout.Board.height, Epsilon);
+        [Test]
+        public void Compute_ManHinhDai_PhanDuDonVaoBangKhongDoiTranhNeuDaKinBeRong()
+        {
+            var normal = LayoutMath.Compute(9f / 19.5f, 0f, 0f, 30, 8, 6, 6);
+            var taller = LayoutMath.Compute(9f / 22f, 0f, 0f, 30, 8, 6, 6);
 
-            AssertAllRectsInsideVisibleArea(layout, tallAspect);
+            Assert.AreEqual(normal.Picture.height, taller.Picture.height, Epsilon);
+            Assert.Greater(taller.Board.height, normal.Board.height);
+            Assert.AreEqual(taller.OrthoSize, taller.Hud.yMax, Epsilon);
+            Assert.AreEqual(-taller.OrthoSize, taller.Booster.yMin, Epsilon);
+            AssertAllRectsInsideVisibleArea(taller, 9f / 22f);
         }
 
         [Test]
         public void Compute_ManHinhRong3x4_FitChieuCaoVaNamTrongKhungHinh()
         {
             float wideAspect = 3f / 4f;
-            LayoutMath.LayoutResult layout = LayoutMath.Compute(wideAspect, 0f, 0f);
+            var layout = LayoutMath.Compute(wideAspect, 0f, 0f, 20, 20, 7, 7);
 
-            // Khớp chiều cao thiết kế (letterbox hai bên).
-            float expectedOrtho = (LayoutMath.DesignHeight * 0.5f) / LayoutMath.PxPerUnit;
-            Assert.AreEqual(expectedOrtho, layout.OrthoSize, Epsilon);
-
-            float visibleHalfWidth = layout.OrthoSize * wideAspect;
-            float designHalfWidth = (LayoutMath.DesignWidth * 0.5f) / LayoutMath.PxPerUnit;
-            Assert.Greater(visibleHalfWidth, designHalfWidth);
-
-            // Các vùng vẫn căn giữa theo X và nằm gọn trong khung nhìn.
-            Assert.AreEqual(0f, layout.Hud.center.x, Epsilon);
+            Assert.AreEqual((LayoutMath.DesignHeight * 0.5f) * Px, layout.OrthoSize, Epsilon);
             Assert.AreEqual(0f, layout.Picture.center.x, Epsilon);
             Assert.AreEqual(0f, layout.Board.center.x, Epsilon);
             Assert.AreEqual(layout.OrthoSize, layout.Hud.yMax, Epsilon);
             Assert.AreEqual(-layout.OrthoSize, layout.Booster.yMin, Epsilon);
-
+            // Canvas khớp bề rộng: HUD cao hơn theo tỉ lệ bề rộng nhìn thấy / 540.
+            float uiScale = (layout.OrthoSize * 2f * wideAspect * LayoutMath.PxPerUnit) / LayoutMath.DesignWidth;
+            Assert.AreEqual(LayoutMath.HudBottomPx * uiScale * Px, layout.Hud.height, Epsilon);
             AssertAllRectsInsideVisibleArea(layout, wideAspect);
         }
 
         [Test]
-        public void Compute_SafeTop5PhanTram_DayHudXuong()
-        {
-            // Trường hợp 1: màn dọc dài 9:19.5 có tai thỏ 5%.
-            float tallAspect = 9f / 19.5f;
-            LayoutMath.LayoutResult noNotch = LayoutMath.Compute(tallAspect, 0f, 0f);
-            LayoutMath.LayoutResult withNotch = LayoutMath.Compute(tallAspect, 0.05f, 0f);
-
-            float visibleHeight = withNotch.OrthoSize * 2f;
-            float expectedNotchWorld = visibleHeight * 0.05f;
-
-            Assert.AreEqual(noNotch.OrthoSize, withNotch.OrthoSize, Epsilon);
-            Assert.AreEqual(withNotch.OrthoSize - expectedNotchWorld, withNotch.Hud.yMax, Epsilon);
-            Assert.Less(withNotch.Hud.yMax, noNotch.Hud.yMax);
-            Assert.AreEqual(noNotch.Hud.yMax - expectedNotchWorld, withNotch.Hud.yMax, Epsilon);
-            Assert.AreEqual(noNotch.Picture.yMax - expectedNotchWorld, withNotch.Picture.yMax, Epsilon);
-            Assert.AreEqual(noNotch.Tray.yMax - expectedNotchWorld, withNotch.Tray.yMax, Epsilon);
-            Assert.AreEqual(noNotch.Booster.yMin, withNotch.Booster.yMin, Epsilon);
-            Assert.Greater(withNotch.Tray.yMin, withNotch.Board.yMax);
-            AssertAllRectsInsideVisibleArea(withNotch, tallAspect);
-
-            // Trường hợp 2: màn đúng 540:1000 có tai thỏ 5% vẫn đẩy HUD xuống và không làm Khay chồng Bảng.
-            float designAspect = LayoutMath.DesignWidth / LayoutMath.DesignHeight;
-            LayoutMath.LayoutResult designNoNotch = LayoutMath.Compute(designAspect, 0f, 0f);
-            LayoutMath.LayoutResult designWithNotch = LayoutMath.Compute(designAspect, 0.05f, 0f);
-
-            float designSafeTopWorld = (designWithNotch.OrthoSize * 2f) * 0.05f;
-            Assert.AreEqual(designWithNotch.OrthoSize - designSafeTopWorld, designWithNotch.Hud.yMax, Epsilon);
-            Assert.Less(designWithNotch.Hud.yMax, designNoNotch.Hud.yMax);
-            Assert.GreaterOrEqual(designWithNotch.Tray.yMin - designWithNotch.Board.yMax, (28f / LayoutMath.PxPerUnit) - Epsilon);
-            AssertAllRectsInsideVisibleArea(designWithNotch, designAspect);
-        }
-
-        [Test]
-        public void Compute_SafeBottom_DayBoosterVaBangLen()
+        public void Compute_SafeTopVaBottom_DayHudXuongVaBoosterLen()
         {
             float tallAspect = 9f / 19.5f;
-            LayoutMath.LayoutResult baseline = LayoutMath.Compute(tallAspect, 0f, 0f);
-            LayoutMath.LayoutResult withBottomBar = LayoutMath.Compute(tallAspect, 0f, 0.04f);
+            var baseline = LayoutMath.Compute(tallAspect, 0f, 0f, 20, 20, 7, 7);
+            var notched = LayoutMath.Compute(tallAspect, 0.05f, 0.04f, 20, 20, 7, 7);
 
-            float bottomCutWorld = (withBottomBar.OrthoSize * 2f) * 0.04f;
-            Assert.AreEqual(-withBottomBar.OrthoSize + bottomCutWorld, withBottomBar.Booster.yMin, Epsilon);
-            Assert.Greater(withBottomBar.Booster.yMin, baseline.Booster.yMin);
-            Assert.AreEqual(baseline.Board.yMin + bottomCutWorld, withBottomBar.Board.yMin, Epsilon);
-            Assert.AreEqual(baseline.Hud.yMax, withBottomBar.Hud.yMax, Epsilon);
-            Assert.Greater(withBottomBar.Tray.yMin, withBottomBar.Board.yMax);
-            AssertAllRectsInsideVisibleArea(withBottomBar, tallAspect);
+            float visibleHeight = notched.OrthoSize * 2f;
+            Assert.AreEqual(baseline.OrthoSize, notched.OrthoSize, Epsilon);
+            Assert.AreEqual(notched.OrthoSize - (visibleHeight * 0.05f), notched.Hud.yMax, Epsilon);
+            Assert.AreEqual(-notched.OrthoSize + (visibleHeight * 0.04f), notched.Booster.yMin, Epsilon);
+            AssertAllRectsInsideVisibleArea(notched, tallAspect);
         }
 
         [Test]

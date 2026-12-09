@@ -1,35 +1,47 @@
 {
     "id": "cb_001",
-    "name": "ColorBlast #1",
+    "name": "ColorBlast #4103",
     "theme": "ColorBlast",
-    "source": "ColorBlast/Level_1.bytes",
-    "width": 16,
-    "height": 15,
+    "source": "ColorBlast/Level_4103.bytes",
+    "width": 31,
+    "height": 19,
     "palette": [
         {
-            "key": "P",
-            "color": "#AA1D62"
+            "key": "N",
+            "color": "#692C17"
         },
         {
-            "key": "Y",
-            "color": "#D2A626"
+            "key": "O",
+            "color": "#FF6200"
+        },
+        {
+            "key": "T",
+            "color": "#2FAACF"
+        },
+        {
+            "key": "W",
+            "color": "#CCCCCC"
         }
     ],
     "rows": [
-        "PPPPPPPPYYYYYYYY",
-        "PPP..........YYY",
-        "P..............Y",
-        "P..PPP..YY..YY.Y",
-        "P.PPPPP.YY..YY.Y",
-        "P.PP.PP.YY..YY.Y",
-        "P.PP.PP.YY.YY..Y",
-        "P.PP.PP.YYYY...Y",
-        "P.PP.PP.YYYYY..Y",
-        "P.PPPPP.YY..YY.Y",
-        "P.PPPPP.YY..YY.Y",
-        "P..PPP..YY..YY.Y",
-        "P..............Y",
-        "PPP..........YYY",
-        "PPPPPPPPYYYYYYYY"
+        "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+        "TTTTTTTTTTTTTTTNNTNTTTTTTTTTTTT",
+        "TTTTTTTTTTTTTTNOONONTTTTTTTTTTT",
+        "TTTTTTTTTTTTTTNOONOONTTTTTTTTTT",
+        "TTTTTTTTTTTTTTNOWONONTTTTTTTTTT",
+        "TTTTTTTTTTTTTTNOWOONNNTTTTTTTTT",
+        "TTTTTTTTNNNNTTNOOOOOOONTTTTTTTT",
+        "TTTTTTNNOOOONTNOOOOOOONTTTTTTTT",
+        "TTTTTNONOOOOONNOOOOOOOWNTTTTTTT",
+        "TTTTTNOOOOOOOONOOOOOONWNNTTTTTT",
+        "TTTTTNOOOOOOOONWOWWOWWWWNTTTTTT",
+        "TTTTTNWOOOOOOOOWWWWWWNWWNTTTTTT",
+        "TTTTTNNOOOOOOOOOWWWWWWNNTTTTTTT",
+        "TTTTTTNOOOOOOOOOOWWNNNNTTTTTTTT",
+        "TTTTTTNOOWNWWOOOOOONTTTTTTTTTTT",
+        "TTTTTTNWWNNNNWOOOOOWNNTTTTTTTTT",
+        "TTTTTTNWWWNTTNNNNOOWWNTTTTTTTTT",
+        "TTTTTTNNNNNTTTTTNNNNNNTTTTTTTTT",
+        "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT"
     ]
 }

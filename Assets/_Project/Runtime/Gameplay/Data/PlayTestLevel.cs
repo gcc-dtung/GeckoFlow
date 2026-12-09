@@ -3,7 +3,7 @@ using System;
 using UnityEngine;
 #endif
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Cầu nối truyền dữ liệu màn chơi tạm từ Level Editor sang Play mode thông qua <c>SessionState</c>.
@@ -12,7 +12,7 @@ namespace GeckoGo.Features.Gameplay
     public static class PlayTestLevel
     {
         /// <summary>Khóa lưu chuỗi JSON màn Play-test trong <c>UnityEditor.SessionState</c>.</summary>
-        public const string SessionKey = "GeckoGo.PlayTestLevelJson";
+        public const string SessionKey = "SnackyGo.PlayTestLevelJson";
 
         /// <summary>Đúng nếu hiện đang có chuỗi JSON màn Play-test chờ nạp trong Editor.</summary>
         public static bool HasPending

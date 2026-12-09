@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Thông tin hiển thị trong popup giới thiệu một cơ chế bảng (GDD mục 5.2, 8.3).
@@ -31,7 +31,7 @@ namespace GeckoGo.Features.Gameplay
     /// Bảng thông tin giới thiệu các cơ chế gameplay (<c>Data/Config/MechanicInfoDatabase.asset</c>).
     /// Gán vào <c>GameConfig.mechanicInfos</c> để <see cref="MechanicIntro"/> tra cứu khi vào màn có cơ chế mới.
     /// </summary>
-    [CreateAssetMenu(menuName = "GeckoGo/Config/Mechanic Info Database", fileName = "MechanicInfoDatabase")]
+    [CreateAssetMenu(menuName = "SnackyGo/Config/Mechanic Info Database", fileName = "MechanicInfoDatabase")]
     public class MechanicInfoDatabase : ScriptableObject
     {
         public List<MechanicInfo> entries = new List<MechanicInfo>();

@@ -1,4 +1,4 @@
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Tham số cấu hình cho mô phỏng tắc kè ăn pixel (<see cref="WormSim"/>) theo GDD mục 4.1.

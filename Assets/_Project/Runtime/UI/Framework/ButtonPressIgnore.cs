@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace GeckoGo.Shared
+namespace SnackyGo.Shared
 {
     /// <summary>
     /// Đánh dấu con của nút mà ButtonPress không lún / không tô tối (vd khung viền kem có tab của nút PLAY mức khó –

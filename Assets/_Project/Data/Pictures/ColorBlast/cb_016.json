@@ -1,55 +1,74 @@
 {
     "id": "cb_016",
-    "name": "ColorBlast #4283",
+    "name": "ColorBlast #3585",
     "theme": "ColorBlast",
-    "source": "ColorBlast/Level_4283.bytes",
-    "width": 19,
-    "height": 19,
+    "source": "ColorBlast/Level_3585.bytes",
+    "width": 48,
+    "height": 30,
     "palette": [
         {
-            "key": "A",
-            "color": "#c37b7c"
-        },
-        {
-            "key": "Q",
-            "color": "#39205d"
-        },
-        {
-            "key": "T",
-            "color": "#2faacf"
-        },
-        {
-            "key": "B",
-            "color": "#0073ff"
-        },
-        {
-            "key": "W",
-            "color": "#cccccc"
+            "key": "F",
+            "color": "#046000"
         },
         {
             "key": "G",
-            "color": "#3fac1d"
+            "color": "#3FAC1D"
+        },
+        {
+            "key": "N",
+            "color": "#692C17"
+        },
+        {
+            "key": "O",
+            "color": "#FF6200"
+        },
+        {
+            "key": "T",
+            "color": "#2FAACF"
+        },
+        {
+            "key": "W",
+            "color": "#CCCCCC"
+        },
+        {
+            "key": "X",
+            "color": "#CF8AB2"
+        },
+        {
+            "key": "Y",
+            "color": "#D2A626"
         }
     ],
     "rows": [
-        "AAAAAAAAAQAAAAAAAGA",
-        "AGAAAAAAQGQAAAAAGGG",
-        "AGAAAAAQQGQAGAAAAGA",
-        "GGGAAAQGGQAGGGAAAAA",
-        "AGAAQAAQQQAAGAQAAAA",
-        "AAAQWQAAAQAAAQWQAAA",
-        "AAAQWWQAAQAAQWWQAAA",
-        "AAQWWTQQQ.QQQTWWQAA",
-        "AAQTTTWWTQTWWTTTQAA",
-        "AQQTTTWTTWTTWTTTQQA",
-        "AQWWTTTWTWTWTTTWWQA",
-        "QQTWWTTTTTTTTTWWTQQ",
-        "QWTQQTTTTTTTTTQQTWQ",
-        "QTTQQTTTTQTTTTQQTTQ",
-        "QBBBTTTTQBQTTTTBBBQ",
-        "QBBB...BBBBB...BBBQ",
-        "AQBB...BBBBB...BBQA",
-        "AAQQB..BBBBBB..QQAA",
-        "AAAAQQQQQQQQQQQAAAA"
+        "YYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYY",
+        "YYYYYYYYYYYYYYYYYYYYYXXXXXXYYYYYXYYYYYYYYYYYYYYY",
+        "YYYYYYYYYYYYYYYYYXXXXXXWXXXXXXXYFFYXYYYYYYYYYYYY",
+        "YYYYYYYYYYYYYYXXXXXXWXXXFFXFFXXFGGFFXYYYYYYYYYYY",
+        "YYYYYYYYYYYYYXXXWXXXXWWXGGFGGFFGGGGFYYYYYYYYYYYY",
+        "YYYYYYYYYYYYXXXXXXXWWWFGFFGGFGGFGGGGFYYYYYYYYYYY",
+        "YYYYYYYYYYYYXXXWXWWWWWFGFGGFGGGGFGGGFXYYYYYYYYYY",
+        "YYYYYYYYYYYYXXWXWWWWWWFGFGGFGGGGGFGFYYYYYYYYYYYY",
+        "YYYYYYYYYYYXWXXWWWWNNNNNFGFGGGGGGGFXXYYYYYYYYYYY",
+        "YYYYYYYYYYYXXWXWWWNOOOONFFGGGGGGGGFXXYYYYYYYYYYY",
+        "YYYYYYYYYYYXWXWWWNOOOWWYONFGGGGGGFGFXYYYYYYYYYYY",
+        "YYYYYYYYYYYXWXWWNOOOOYYYYOFGGGGFFGGFXYYYYYYYYYYY",
+        "YYYYYYYYYYXWXWWWNOYWWOWWYYNFFGFGGGFXXXYYYYYYYYYY",
+        "YYYYYYYYYYXXXWWNOYWWYWOYYYYONFGGGFGFXXYYYYYYYYYY",
+        "YYYYYYYYYYXXXWWNOOWYYYYYYYOOFFFFFGGFXXYYYYYYYYYY",
+        "YYYYYYYYYYXWXWNOYYOWYYYYYYWOONNFGGFXXXYYYYYYYYYY",
+        "YYYYYYYYYYXXWXNOYYYOYYYYYYOOOONFGFFXXXYYYYYYYYYY",
+        "YYYYYYYYYYXXXNOOYYYYYYYYOOOOOONWWWXWXXYYYYYYYYYY",
+        "YYYYYYYYYYYXXNOWOYYYYYYYYOOOOONWWWXXXYYYYYYYYYYY",
+        "YYYYYYYYYTTTNOYWWOYYYYOWOOOOOONWWWXWTTTYYYYYYYYY",
+        "YYYYYYYYYTTTNOOYYYYYYOOOOOOOONWWWXWXTTTYYYYYYYYY",
+        "YYYYYYYYYTTTNOWOYYYOOOOOOOOONWWWWXXXXTTYYYYYYYYY",
+        "YYYYYYYYYYYNOYOYYYOOOOOOOONNWWWWXWXXYYXYYYYYYYYY",
+        "YYYYYYYYYYYNOWYYYOOOOOOONNWWWWWXXXXXYYYYYYYYYYYY",
+        "YYYYYYYYYYYNOYYYOOOOOONNWWWWWXXWXXXXYYYYYYYYYYYY",
+        "YYYYYYYYYYYNOOOOOOOONNXWWWWXXWXXXXXYYYYYYYYYYYYY",
+        "YYYYYYYYYYYYNOOOONNNXXWXXXXXXXXXXXYYYYYYYYYYYYYY",
+        "YYYYYYYYYYYYXNNNNYXXXXXXWXXXXXXYYYYYYYYYYYYYYYYY",
+        "YYYYYYYYYYYYYXYYXYYYYXXXXXXYYYYYYYYYYYYYYYYYYYYY",
+        "YYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYY"
     ]
 }

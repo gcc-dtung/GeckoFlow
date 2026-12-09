@@ -1,4 +1,4 @@
-namespace GeckoGo.Core.Foundation
+namespace SnackyGo.Core.Foundation
 {
     /// <summary>
     /// Dữ liệu người chơi chia theo section, mỗi feature sở hữu 1 section (key + class [Serializable] của mình).

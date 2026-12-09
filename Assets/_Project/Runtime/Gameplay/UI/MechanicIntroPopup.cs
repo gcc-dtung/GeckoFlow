@@ -1,13 +1,13 @@
 using System;
 using System.Collections.Generic;
 using DG.Tweening;
-using GeckoGo.Core.Contracts;
-using GeckoGo.Shared;
+using SnackyGo.Core.Contracts;
+using SnackyGo.Shared;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Popup giới thiệu cơ chế mới (kế thừa <see cref="PopupView"/>, dùng prefab PawShika):

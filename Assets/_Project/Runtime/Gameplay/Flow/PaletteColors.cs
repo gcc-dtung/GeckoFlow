@@ -2,7 +2,7 @@ using System;
 using System.Runtime.CompilerServices;
 using UnityEngine;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Chuyển bảng màu hex trong <see cref="PictureData"/> sang mảng <see cref="Color"/> dùng cho các view gameplay,

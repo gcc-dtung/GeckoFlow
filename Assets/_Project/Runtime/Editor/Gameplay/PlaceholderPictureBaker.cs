@@ -5,7 +5,7 @@ using System.Text;
 using UnityEditor;
 using UnityEngine;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Công cụ Editor xuất 9 bức tranh công thức placeholder từ prototype (00-base.html)
@@ -59,7 +59,7 @@ namespace GeckoGo.Features.Gameplay
         /// <summary>
         /// Xuất toàn bộ 9 tranh ở kích thước 30x20 và 27x18 (màn 3–10), 2 tranh đầu thêm cỡ 21x14 (dùng cho màn 1–2).
         /// </summary>
-        [MenuItem("Tools/GeckoGo/Gameplay/Bake Placeholder Pictures", priority = 100)]
+        [MenuItem("Tools/SnackyGo/Gameplay/Bake Placeholder Pictures", priority = 100)]
         public static void BakeAll()
         {
             Directory.CreateDirectory(OutputDirectory);

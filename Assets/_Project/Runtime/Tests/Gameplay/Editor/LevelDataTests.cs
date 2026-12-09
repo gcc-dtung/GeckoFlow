@@ -4,13 +4,13 @@ using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
 
-namespace GeckoGo.Features.Gameplay.Tests
+namespace SnackyGo.Features.Gameplay.Tests
 {
     /// <summary>
     /// EditMode: kiểm thử tầng dữ liệu màn chơi và tranh pixel
     /// (<see cref="PictureData"/>, <see cref="LevelData"/>, <see cref="LevelBuilder"/>,
     /// <see cref="LevelValidator"/> và <see cref="LevelDatabase"/>).
-    /// Chạy: Window → General → Test Runner → EditMode (lọc assembly GeckoGo.Tests).
+    /// Chạy: Window → General → Test Runner → EditMode (lọc assembly SnackyGo.Tests).
     /// </summary>
     public class LevelDataTests
     {
@@ -22,7 +22,8 @@ namespace GeckoGo.Features.Gameplay.Tests
         [TestCase(21, 14, true)]
         [TestCase(14, 15, false)]
         [TestCase(15, 14, false)]
-        [TestCase(33, 32, false)]
+        [TestCase(48, 32, true)]
+        [TestCase(49, 32, false)]
         [TestCase(32, 33, false)]
         public void CheckStructure_PictureDimensions_RespectNewRangeAndLegacy(int width, int height, bool expected)
         {

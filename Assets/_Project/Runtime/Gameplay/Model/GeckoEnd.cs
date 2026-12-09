@@ -1,4 +1,4 @@
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>Đầu mút của tắc kè đang được kéo hoặc chui vào lỗ.</summary>
     public enum GeckoEnd

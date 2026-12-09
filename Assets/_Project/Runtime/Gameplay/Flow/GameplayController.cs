@@ -1,11 +1,11 @@
 using System;
 using System.Collections.Generic;
 using DG.Tweening;
-using GeckoGo.Core.Contracts;
-using GeckoGo.Core.Foundation;
+using SnackyGo.Core.Contracts;
+using SnackyGo.Core.Foundation;
 using UnityEngine;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Bộ điều khiển luồng màn chơi: nạp dữ liệu màn/tranh, dựng và nối các model thuần với view,
@@ -24,6 +24,8 @@ namespace GeckoGo.Features.Gameplay
 
         private readonly List<string> _validationErrors = new List<string>();
         private readonly List<Cell> _exposedScratch = new List<Cell>();
+        private readonly List<Gecko> _boosterGeckoScratch = new List<Gecko>();
+        private readonly List<Cell> _clearColorCellsScratch = new List<Cell>();
         private Func<bool> _hasTraySpaceFunc;
 
         private LevelDatabase _levels;
@@ -62,13 +64,22 @@ namespace GeckoGo.Features.Gameplay
         private const float WinSlowMoScale = 0.3f;
         private const float WinSlowMoDrop = 0.06f;
         private const float WinSlowMoRecover = 0.3f;
+        private const float ClearColorGeckoStagger = 0.06f;
+        private const float ClearColorGeckoFlashDuration = 0.1f;
+        private const float ClearColorMaxPixelDuration = 0.8f;
+        private const float ClearColorMaxPixelStagger = 0.02f;
+        private const float ClearColorSoundMinInterval = 0.05f;
+        private const float ClearColorPitchStart = 1f;
+        private const float ClearColorPitchEnd = 1.5f;
         private static readonly int[] StepSemitones = { 0, 2, 4, 7, 9, 12, 14, 16, 19 };
         private readonly ComboCounter _exitCombo = new ComboCounter(ExitComboWindow);
         private Sequence _slowMoSequence;
+        private Sequence _clearColorSequence;
         private float _timeScaleBeforeSlowMo = 1f;
         private float _idleEvaluateTimer;
         private bool _pendingEvaluate;
         private bool _dragSubscribed;
+        private bool _screenChangedSubscribed;
         private float _speedMultiplier = 1f;
         private float _lastEatAudioTime;
         private int _eatPitchStreak;
@@ -76,6 +87,40 @@ namespace GeckoGo.Features.Gameplay
         private FrozenGeckoMechanic _frozenGeckoMech;
         private FrozenHoleMechanic _frozenHoleMech;
         private RockMechanic _rockMech;
+
+        /// <summary>Thời gian mặc định của màn chưa đặt <see cref="LevelData.timeLimit"/> (giây, GDD 2.3).</summary>
+        public const int DefaultTimeLimitSeconds = 120;
+
+        /// <summary>Số giây cộng thêm khi hồi sinh sau lúc hết giờ.</summary>
+        public const int ReviveTimeSeconds = 30;
+
+        private float _timeLeft;
+        private readonly HashSet<object> _timerHolds = new HashSet<object>();
+        private bool _timerWaitingForTouch;
+
+        /// <summary>Số giây còn lại của màn (đếm ngược, chỉ chạy khi đang Playing và không bị giữ).</summary>
+        public float TimeLeft => _timeLeft;
+
+        /// <summary>Màn vừa bắt đầu, đồng hồ chưa chạy: chờ người chơi chạm màn hình lần đầu.</summary>
+        public bool IsTimerWaitingForTouch => _timerWaitingForTouch;
+
+        /// <summary>Tutorial gọi để dừng / chạy lại timer trong lúc hướng dẫn (theo chủ thể, nhiều chủ thể cùng giữ được).</summary>
+        public void SetTimerHold(object owner, bool hold)
+        {
+            if (owner == null)
+            {
+                return;
+            }
+
+            if (hold)
+            {
+                _timerHolds.Add(owner);
+            }
+            else
+            {
+                _timerHolds.Remove(owner);
+            }
+        }
 
         /// <summary>Chỉ số màn chơi đang nạp (0-based).</summary>
         public int CurrentLevelIndex => _currentLevelIndex;
@@ -193,6 +238,9 @@ namespace GeckoGo.Features.Gameplay
         /// <summary>Bộ bố cục màn chơi và camera orthographic.</summary>
         public GameplayLayout Layout => layout;
 
+        /// <summary>Camera gameplay hiện tại (ưu tiên camera do Bootstrap truyền, dự phòng từ <see cref="GameplayLayout"/>).</summary>
+        public Camera GameplayCamera => _camera != null ? _camera : (layout != null ? layout.GameplayCamera : null);
+
         /// <summary>Phát ra sau khi một màn chơi được nạp xong và chuyển sang trạng thái chơi (tham số: chỉ số màn 0-based).</summary>
         public event Action<int> LevelStarted;
 
@@ -207,6 +255,9 @@ namespace GeckoGo.Features.Gameplay
 
         /// <summary>Phát ra khi người chơi bật / tắt tốc độ 2x trên HUD.</summary>
         public event Action<bool> Speed2xChanged;
+
+        /// <summary>Phát ra khi kho booster trong save thay đổi từ bên ngoài (ví dụ Cheat) để <see cref="BoosterBar"/> làm mới.</summary>
+        public event Action BoostersChanged;
 
         /// <summary>Hệ số tốc độ mô phỏng hiện tại (1x hoặc 2x).</summary>
         public float SpeedMultiplier => _speedMultiplier;
@@ -355,6 +406,404 @@ namespace GeckoGo.Features.Gameplay
         public void MarkBoosterUsed()
         {
             _usedBooster = true;
+        }
+
+        /// <summary>Thông báo cho UI booster (ví dụ <see cref="BoosterBar"/>) làm mới sau khi kho booster đổi từ ngoài.</summary>
+        public void NotifyBoostersChanged()
+        {
+            BoostersChanged?.Invoke();
+        }
+
+        /// <summary>
+        /// Kích hoạt booster <b>Chui lỗ</b> lên tắc kè <paramref name="gecko"/>:
+        /// đưa đầu mút khớp màu vào lỗ cùng màu gần nhất đang mở (bỏ qua đường đi), tính 1 lượt và đưa lên khay như thường.
+        /// Trả về <c>false</c> kèm <paramref name="failMessage"/> tiếng Việt nếu không hợp lệ.
+        /// </summary>
+        public bool TryUsePull(Gecko gecko, out string failMessage)
+        {
+            if (_state != GameState.Playing || _board == null || _tray == null)
+            {
+                failMessage = null;
+                return false;
+            }
+
+            if (gecko == null || gecko.IsGone || gecko.Cells.Count == 0)
+            {
+                failMessage = "Chọn một con rắn";
+                return false;
+            }
+
+            if (boardView != null)
+            {
+                GeckoView gv = boardView.GetGeckoView(gecko.Id);
+                if (gv != null && gv.IsExiting)
+                {
+                    failMessage = "Chọn một con rắn";
+                    return false;
+                }
+            }
+
+            if (!_tray.HasSpace)
+            {
+                failMessage = "Khay đầy!";
+                return false;
+            }
+
+            if (!BoosterRules.TryFindPullTarget(_board, gecko, out GeckoEnd end, out int holeId, out StepBlock reason))
+            {
+                if (boardView != null)
+                {
+                    boardView.GetGeckoView(gecko.Id)?.Shake();
+                }
+
+                failMessage = PullFailMessageFor(reason);
+                return false;
+            }
+
+            if (!_board.TryForceExit(gecko, end, holeId, out StepBlock exitReason))
+            {
+                if (boardView != null)
+                {
+                    boardView.GetGeckoView(gecko.Id)?.Shake();
+                }
+
+                failMessage = PullFailMessageFor(exitReason);
+                return false;
+            }
+
+            MarkBoosterUsed();
+            _pendingEvaluate = true;
+            failMessage = null;
+            return true;
+        }
+
+        /// <summary>
+        /// Kích hoạt booster <b>Xóa màu</b> theo màu <paramref name="targetColor"/> tại ô tranh <paramref name="origin"/>:
+        /// mọi tắc kè một màu cùng màu thật trên bảng lần lượt lóe viền trắng rồi biến mất (giữ quy tắc chìa),
+        /// sau đó ăn đúng tổng giá trị của chúng pixel màu <paramref name="targetColor"/> lan ra từ <paramref name="origin"/>
+        /// (kể cả pixel bị bọc, không tốn ô khay, không tính lượt).
+        /// </summary>
+        public bool TryUseClearColor(int targetColor, Cell origin, out string failMessage, float startDelay = 0f)
+        {
+            if (_state != GameState.Playing || _board == null || _picture == null || _clearColorSequence != null)
+            {
+                failMessage = null;
+                return false;
+            }
+
+            if (targetColor == PictureModel.Empty || targetColor < 0)
+            {
+                failMessage = "Chạm vào ô có màu";
+                return false;
+            }
+
+            _boosterGeckoScratch.Clear();
+            int totalPixelsToEat = 0;
+            IReadOnlyList<Gecko> geckos = _board.Geckos;
+            for (int i = 0; i < geckos.Count; i++)
+            {
+                Gecko g = geckos[i];
+                if (!BoosterRules.IsSingleColorGecko(_board, g, out int gColor) || gColor != targetColor)
+                {
+                    continue;
+                }
+
+                if (boardView != null)
+                {
+                    GeckoView gv = boardView.GetGeckoView(g.Id);
+                    if (gv != null && gv.IsExiting)
+                    {
+                        continue;
+                    }
+                }
+
+                _boosterGeckoScratch.Add(g);
+                if (g.TotalValue > 0)
+                {
+                    totalPixelsToEat += g.TotalValue;
+                }
+            }
+
+            if (_boosterGeckoScratch.Count == 0)
+            {
+                failMessage = "Không còn rắn màu này trên bảng";
+                return false;
+            }
+
+            _picture.CollectColorCells(targetColor, _clearColorCellsScratch);
+            BoosterRules.SortByDistance(_clearColorCellsScratch, origin);
+            int eatCount = Mathf.Min(totalPixelsToEat, _clearColorCellsScratch.Count);
+
+            if (!Application.isPlaying || !gameObject.activeInHierarchy)
+            {
+                for (int i = 0; i < _boosterGeckoScratch.Count; i++)
+                {
+                    _board.RemoveGecko(_boosterGeckoScratch[i]);
+                }
+
+                for (int i = 0; i < eatCount; i++)
+                {
+                    Cell cell = _clearColorCellsScratch[i];
+                    _picture.ForceEatPixel(cell.R, cell.C);
+                }
+
+                _boosterGeckoScratch.Clear();
+                _clearColorCellsScratch.Clear();
+                AudioManager.Play(SoundId.PixelEat);
+                MarkBoosterUsed();
+                _pendingEvaluate = true;
+                failMessage = null;
+                return true;
+            }
+
+            Gecko[] targetGeckos = _boosterGeckoScratch.ToArray();
+            _boosterGeckoScratch.Clear();
+
+            Cell[] orderedCells = new Cell[eatCount];
+            for (int i = 0; i < eatCount; i++)
+            {
+                orderedCells[i] = _clearColorCellsScratch[i];
+            }
+
+            _clearColorCellsScratch.Clear();
+            PlayClearColorSequence(targetColor, targetGeckos, orderedCells, origin, startDelay);
+
+            failMessage = null;
+            return true;
+        }
+
+        private void PlayClearColorSequence(int targetColor, Gecko[] targetGeckos, Cell[] orderedCells, Cell origin, float startDelay)
+        {
+            KillClearColorSequence();
+
+            // Rắn trên khay cùng màu vẫn ăn trong lúc hiệu ứng chạy: pixel nó ăn trước thì ăn bù pixel khác cuối hiệu ứng,
+            // không thì tranh còn sót pixel màu này mà không còn rắn nào ăn (kẹt màn).
+            int missed = 0;
+
+            BoardModel expectedBoard = _board;
+            PictureModel expectedPicture = _picture;
+            float safeDelay = startDelay > 0f ? startDelay : 0f;
+
+            // Gom pixel cùng vòng khoảng cách Euclid (phần nguyên căn bậc hai) thành từng đợt để giảm số callback DOTween.
+            int eatCount = orderedCells.Length;
+            List<int> waveStarts = new List<int>();
+            List<int> waveCounts = new List<int>();
+            int cursor = 0;
+            while (cursor < eatCount)
+            {
+                int ring = (int)Mathf.Sqrt(BoosterRules.DistanceSquared(orderedCells[cursor], origin));
+                int start = cursor;
+                cursor++;
+                while (cursor < eatCount
+                    && (int)Mathf.Sqrt(BoosterRules.DistanceSquared(orderedCells[cursor], origin)) == ring)
+                {
+                    cursor++;
+                }
+
+                waveStarts.Add(start);
+                waveCounts.Add(cursor - start);
+            }
+
+            float geckoRemoveEnd = safeDelay
+                + (Mathf.Max(0, targetGeckos.Length - 1) * ClearColorGeckoStagger)
+                + ClearColorGeckoFlashDuration;
+            float pixelStart = geckoRemoveEnd;
+            float pixelStagger = eatCount > 0
+                ? Mathf.Min(ClearColorMaxPixelStagger, ClearColorMaxPixelDuration / eatCount)
+                : 0f;
+
+            float lastWaveTime = pixelStart;
+            int waveCount = waveStarts.Count;
+            if (waveCount > 0)
+            {
+                lastWaveTime = pixelStart + (waveStarts[waveCount - 1] * pixelStagger);
+            }
+
+            float totalDuration = Mathf.Max(geckoRemoveEnd, lastWaveTime) + 0.02f;
+
+            if (pictureView != null)
+            {
+                pictureView.PopOnEat = true;
+            }
+
+            InputGate.Lock(this);
+            Sequence seq = DOTween.Sequence().SetLink(gameObject);
+            seq.AppendInterval(totalDuration);
+
+            // Bước 2: từng rắn màu C lần lượt bật viền trắng 0,1 s rồi gọi RemoveGecko.
+            for (int i = 0; i < targetGeckos.Length; i++)
+            {
+                Gecko gecko = targetGeckos[i];
+                float flashTime = safeDelay + (i * ClearColorGeckoStagger);
+                seq.InsertCallback(flashTime, () =>
+                {
+                    if (_board != expectedBoard || gecko == null || gecko.IsGone)
+                    {
+                        return;
+                    }
+
+                    boardView?.GetGeckoView(gecko.Id)?.SetSelectOutline(true);
+                });
+
+                seq.InsertCallback(flashTime + ClearColorGeckoFlashDuration, () =>
+                {
+                    if (_board != expectedBoard || gecko == null || gecko.IsGone)
+                    {
+                        return;
+                    }
+
+                    boardView?.GetGeckoView(gecko.Id)?.SetSelectOutline(false);
+                    _board.RemoveGecko(gecko);
+                });
+            }
+
+            // Bước 3: ăn pixel theo từng đợt vòng khoảng cách, âm PixelEat tăng cao độ 1 → 1,5 (tối đa 1 lần / 0,05 s).
+            float lastSoundTime = -10f;
+            for (int w = 0; w < waveCount; w++)
+            {
+                int start = waveStarts[w];
+                int count = waveCounts[w];
+                float waveTime = pixelStart + (start * pixelStagger);
+                float pitch = waveCount > 1
+                    ? Mathf.Lerp(ClearColorPitchStart, ClearColorPitchEnd, (float)w / (waveCount - 1))
+                    : ClearColorPitchStart;
+
+                seq.InsertCallback(waveTime, () =>
+                {
+                    if (_picture != expectedPicture)
+                    {
+                        return;
+                    }
+
+                    bool ateAny = false;
+                    for (int k = start; k < start + count; k++)
+                    {
+                        Cell cell = orderedCells[k];
+                        if (_picture.ForceEatPixel(cell.R, cell.C))
+                        {
+                            ateAny = true;
+                        }
+                        else
+                        {
+                            missed++;
+                        }
+                    }
+
+                    if (ateAny)
+                    {
+                        float now = Time.unscaledTime;
+                        if (now - lastSoundTime >= ClearColorSoundMinInterval)
+                        {
+                            lastSoundTime = now;
+                            AudioManager.PlayPitched(SoundId.PixelEat, pitch);
+                        }
+                    }
+                });
+            }
+
+            // Bước 4: hoàn tất -> đánh dấu dùng booster và xét lại thắng / thua.
+            seq.OnComplete(() =>
+            {
+                if (_board != expectedBoard || _picture != expectedPicture)
+                {
+                    return;
+                }
+
+                if (missed > 0)
+                {
+                    _picture.ForceEatColor(targetColor, missed);
+                }
+
+                MarkBoosterUsed();
+                _pendingEvaluate = true;
+            });
+
+            seq.OnKill(() =>
+            {
+                if (pictureView != null)
+                {
+                    pictureView.PopOnEat = false;
+                }
+
+                if (_clearColorSequence == seq)
+                {
+                    _clearColorSequence = null;
+                    InputGate.Unlock(this);
+                }
+            });
+
+            _clearColorSequence = seq;
+        }
+
+        private void KillClearColorSequence()
+        {
+            if (_clearColorSequence == null)
+            {
+                return;
+            }
+
+            Sequence prev = _clearColorSequence;
+            _clearColorSequence = null;
+            if (prev.IsActive())
+            {
+                prev.Kill(false);
+            }
+
+            // Tắt viền trắng còn sót nếu hiệu ứng bị hủy giữa lúc rắn đang lóe.
+            if (boardView != null && _board != null)
+            {
+                IReadOnlyList<Gecko> geckos = _board.Geckos;
+                for (int i = 0; i < geckos.Count; i++)
+                {
+                    boardView.GetGeckoView(geckos[i].Id)?.SetSelectOutline(false);
+                }
+            }
+
+            InputGate.Unlock(this);
+        }
+
+        /// <summary>
+        /// Kích hoạt booster <b>Búa</b> lên ô <paramref name="cell"/>: phá ngay 1 lớp vật cản / trạng thái (đá, băng, khóa xích).
+        /// Không tính lượt. Trả về <c>false</c> với thông điệp "Chọn vật cản" nếu ô không có gì để phá.
+        /// </summary>
+        public bool TryUseHammer(Cell cell, out string failMessage)
+        {
+            if (_state != GameState.Playing || _board == null)
+            {
+                failMessage = null;
+                return false;
+            }
+
+            if (!_board.TryHammer(cell))
+            {
+                failMessage = "Chọn vật cản";
+                return false;
+            }
+
+            MarkBoosterUsed();
+            _pendingEvaluate = true;
+            failMessage = null;
+            return true;
+        }
+
+        private static string PullFailMessageFor(StepBlock reason)
+        {
+            switch (reason)
+            {
+                case StepBlock.TrayFull:
+                    return "Khay đầy!";
+                case StepBlock.GeckoFrozen:
+                case StepBlock.GeckoLocked:
+                case StepBlock.GeckoCannotMove:
+                case StepBlock.GeckoCannotExit:
+                    return "Dùng Búa trước";
+                case StepBlock.GeckoHidden:
+                    return "Tắc kè chưa lộ màu";
+                case StepBlock.HoleFrozen:
+                    return "Lỗ đang bị băng";
+                default:
+                    return "Không có lỗ cùng màu";
+            }
         }
 
         /// <summary>Đặt lại màn hiện tại trong tiến trình (dùng cho Popup Chọn màn và Cheat / Debug Panel).</summary>
@@ -567,6 +1016,7 @@ namespace GeckoGo.Features.Gameplay
                 _rockMech.Changed += HandleRockChanged;
             }
 
+            KillClearColorSequence();
             KillWinSlowMo();
             _eatPitchStreak = 0;
             _dragStepCount = 0;
@@ -574,6 +1024,8 @@ namespace GeckoGo.Features.Gameplay
 
             _currentLevelIndex = displayIndex;
             _currentLevelHard = level.hard;
+            _timeLeft = level.timeLimit > 0 ? level.timeLimit : DefaultTimeLimitSeconds;
+            _timerWaitingForTouch = true;
             _currentLevelData = level;
             _currentPictureData = pictureData;
             _board = nextBoard;
@@ -719,6 +1171,8 @@ namespace GeckoGo.Features.Gameplay
                 return;
             }
 
+            KillClearColorSequence();
+
             // PictureModel chỉ cho ăn pixel đang lộ; quét từ hàng dưới lên giúp ăn sạch mọi lớp hợp lệ.
             while (_picture.PixelsLeft > 0)
             {
@@ -816,6 +1270,11 @@ namespace GeckoGo.Features.Gameplay
             }
 
             _sim.Tick(Time.deltaTime * _speedMultiplier);
+            TickTimer(Time.deltaTime);
+            if (_state != GameState.Playing)
+            {
+                return;
+            }
 
             bool simBusy = _sim.IsBusy;
             if (_wasSimBusy && !simBusy)
@@ -836,7 +1295,7 @@ namespace GeckoGo.Features.Gameplay
             if (_pendingEvaluate)
             {
                 bool viewAnimating = boardView != null && boardView.IsAnimating;
-                if (!simBusy && !viewAnimating)
+                if (!simBusy && !viewAnimating && _clearColorSequence == null)
                 {
                     _pendingEvaluate = false;
                     EvaluateRules();
@@ -844,16 +1303,102 @@ namespace GeckoGo.Features.Gameplay
             }
         }
 
+        // Timer theo giờ thật của ván (không nhân tốc độ x2). Về 0 mà tranh còn pixel thì thua; tranh đã sạch thì chờ luật thắng.
+        private void TickTimer(float dt)
+        {
+            if (_timerHolds.Count > 0 || _timeLeft <= 0f || InputGate.IsLocked)
+            {
+                return;
+            }
+
+            if (_timerWaitingForTouch)
+            {
+                // Như BooBlock: đồng hồ đứng tới lần chạm đầu tiên khi đã chơi được (qua intro / tutorial / popup).
+                UnityEngine.InputSystem.Pointer pointer = UnityEngine.InputSystem.Pointer.current;
+                if (pointer == null || !pointer.press.wasPressedThisFrame)
+                {
+                    return;
+                }
+
+                _timerWaitingForTouch = false;
+            }
+
+            _timeLeft = Mathf.Max(0f, _timeLeft - dt);
+            if (_timeLeft <= 0f && _picture != null && _picture.PixelsLeft > 0)
+            {
+                EndLevel(GameOutcome.TimeUp);
+            }
+        }
+
+        /// <summary>
+        /// Tiếp tục chơi sau khi thua do hết giờ: cộng <see cref="ReviveTimeSeconds"/> giây,
+        /// đưa trạng thái về <see cref="GameState.Playing"/> và mở lại thao tác kéo.
+        /// </summary>
+        public void ContinueAfterTimeUp()
+        {
+            if (_tray == null || _board == null || _picture == null)
+            {
+                return;
+            }
+
+            _timeLeft += ReviveTimeSeconds;
+            _lastOutcome = GameOutcome.None;
+            _pendingEvaluate = true;
+            _wasSimBusy = _sim != null && _sim.IsBusy;
+            SetState(GameState.Playing);
+
+            if (trayView != null)
+            {
+                trayView.UpdateFullWarning(true);
+            }
+
+            if (drag != null)
+            {
+                drag.Enabled = true;
+            }
+        }
+
+        private void OnEnable()
+        {
+            if (!_screenChangedSubscribed)
+            {
+                EventBus<ScreenChangedEvent>.Subscribe(HandleScreenChanged);
+                _screenChangedSubscribed = true;
+            }
+        }
+
         private void OnDisable()
         {
+            if (_screenChangedSubscribed)
+            {
+                EventBus<ScreenChangedEvent>.Unsubscribe(HandleScreenChanged);
+                _screenChangedSubscribed = false;
+            }
+
+            KillClearColorSequence();
             KillWinSlowMo();
         }
 
         private void OnDestroy()
         {
+            if (_screenChangedSubscribed)
+            {
+                EventBus<ScreenChangedEvent>.Unsubscribe(HandleScreenChanged);
+                _screenChangedSubscribed = false;
+            }
+
+            KillClearColorSequence();
             KillWinSlowMo();
             UnsubscribeModels();
             UnsubscribeDrag();
+        }
+
+        private void HandleScreenChanged(ScreenChangedEvent evt)
+        {
+            if (evt.IsMenu)
+            {
+                KillClearColorSequence();
+            }
         }
 
         private void ValidateLevelData(LevelData level, PictureData pictureData, int levelIndex)
@@ -888,6 +1433,7 @@ namespace GeckoGo.Features.Gameplay
 
         private void EndLevel(GameOutcome outcome)
         {
+            KillClearColorSequence();
             _exitCombo.Reset();
             _lastOutcome = outcome;
             GameState nextState = outcome == GameOutcome.Won ? GameState.Won : GameState.Lost;

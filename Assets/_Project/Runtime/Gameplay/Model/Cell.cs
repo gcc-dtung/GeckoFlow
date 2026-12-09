@@ -1,6 +1,6 @@
 using System;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Tọa độ ô nguyên trên lưới 2D (hàng R từ trên xuống, cột C từ trái sang phải).

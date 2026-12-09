@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace GeckoGo.Shared
+namespace SnackyGo.Shared
 {
     /// <summary>
     /// Giữ sprite nền luôn phủ kín camera khi camera zoom / dời (vd camera bám màn chơi).

@@ -1,8 +1,8 @@
 using System.Collections.Generic;
-using GeckoGo.Shared;
+using SnackyGo.Shared;
 using UnityEngine;
 
-namespace GeckoGo.Features.Shop
+namespace SnackyGo.Features.Shop
 {
     /// <summary>
     /// Tab Shop của Main Menu (ShopPanel.prefab): sinh danh sách thẻ gói từ <see cref="ShopDatabase"/>

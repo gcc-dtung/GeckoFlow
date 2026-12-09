@@ -5,7 +5,7 @@ using System.Text;
 using UnityEditor;
 using UnityEngine;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Công cụ Editor sinh 2 màn chơi mẫu (<c>sample_01.json</c>, <c>sample_02.json</c>)
@@ -34,7 +34,7 @@ namespace GeckoGo.Features.Gameplay
         /// Đọc 2 tranh placeholder 21x14 (tự xuất nếu chưa có), đếm pixel từng màu,
         /// tạo <c>sample_01.json</c> và <c>sample_02.json</c>, kiểm tra bằng <see cref="LevelValidator"/> rồi ghi ra đĩa.
         /// </summary>
-        [MenuItem("Tools/GeckoGo/Gameplay/Make Sample Levels", priority = 101)]
+        [MenuItem("Tools/SnackyGo/Gameplay/Make Sample Levels", priority = 101)]
         public static void MakeSampleLevels()
         {
             string pic1Path = Path.Combine(PlaceholderPictureBaker.OutputDirectory, "placeholder_1_21x14.json");

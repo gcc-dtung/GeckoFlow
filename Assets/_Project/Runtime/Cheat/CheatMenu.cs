@@ -2,7 +2,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace GeckoGo.Game
+namespace SnackyGo.Game
 {
     /// <summary>Một nút trong hàng cheat. <see cref="ClosePanel"/>: đóng panel trước khi chạy (mở popup, kết thúc ván...).
     /// <see cref="Confirm"/>: bấm 2 lần mới chạy (lần 1 hiện câu hỏi) để không lỡ tay (xóa save...).</summary>
@@ -37,7 +37,7 @@ namespace GeckoGo.Game
 
     /// <summary>
     /// Danh sách cheat chia theo tab (thứ tự thêm = thứ tự hiện). Cheat Panel trong game (<see cref="CheatPanel"/>) và
-    /// Debug Panel trong Editor (Tools/GeckoGo/Debug Panel, Ctrl + Shift + D) cùng đọc <see cref="Current"/> nên luôn giống nhau.
+    /// Debug Panel trong Editor (Tools/SnackyGo/Debug Panel, Ctrl + Shift + D) cùng đọc <see cref="Current"/> nên luôn giống nhau.
     /// Mỗi feature có 1 class XxxCheats trong Runtime/Cheat với hàm Register(CheatMenu, ...) gọi từ <see cref="Cheats.Install"/>.
     /// Bố cục 1 tab: Header (chữ vàng) rồi các hàng nút (Row: nhiều nút 1 hàng, Button: 1 nút cả hàng), Picker (chọn số),
     /// Note (chữ nhỏ). <see cref="When"/> làm mờ các mục thêm sau nó tới Header kế tiếp khi điều kiện sai.

@@ -1,4 +1,4 @@
-Shader "GeckoGo/IceShard"
+Shader "SnackyGo/IceShard"
 {
     Properties
     {

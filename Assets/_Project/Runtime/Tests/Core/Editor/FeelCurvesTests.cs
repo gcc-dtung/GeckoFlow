@@ -1,7 +1,7 @@
 using NUnit.Framework;
 using UnityEngine;
 
-namespace GeckoGo.Core.Foundation.Tests
+namespace SnackyGo.Core.Foundation.Tests
 {
     /// <summary>
     /// EditMode: công thức game feel trong FeelCurves (squash khối, ô nảy, sóng ô, cao độ tick kéo).

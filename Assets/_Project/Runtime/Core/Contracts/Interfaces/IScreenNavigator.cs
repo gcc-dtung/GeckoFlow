@@ -1,4 +1,4 @@
-namespace GeckoGo.Core.Contracts
+namespace SnackyGo.Core.Contracts
 {
     /// <summary>
     /// Hợp đồng điều hướng giữa Main Menu và màn chơi. App cài đặt (<c>ScreenFlow</c>);

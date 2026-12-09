@@ -1,60 +1,74 @@
 {
     "id": "cb_022",
-    "name": "ColorBlast #1178",
+    "name": "ColorBlast #3324",
     "theme": "ColorBlast",
-    "source": "ColorBlast/Level_1178.bytes",
-    "width": 20,
-    "height": 20,
+    "source": "ColorBlast/Level_3324.bytes",
+    "width": 48,
+    "height": 30,
     "palette": [
         {
-            "key": "W",
-            "color": "#cccccc"
-        },
-        {
-            "key": "B",
-            "color": "#0073ff"
-        },
-        {
-            "key": "G",
-            "color": "#3fac1d"
-        },
-        {
-            "key": "R",
-            "color": "#a00d0d"
+            "key": "F",
+            "color": "#046000"
         },
         {
             "key": "K",
-            "color": "#2f2f2f"
+            "color": "#2F2F2F"
+        },
+        {
+            "key": "Q",
+            "color": "#39205D"
+        },
+        {
+            "key": "R",
+            "color": "#A00D0D"
+        },
+        {
+            "key": "T",
+            "color": "#2FAACF"
+        },
+        {
+            "key": "W",
+            "color": "#CCCCCC"
+        },
+        {
+            "key": "X",
+            "color": "#CF8AB2"
         },
         {
             "key": "Y",
-            "color": "#d2a626"
-        },
-        {
-            "key": "C",
-            "color": "#d2914f"
+            "color": "#D2A626"
         }
     ],
     "rows": [
-        "B..BWWWWWWWWWWWWBBBB",
-        "B..BWYYY...YYYYWB.BB",
-        "BB.BWYRR.RRRRRYWB.BB",
-        "BBBBWYRRRRRR.RYWBBBB",
-        "BB.BWYYYYY...YYWBB.B",
-        "BBBBWWWWWWWWWWWWBBBB",
-        "BBBGGWG.GGGGG.WGGBBB",
-        "BBGGRGGGGR.GGGGRG.BB",
-        "BBGG...GGGGGGGGGGGBB",
-        "BBWWWWWW....WWWWWWBB",
-        "BWWWWWWW....WWW..WWB",
-        "BWWWWWWWW...WWWWWWW.",
-        "BWWWKKKKKKKRK..KWWW.",
-        "BWWWKKKKKRY.KK.KWWWB",
-        "BW.WK...RCY.KRKKW..B",
-        "BW.WKKK.YCY.C.KKW..B",
-        "BW.W.KRCYCYCYCRKW..B",
-        "WWWW.RCYY.YYYCRKWW.W",
-        "WWWWKRCYCYCYC.RKWWWW",
-        "WWWWKRRR...RRRRKWWWW"
+        "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+        "TTTTTTTTTTTTTTTTTTTTTTWWWWWTTTTTTTTTTTTTTTTTTTTT",
+        "TTTTTTTTTTTTTTTTTTWWWWWWTTTTTTTTTTTTTTTTTTTTTTTT",
+        "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTWWWTTTTTTTTTTTT",
+        "TTTTTTTTTTTTTWWWWTTTTTTTTTTTTTWWWWWWWWTTTTTTTTTT",
+        "TTTTTTTTTTTWWWWWWWTTTTTTTTTTWWWWWWWWWWXTTTTTTTTT",
+        "TTTTTTTTTXWWXWWWWWWTTTTTTTTTTTTWWWWWXWXTTTTTTTTT",
+        "TTTTTTTTTXXXXTTTTTTTTTTTTTTTTTTTXWWXXXXTTTTTTTTT",
+        "TTTTTTTTTKXXXYRYTTTTTTTTTTTTTTTTXXYXXXKTTTTTTTTT",
+        "TTTTTTTTTKKXXXYXTTTTTTTTTTTTTTTXXYXXXKKTTTTTTTTT",
+        "TTTTTTTTTRKKKXXXXTTTTTTTTTTTTTXXXXXKKKRTTTTTTTTT",
+        "TTTTTTTTTRRRRKKKKKTTTTTTTTTTTTKKKKKRRRRTTTTTTTTT",
+        "TTTTTTTTTXRRRRRRRKKKKKKKKKKKKKKRRRRRRRXTTTTTTTTT",
+        "TTTTTTTTTXXRRRRRRRRRRRRRRRRRRRRRRRRRRXXTTTTTTTTT",
+        "TTTTTTTTTRXXQQRRRRRRRRRRRRRRRRRRRRQQXXXTTTTTTTTT",
+        "TTTTTTTTTXRXXXQRRQQQQQQKKQQQQQQRRQXXXXRTTTTTTTTT",
+        "TTTTTTTTTXXRXYXRRXTTTTTKKTTTTTTRRXXXXRYTTTTTTTTT",
+        "TTTTTTTTTXXXXXXRRXXTTTTKKTTTTTTRRXXXYXRTTTTTTTTT",
+        "TTTTTTTTTRXXXRRRRRRRRRRRRRRRRRRRRRRXXYXTTTTTTTTT",
+        "TTTTTTTTTYRXXQQRRQQQQQQQQQQQQQQRRQQXXYFTTTTTTTTT",
+        "TTTTTTTTTRXXFXXRRXTTTTTTTTTTTTTRRXXXXXFTTTTTTTTT",
+        "TTTTTTTTTXFFXXXRRXTTTTTTTTTTTTTRRXXFFYFTTTTTTTTT",
+        "TTTTTTTTTFRYFXXRRXFFTTTTTTTTTTFRRFYFFFFTTTTTTTTT",
+        "TTTTTTTTTRYFFFFRRFTTTTTTTTTTTTFRRFFFRFFTTTTTTTTT",
+        "TTTTTTTTTFFFRFFRRTFFFTTTTTTTTFFRRFFRYRFTTTTTTTTT",
+        "TTTTTTTTTFFRYRFRRFFFTTTTTTTTTTTRRFFFRFFTTTTTTTTT",
+        "TTTTTTTTTFFFRFFRRFFTTFTTTTTTTTFRRFFFFFFTTTTTTTTT",
+        "FFFFFFFFFFFFFFFRRFYFFFTTTTTTTFYRRFFFYFFTTTTTTTTT",
+        "FFFFFFFFFFFFFFFQQFFFTFTTTTFTFFFQQFFFFFFFFFFFFFFF",
+        "FFFFFFFFFFFFFFKKKKFTFFFTTFFFFFKKKKFFFFFFFFFFFFFF"
     ]
 }

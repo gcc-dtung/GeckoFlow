@@ -1,8 +1,8 @@
 {
-  "name": "GeckoGo.Tests",
+  "name": "SnackyGo.Tests",
   "rootNamespace": "",
   "references": [
-    "GeckoGo.Runtime",
+    "SnackyGo.Runtime",
     "Unity.TextMeshPro",
     "UnityEngine.UI",
     "DOTween.Modules",

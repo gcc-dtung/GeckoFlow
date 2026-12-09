@@ -2,9 +2,9 @@ using System;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
-using GeckoGo.Core.Contracts;
+using SnackyGo.Core.Contracts;
 
-namespace GeckoGo.Shared
+namespace SnackyGo.Shared
 {
     /// <summary>
     /// Thông báo chung ("NOTICE"): tiêu đề, nội dung trong khung trắng, nút Continue và X (cả hai chỉ đóng).

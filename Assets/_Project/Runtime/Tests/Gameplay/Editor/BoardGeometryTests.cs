@@ -2,12 +2,12 @@ using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
 
-namespace GeckoGo.Features.Gameplay.Tests
+namespace SnackyGo.Features.Gameplay.Tests
 {
     /// <summary>
     /// EditMode: kiểm thử toán học bệ đá / bóng đổ trong <see cref="BoardGeometry"/>
     /// và hành vi dựng góc tường, bệ đá, bóng đổ của <see cref="BoardView"/> / <see cref="PictureView"/>.
-    /// Chạy: Window → General → Test Runner → EditMode (lọc assembly GeckoGo.Tests).
+    /// Chạy: Window → General → Test Runner → EditMode (lọc assembly SnackyGo.Tests).
     /// </summary>
     public class BoardGeometryTests
     {

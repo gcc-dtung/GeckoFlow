@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace GeckoGo.Shared
+namespace SnackyGo.Shared
 {
     /// <summary>
     /// UI Zone: RectTransform co theo Screen.safeArea để UI bên trong không bị tai thỏ / camera đục lỗ / thanh home che.

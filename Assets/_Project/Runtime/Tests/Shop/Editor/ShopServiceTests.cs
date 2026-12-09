@@ -1,8 +1,8 @@
-using GeckoGo.Core.Foundation;
-using GeckoGo.Features.Economy;
+using SnackyGo.Core.Foundation;
+using SnackyGo.Features.Economy;
 using NUnit.Framework;
 
-namespace GeckoGo.Features.Shop.Tests
+namespace SnackyGo.Features.Shop.Tests
 {
     /// <summary>
     /// EditMode: kiểm thử <see cref="ShopService"/> với <see cref="FakeIAPService"/> (giả lập thành công / thất bại):

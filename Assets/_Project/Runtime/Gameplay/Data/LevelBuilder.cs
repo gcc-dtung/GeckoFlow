@@ -1,6 +1,6 @@
 using System;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Chuyển đổi dữ liệu tuần tự hóa (<see cref="LevelData"/>, <see cref="PictureData"/>)

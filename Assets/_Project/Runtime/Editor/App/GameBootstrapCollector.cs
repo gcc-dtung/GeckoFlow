@@ -6,13 +6,13 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-namespace GeckoGo.Game
+namespace SnackyGo.Game
 {
     /// <summary>
     /// Tự điền tham chiếu của GameBootstrap (mọi field [SerializeField] kiểu Component / Component[]) bằng component
     /// cùng loại trong scene của nó, kể cả object đang tắt. Chạy khi lưu scene và trước khi vào Play mode, nên thêm / đổi
     /// prefab xong thì lần lưu / Play kế tiếp tham chiếu đã đúng. Chỉ chạy trong Editor (guide 8.3).
-    /// Tay: Tools/GeckoGo/Game/Collect Bootstrap References.
+    /// Tay: Tools/SnackyGo/Game/Collect Bootstrap References.
     /// </summary>
     [InitializeOnLoad]
     public static class GameBootstrapCollector
@@ -33,7 +33,7 @@ namespace GeckoGo.Game
             };
         }
 
-        [MenuItem("Tools/GeckoGo/Game/Collect Bootstrap References", priority = 1)]
+        [MenuItem("Tools/SnackyGo/Game/Collect Bootstrap References", priority = 1)]
         public static void CollectAll()
         {
             int changed = 0;

@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Cơ chế tắc kè đóng băng (GDD mục 5.2): tắc kè bọc băng số lượt N > 0 không thể kéo và không thể vào lỗ.
@@ -99,6 +99,25 @@ namespace GeckoGo.Features.Gameplay
                     CountChanged?.Invoke(gecko.Id, next);
                 }
             }
+        }
+
+        /// <inheritdoc />
+        public override bool TryHammer(BoardModel board, Cell cell)
+        {
+            if (board == null)
+            {
+                return false;
+            }
+
+            int geckoId = board.GeckoIdAt(cell);
+            if (geckoId < 0 || GetCount(geckoId) <= 0)
+            {
+                return false;
+            }
+
+            _counts.Remove(geckoId);
+            CountChanged?.Invoke(geckoId, 0);
+            return true;
         }
 
         /// <inheritdoc />

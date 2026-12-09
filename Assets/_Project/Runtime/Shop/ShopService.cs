@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
-using GeckoGo.Core.Contracts;
-using GeckoGo.Core.Foundation;
+using SnackyGo.Core.Contracts;
+using SnackyGo.Core.Foundation;
 using UnityEngine;
 
-namespace GeckoGo.Features.Shop
+namespace SnackyGo.Features.Shop
 {
     /// <summary>
     /// Xử lý mua gói Shop qua <see cref="IIAPService"/>: thành công thì cộng coin qua <see cref="ICoinWallet"/>,

@@ -1,14 +1,15 @@
 using System;
 using System.Collections.Generic;
+using DG.Tweening;
 using UnityEngine;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Hiển thị bảng tắc kè trên mặt phẳng XZ: ô sàn không phải tường, viền trắng bao quanh (tùy chọn),
     /// các lỗ màu và các con tắc kè. Toàn bộ object lặp lại được tạo từ template và tái dùng bằng pool.
     /// </summary>
-    public class BoardView : MonoBehaviour
+    public partial class BoardView : MonoBehaviour
     {
         /// <summary>Độ cao tâm ô sàn bảng (quy ước mặt bàn y = 0).</summary>
         public const float TileY = 0.05f;
@@ -32,10 +33,10 @@ namespace GeckoGo.Features.Gameplay
         private static readonly int SpecColorId = Shader.PropertyToID("_SpecColor");
         private static readonly int RimColorId = Shader.PropertyToID("_RimColor");
 
-        private const float TileScaleRatio = 0.92f;
+        private const float TileScaleRatio = 0.96f; // khe giữa ô mảnh như ảnh mẫu (trước 0,92)
         // Ô sàn là hộp bo tròn: cao đủ để bo mép vát (camera nhìn thẳng xuống chỉ thấy khối qua sáng tối ở mép).
         private const float TileBoxHeight = 0.16f;
-        private const float TileBevelRadius = 0.08f;
+        private const float TileBevelRadius = 0.015f; // gần như phẳng: bo lớn làm mép ô tối như đổ bóng
         private const float TileTopY = TileY + 0.06f;
         private const float FloorPlateThickness = 0.02f;
         private const float BorderThicknessRatio = 0.2f;
@@ -91,8 +92,6 @@ namespace GeckoGo.Features.Gameplay
         [Tooltip("Màu ô xen kẽ kiểu bàn cờ (ô có R + C lẻ). Đặt trùng tileColor nếu muốn một màu.")]
         [SerializeField] private Color tileColorAlt = new Color(133f / 255f, 161f / 255f, 183f / 255f, 1f);
 
-        [Tooltip("Màu ô sàn dưới con tắc kè đang được kéo (giống Gecko Out: các ô nó chiếm sáng lên).")]
-        [SerializeField] private Color dragHighlightColor = new Color(160f / 255f, 192f / 255f, 222f / 255f, 1f);
 
         // Bóng tắc kè đổ lên ô: đủ đậm để tắc kè trông như đứng trên ô khi nhìn thẳng xuống.
         private const float TileShadowStrength = 0.55f;
@@ -101,6 +100,18 @@ namespace GeckoGo.Features.Gameplay
         private readonly List<Renderer> _tilePool = new List<Renderer>();
         private readonly List<MeshFilter> _tileFilterPool = new List<MeshFilter>();
         private Gecko _highlightGecko;
+        // Ô tắc kè đang kéo đứng trên giữ màu tắc kè; ô nó vừa rời tan dần (vệt như trên mặt nước), ô rời trước tan trước.
+        // Nhiều bước trong cùng 1 frame (kéo nhanh) thì ô rời sau bắt đầu tan trễ thêm TrailStaggerSeconds để vẫn tan lần lượt.
+        private const float HighlightTintAmount = 0.4f;
+        private const float TrailFadeSeconds = 0.4f;
+        private const float TrailStaggerSeconds = 0.06f;
+        private readonly List<bool> _tileLit = new List<bool>();
+        private int _trailFrame = -1;
+        private int _trailChain;
+        private static readonly Color HiddenGeckoTint = new Color(0.55f, 0.55f, 0.6f, 1f);
+        private readonly List<float> _tileTrail = new List<float>();
+        private readonly List<Color> _tileTrailColor = new List<Color>();
+        private readonly List<Tween> _tileTrailTweens = new List<Tween>();
         private readonly List<Cell> _activeTileCells = new List<Cell>();
         private readonly List<Transform> _borderPool = new List<Transform>();
         private readonly List<MeshFilter> _wallPool = new List<MeshFilter>();
@@ -174,6 +185,7 @@ namespace GeckoGo.Features.Gameplay
                 _onGeckoExitComplete = HandleGeckoExitVisualComplete;
             }
 
+            StopIntro();
             _holesReceiving.Clear();
             _highlightGecko = null;
 
@@ -199,11 +211,13 @@ namespace GeckoGo.Features.Gameplay
             _board.GeckoAdded += HandleGeckoAdded;
             _board.GeckoMoved += HandleGeckoMoved;
             _board.GeckoExited += HandleGeckoExited;
+            _board.GeckoRemoved += HandleGeckoRemoved;
             _board.GeckoChanged += HandleGeckoChanged;
             _board.TurnAdvanced += HandleTurnAdvanced;
 
             if (_layout != null)
             {
+                _layout.SetBoardSize(_board.Rows, _board.Cols);
                 _layout.Changed += HandleLayoutChanged;
             }
 
@@ -307,6 +321,7 @@ namespace GeckoGo.Features.Gameplay
 
         private void OnDestroy()
         {
+            StopIntro();
             Unsubscribe();
             ClearVisuals();
             DestroyProceduralMesh(ref _plinthMesh, plinthMeshFilter);
@@ -322,6 +337,7 @@ namespace GeckoGo.Features.Gameplay
                 _board.GeckoAdded -= HandleGeckoAdded;
                 _board.GeckoMoved -= HandleGeckoMoved;
                 _board.GeckoExited -= HandleGeckoExited;
+                _board.GeckoRemoved -= HandleGeckoRemoved;
                 _board.GeckoChanged -= HandleGeckoChanged;
                 _board.TurnAdvanced -= HandleTurnAdvanced;
             }
@@ -334,6 +350,7 @@ namespace GeckoGo.Features.Gameplay
 
         private void ClearVisuals()
         {
+            ResetTileTrails();
             _activeTileCells.Clear();
             for (int i = 0; i < _tilePool.Count; i++)
             {
@@ -424,7 +441,7 @@ namespace GeckoGo.Features.Gameplay
                     Renderer tile = GetOrCreateTile(tileIndex, parent);
                     tile.gameObject.SetActive(true);
                     PlaceTile(tile, cell);
-                    ApplyColor(tile, TileColorFor(cell), TileShadowStrength);
+                    ApplyMatteColor(tile, BaseTileColor(cell), TileShadowStrength);
                     _activeTileCells.Add(cell);
                     tileIndex++;
                 }
@@ -1072,8 +1089,7 @@ namespace GeckoGo.Features.Gameplay
         }
 
         /// <summary>
-        /// Làm sáng các ô đang bị <paramref name="gecko"/> chiếm (con đang kéo); <c>null</c> để tắt.
-        /// Tự cập nhật mỗi khi tắc kè đó bước sang ô mới.
+        /// Chọn tắc kè đang kéo (<c>null</c> để tắt): ô nó đứng giữ màu tắc kè, ô nó rời đi (và cả thân khi thả) tan dần.
         /// </summary>
         public void SetHighlightedGecko(Gecko gecko)
         {
@@ -1083,28 +1099,96 @@ namespace GeckoGo.Features.Gameplay
             }
 
             _highlightGecko = gecko;
-            RefreshTileColors();
+            RefreshDragTiles(stagger: false);
         }
 
-        private Color TileColorFor(Cell cell)
+        private Color BaseTileColor(Cell cell)
         {
-            if (_highlightGecko != null && !_highlightGecko.IsGone && _board != null && _board.GeckoIdAt(cell) == _highlightGecko.Id)
-            {
-                return dragHighlightColor;
-            }
-
             return ((cell.R + cell.C) & 1) == 0 ? tileColor : tileColorAlt;
         }
 
-        private void RefreshTileColors()
+        // Pha màu tắc kè vào sàn; tắc kè ẩn màu dùng xám để không lộ màu thật.
+        private Color DragTint(Cell cell)
+        {
+            GeckoView view = GetGeckoView(_highlightGecko.Id);
+            Color tint = view != null && view.HidesColor ? HiddenGeckoTint : ResolvePaletteColor(_highlightGecko.HeadColor);
+            return Color.Lerp(BaseTileColor(cell), tint, HighlightTintAmount);
+        }
+
+        private void RefreshDragTiles(bool stagger)
         {
             int count = Mathf.Min(_activeTileCells.Count, _tilePool.Count);
+            while (_tileLit.Count < count)
+            {
+                _tileLit.Add(false);
+                _tileTrail.Add(0f);
+                _tileTrailColor.Add(Color.clear);
+                _tileTrailTweens.Add(null);
+            }
+
+            if (_trailFrame != Time.frameCount)
+            {
+                _trailFrame = Time.frameCount;
+                _trailChain = 0;
+            }
+
+            bool active = _highlightGecko != null && !_highlightGecko.IsGone && _board != null;
             for (int i = 0; i < count; i++)
             {
-                if (_tilePool[i] != null)
+                if (_tilePool[i] == null)
                 {
-                    ApplyColor(_tilePool[i], TileColorFor(_activeTileCells[i]), TileShadowStrength);
+                    continue;
                 }
+
+                Cell cell = _activeTileCells[i];
+                if (active && _board.GeckoIdAt(cell) == _highlightGecko.Id)
+                {
+                    KillTileTrail(i);
+                    _tileLit[i] = true;
+                    _tileTrailColor[i] = DragTint(cell);
+                    ApplyMatteColor(_tilePool[i], _tileTrailColor[i], TileShadowStrength);
+                }
+                else if (_tileLit[i])
+                {
+                    _tileLit[i] = false;
+                    PlayTileTrail(i, stagger ? _trailChain++ * TrailStaggerSeconds : 0f);
+                }
+            }
+        }
+
+        private void PlayTileTrail(int i, float delay)
+        {
+            KillTileTrail(i);
+            _tileTrail[i] = 1f;
+            _tileTrailTweens[i] = DOTween
+                .To(() => _tileTrail[i], v =>
+                {
+                    _tileTrail[i] = v;
+                    if (i < _activeTileCells.Count && _tilePool[i] != null)
+                    {
+                        Cell cell = _activeTileCells[i];
+                        ApplyMatteColor(_tilePool[i], Color.Lerp(BaseTileColor(cell), _tileTrailColor[i], v), TileShadowStrength);
+                    }
+                }, 0f, TrailFadeSeconds)
+                .SetEase(Ease.OutSine)
+                .SetDelay(delay)
+                .SetLink(gameObject)
+                .OnKill(() => _tileTrailTweens[i] = null);
+        }
+
+        private void KillTileTrail(int i)
+        {
+            Tween tween = _tileTrailTweens[i];
+            _tileTrailTweens[i] = null;
+            tween?.Kill();
+        }
+
+        private void ResetTileTrails()
+        {
+            for (int i = 0; i < _tileTrailTweens.Count; i++)
+            {
+                KillTileTrail(i);
+                _tileLit[i] = false;
             }
         }
 
@@ -1163,9 +1247,9 @@ namespace GeckoGo.Features.Gameplay
 
         private void HandleGeckoMoved(Gecko gecko, GeckoEnd end)
         {
-            if (gecko != null && gecko == _highlightGecko)
+            if (gecko != null && gecko == _highlightGecko && !gecko.IsGone)
             {
-                RefreshTileColors();
+                RefreshDragTiles(stagger: true);
             }
 
             if (gecko == null)
@@ -1217,6 +1301,47 @@ namespace GeckoGo.Features.Gameplay
             }
         }
 
+        private void HandleGeckoRemoved(Gecko gecko)
+        {
+            if (gecko == null)
+            {
+                return;
+            }
+
+            if (_highlightGecko == gecko)
+            {
+                SetHighlightedGecko(null);
+            }
+
+            GeckoView view = GetGeckoView(gecko.Id);
+            if (view != null)
+            {
+                view.PlayRemove();
+            }
+
+            // RemoveGecko đã tiêu 1 màu của lỗ: lỗ hết màu thì co lại biến mất, lỗ còn màu thì đổi sang màu kế.
+            IReadOnlyList<Hole> holes = _board.Holes;
+            int count = Mathf.Min(holes.Count, _activeHoleCount);
+            for (int i = 0; i < count; i++)
+            {
+                if (_holesReceiving.ContainsKey(i))
+                {
+                    continue;
+                }
+
+                HoleView holeView = _holePool[i];
+                if (holes[i].IsGone && holeView != null && holeView.gameObject.activeSelf)
+                {
+                    int holeId = i;
+                    holeView.PlayConsume(true, () => RefreshHoleById(holeId));
+                }
+                else
+                {
+                    RefreshHoleState(holes[i], holeView);
+                }
+            }
+        }
+
         private void HandleGeckoExitVisualComplete(Gecko gecko, ExitInfo info)
         {
             bool lastReceiver = true;
@@ -1260,6 +1385,7 @@ namespace GeckoGo.Features.Gameplay
 
         private void HandleLayoutChanged()
         {
+            StopIntro();
             if (_board == null)
             {
                 return;

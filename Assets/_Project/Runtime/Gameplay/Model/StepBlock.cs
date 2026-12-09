@@ -1,4 +1,4 @@
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>Lý do một bước di chuyển của tắc kè bị chặn trên bảng (hoặc không bị chặn).</summary>
     public enum StepBlock

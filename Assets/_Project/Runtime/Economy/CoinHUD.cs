@@ -1,11 +1,11 @@
 using DG.Tweening;
-using GeckoGo.Core.Contracts;
-using GeckoGo.Core.Foundation;
+using SnackyGo.Core.Contracts;
+using SnackyGo.Core.Foundation;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace GeckoGo.Features.Economy
+namespace SnackyGo.Features.Economy
 {
     /// <summary>Số coin trên thanh trên của Menu; đổi số thì icon nảy. Bấm (nút "+") -> phát <see cref="ShopOpenRequestedEvent"/>.</summary>
     public class CoinHUD : MonoBehaviour

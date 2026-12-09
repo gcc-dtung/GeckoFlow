@@ -1999,6 +1999,8 @@ MonoBehaviour:
   balanceText: {fileID: 7027820009961976274}
   adsLabel: {fileID: 4169836291909937692}
   coinLabel: {fileID: 4283728716690780439}
+  titleText: {fileID: 4376593718681869932}
+  messageText: {fileID: 1041823807144369080}
 --- !u!223 &6397752494667071429
 Canvas:
   m_ObjectHideFlags: 0

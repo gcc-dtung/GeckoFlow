@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using DG.Tweening;
 using UnityEngine;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Hàm toán học thuần chia đều vị trí các ô khay trên mặt phẳng thế giới XZ theo <see cref="LayoutMath.LayoutResult.Tray"/>.
@@ -44,12 +44,6 @@ namespace GeckoGo.Features.Gameplay
         [Header("References")]
         [SerializeField] private TraySlotView slotTemplate;
         [SerializeField] private Transform container;
-        [SerializeField] private Material panelMaterial;
-        [SerializeField] private Material frameMaterial;
-        private MeshFilter _panelFilter;
-        private MeshFilter _frameFilter;
-        private Mesh _panelMesh;
-        private Mesh _frameMesh;
 
         [Tooltip("Khoảng dịch hàng khay về phía tranh, tính theo đơn vị thế giới.")]
         [SerializeField] private float upwardOffset = 0.15f;
@@ -57,9 +51,6 @@ namespace GeckoGo.Features.Gameplay
         [Tooltip("Giữ đầu rắn hiện trên khay và mở miệng chờ khối chạy vào (chế độ khối chạy về miệng).")]
         [SerializeField] private bool keepHeadOpenInTray = false;
 
-        // Đồng tông với board: khung như khung board (M_PictureGalleryFrame), lòng khay như rãnh tối giữa các ô.
-        private static readonly Color FrameColor = new Color(0.275f, 0.295f, 0.73f, 1f);
-        private static readonly Color PanelColor = new Color(0.07f, 0.05f, 0.22f, 1f);
 
         /// <summary>Bật/tắt chế độ giữ đầu rắn mở miệng trên khay.</summary>
         public bool KeepHeadOpenInTray
@@ -187,12 +178,12 @@ namespace GeckoGo.Features.Gameplay
             return false;
         }
 
-        /// <summary>Nhún nhẹ ô khay khi một khối pixel vừa chạy vào miệng rắn.</summary>
+        /// <summary>Nảy lỗ khay (ô đứng yên) khi một khối pixel vừa chạy vào miệng rắn.</summary>
         public void PulseSlotEat(int slot)
         {
             if (IsValidSlot(slot) && _tray != null && _tray.Slots[slot].IsOccupied)
             {
-                _slotViews[slot].Punch();
+                _slotViews[slot].PunchHole();
             }
         }
 
@@ -291,8 +282,6 @@ namespace GeckoGo.Features.Gameplay
         private void OnDestroy()
         {
             CancelAllCometArrivals();
-            if (_panelMesh != null) Destroy(_panelMesh);
-            if (_frameMesh != null) Destroy(_frameMesh);
             if (_cometCoreMesh != null) Destroy(_cometCoreMesh);
             if (_cometHaloMesh != null) Destroy(_cometHaloMesh);
             if (_cometCoreMaterial != null) Destroy(_cometCoreMaterial);
@@ -399,7 +388,7 @@ namespace GeckoGo.Features.Gameplay
 
             TraySlotView slotView = _slotViews[slotIndex];
             slotView.SetOccupied(ResolvePaletteColor(entry.Color), entry.Shown, IsGeckoHome(slotIndex));
-            slotView.Punch();
+            slotView.PunchHole();
             slotView.PunchCount();
         }
 
@@ -450,7 +439,6 @@ namespace GeckoGo.Features.Gameplay
 
         private void PlaceSlots()
         {
-            PlacePanel();
             for (int i = 0; i < TrayModel.MaxSlots; i++)
             {
                 Vector3 pos = SlotWorldPosition(i);
@@ -464,48 +452,6 @@ namespace GeckoGo.Features.Gameplay
                     _slotViews[i].SetLayoutScale(slotScale);
                 }
             }
-        }
-
-        private void PlacePanel()
-        {
-            if (_layout == null || panelMaterial == null || frameMaterial == null) return;
-            if (_panelFilter == null)
-            {
-                _panelFilter = CreatePanelPart("TrayPanel", panelMaterial);
-                _frameFilter = CreatePanelPart("TrayFrame", frameMaterial);
-                _panelMesh = new Mesh { name = "TrayPanelMesh" };
-                _frameMesh = new Mesh { name = "TrayFrameMesh" };
-                _panelFilter.sharedMesh = _panelMesh;
-                _frameFilter.sharedMesh = _frameMesh;
-                var panelProperties = new MaterialPropertyBlock();
-                panelProperties.SetColor("_BaseColor", PanelColor);
-                panelProperties.SetColor("_SpecColor", Color.clear);
-                panelProperties.SetColor("_RimColor", Color.clear);
-                _panelFilter.GetComponent<Renderer>().SetPropertyBlock(panelProperties);
-                var frameProperties = new MaterialPropertyBlock();
-                frameProperties.SetColor("_BaseColor", FrameColor);
-                _frameFilter.GetComponent<Renderer>().SetPropertyBlock(frameProperties);
-            }
-
-            Rect rect = _layout.Current.Tray;
-            Vector2 size = new Vector2(rect.width + 0.18f, rect.height + 0.12f);
-            ProceduralMeshes.FillRoundedRectPlate(_panelMesh, size, 0.22f, 0.04f, 8);
-            ProceduralMeshes.FillRoundedRectFrame(_frameMesh, size + Vector2.one * 0.16f, 0.12f, 0.26f, 0.12f, 8);
-            Vector3 position = new Vector3(rect.center.x, -0.06f, rect.center.y + upwardOffset);
-            _panelFilter.transform.position = position;
-            _frameFilter.transform.position = position;
-        }
-
-        private MeshFilter CreatePanelPart(string partName, Material material)
-        {
-            var part = new GameObject(partName);
-            part.transform.SetParent(transform, false);
-            var filter = part.AddComponent<MeshFilter>();
-            var renderer = part.AddComponent<MeshRenderer>();
-            renderer.sharedMaterial = material;
-            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            renderer.receiveShadows = false;
-            return filter;
         }
 
         private void HideSlots()

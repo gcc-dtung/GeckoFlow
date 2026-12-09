@@ -1,7 +1,7 @@
 #if !DISABLE_CHEATS
 using NUnit.Framework;
 
-namespace GeckoGo.Game.Tests
+namespace SnackyGo.Game.Tests
 {
     public class CheatMenuTests
     {

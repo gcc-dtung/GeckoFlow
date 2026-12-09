@@ -2,13 +2,13 @@ using System;
 using System.Collections.Generic;
 using NUnit.Framework;
 
-namespace GeckoGo.Features.Gameplay.Tests
+namespace SnackyGo.Features.Gameplay.Tests
 {
     /// <summary>
     /// EditMode: kiểm thử toàn bộ T-024 Level Lab (sinh bản nháp chơi ngược, tính tất định theo seed,
     /// kiểm chứng lời giải bằng <see cref="LevelPlaytester.Verify"/>, gắn từng cơ chế bằng <see cref="MechanicPlacer"/>
     /// và chạy bot <see cref="LevelPlaytester.RandomBot(LevelData, PictureData, int, int)"/> / <see cref="LevelPlaytester.GreedyBot(LevelData, PictureData)"/>).
-    /// Chạy: Window → General → Test Runner → EditMode (lọc assembly GeckoGo.Tests).
+    /// Chạy: Window → General → Test Runner → EditMode (lọc assembly SnackyGo.Tests).
     /// </summary>
     public class LevelLabTests
     {

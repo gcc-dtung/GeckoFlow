@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Toán học thuần cho chuyển động "trượt theo đường" của tắc kè trên bảng (kiểu rắn):

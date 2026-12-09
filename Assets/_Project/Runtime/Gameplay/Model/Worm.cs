@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Trạng thái vòng đời của một tắc kè trên khay trong mô phỏng ăn pixel (GDD mục 4.1).

@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace GeckoGo.Core.Foundation
+namespace SnackyGo.Core.Foundation
 {
     /// <summary>
     /// Đặt FPS mục tiêu khi mở game. Mobile (Android / iOS) mặc định Application.targetFrameRate = -1

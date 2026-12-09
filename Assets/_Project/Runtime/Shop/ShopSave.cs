@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace GeckoGo.Features.Shop
+namespace SnackyGo.Features.Shop
 {
     /// <summary>Section "shop" trong save: trạng thái gỡ quảng cáo và danh sách mã gói mua 1 lần đã sở hữu.</summary>
     [Serializable]

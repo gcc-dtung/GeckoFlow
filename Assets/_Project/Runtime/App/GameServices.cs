@@ -1,8 +1,8 @@
-using GeckoGo.Core.Foundation;
-using GeckoGo.Features.Economy;
-using GeckoGo.Features.Shop;
+using SnackyGo.Core.Foundation;
+using SnackyGo.Features.Economy;
+using SnackyGo.Features.Shop;
 
-namespace GeckoGo.Game
+namespace SnackyGo.Game
 {
     /// <summary>
     /// Các service dùng chung GameBootstrap tạo 1 lần lúc mở game (C# thuần, không MonoBehaviour).

@@ -1,5 +1,5 @@
 // Shader lòng khung tranh tối có bóng đổ trong mềm dọc 4 mép (tạo cảm giác khung lõm sâu như ảnh mẫu).
-Shader "GeckoGo/PictureBacking"
+Shader "SnackyGo/PictureBacking"
 {
     Properties
     {

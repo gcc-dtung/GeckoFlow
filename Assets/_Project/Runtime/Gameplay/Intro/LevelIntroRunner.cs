@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Bộ điều phối hàng đợi <see cref="ILevelIntro"/> thuần C# (tách khỏi MonoBehaviour để dễ kiểm thử EditMode):

@@ -8,34 +8,37 @@
     "traySlots": 4,
     "tutorial": [],
     "board": {
-        "rows": 7,
-        "cols": 7,
+        "rows": 8,
+        "cols": 10,
         "walls": [
             {
-                "r": 0,
+                "r": 1,
                 "c": 1
             },
             {
-                "r": 3,
-                "c": 3
+                "r": 6,
+                "c": 9
             },
             {
-                "r": 5,
-                "c": 6
+                "r": 7,
+                "c": 1
             }
         ],
         "holes": [
             {
-                "r": 6,
-                "c": 6,
+                "r": 7,
+                "c": 9,
                 "colors": [
-                    "G"
+                    "Y",
+                    "Y",
+                    "Y",
+                    "Y"
                 ],
                 "kind": "normal",
-                "frozen": 3
+                "frozen": 0
             },
             {
-                "r": 0,
+                "r": 7,
                 "c": 0,
                 "colors": [
                     "W"
@@ -44,37 +47,53 @@
                 "frozen": 0
             },
             {
-                "r": 4,
-                "c": 6,
+                "r": 0,
+                "c": 0,
                 "colors": [
-                    "A",
-                    "A"
+                    "O"
                 ],
                 "kind": "normal",
                 "frozen": 0
             },
             {
                 "r": 0,
+                "c": 9,
+                "colors": [
+                    "G"
+                ],
+                "kind": "normal",
+                "frozen": 0
+            },
+            {
+                "r": 5,
+                "c": 9,
+                "colors": [
+                    "N"
+                ],
+                "kind": "normal",
+                "frozen": 0
+            },
+            {
+                "r": 7,
                 "c": 2,
                 "colors": [
-                    "B"
+                    "X"
                 ],
                 "kind": "normal",
                 "frozen": 0
+            },
+            {
+                "r": 1,
+                "c": 0,
+                "colors": [
+                    "F"
+                ],
+                "kind": "normal",
+                "frozen": 2
             },
             {
                 "r": 0,
-                "c": 6,
-                "colors": [
-                    "Q",
-                    "Q"
-                ],
-                "kind": "normal",
-                "frozen": 0
-            },
-            {
-                "r": 6,
-                "c": 0,
+                "c": 7,
                 "colors": [
                     "T"
                 ],
@@ -86,22 +105,126 @@
             {
                 "cells": [
                     {
-                        "r": 4,
-                        "c": 3
-                    },
-                    {
-                        "r": 4,
-                        "c": 4
-                    },
-                    {
                         "r": 3,
+                        "c": 5
+                    },
+                    {
+                        "r": 4,
+                        "c": 5
+                    },
+                    {
+                        "r": 4,
                         "c": 4
+                    },
+                    {
+                        "r": 5,
+                        "c": 4
+                    },
+                    {
+                        "r": 5,
+                        "c": 5
+                    }
+                ],
+                "segs": [
+                    {
+                        "color": "T",
+                        "value": 17,
+                        "len": 5
+                    }
+                ],
+                "frozen": 0,
+                "lockColor": "",
+                "keyColor": "",
+                "hidden": 0,
+                "inner": []
+            },
+            {
+                "cells": [
+                    {
+                        "r": 2,
+                        "c": 7
+                    },
+                    {
+                        "r": 1,
+                        "c": 7
+                    },
+                    {
+                        "r": 1,
+                        "c": 6
+                    },
+                    {
+                        "r": 0,
+                        "c": 6
+                    },
+                    {
+                        "r": 0,
+                        "c": 5
                     }
                 ],
                 "segs": [
                     {
                         "color": "G",
-                        "value": 20,
+                        "value": 80,
+                        "len": 5
+                    }
+                ],
+                "frozen": 0,
+                "lockColor": "",
+                "keyColor": "",
+                "hidden": 0,
+                "inner": []
+            },
+            {
+                "cells": [
+                    {
+                        "r": 5,
+                        "c": 1
+                    },
+                    {
+                        "r": 6,
+                        "c": 1
+                    },
+                    {
+                        "r": 6,
+                        "c": 2
+                    },
+                    {
+                        "r": 5,
+                        "c": 2
+                    }
+                ],
+                "segs": [
+                    {
+                        "color": "F",
+                        "value": 60,
+                        "len": 4
+                    }
+                ],
+                "frozen": 0,
+                "lockColor": "",
+                "keyColor": "",
+                "hidden": 0,
+                "inner": []
+            },
+            {
+                "cells": [
+                    {
+                        "r": 4,
+                        "c": 7
+                    },
+                    {
+                        "r": 4,
+                        "c": 6
+                    },
+                    {
+                        "r": 3,
+                        "c": 6
+                    }
+                ],
+                "segs": [
+                    {
+                        "color": "Y",
+                        "value": 209,
                         "len": 3
                     }
                 ],
@@ -118,23 +241,87 @@
                         "c": 4
                     },
                     {
+                        "r": 1,
+                        "c": 5
+                    },
+                    {
+                        "r": 2,
+                        "c": 5
+                    },
+                    {
                         "r": 2,
                         "c": 4
                     },
                     {
-                        "r": 2,
-                        "c": 5
-                    },
-                    {
                         "r": 3,
-                        "c": 5
+                        "c": 4
                     }
                 ],
                 "segs": [
                     {
-                        "color": "A",
-                        "value": 55,
+                        "color": "O",
+                        "value": 114,
+                        "len": 5
+                    }
+                ],
+                "frozen": 0,
+                "lockColor": "",
+                "keyColor": "",
+                "hidden": 0,
+                "inner": []
+            },
+            {
+                "cells": [
+                    {
+                        "r": 2,
+                        "c": 8
+                    },
+                    {
+                        "r": 2,
+                        "c": 9
+                    },
+                    {
+                        "r": 1,
+                        "c": 9
+                    },
+                    {
+                        "r": 1,
+                        "c": 8
+                    }
+                ],
+                "segs": [
+                    {
+                        "color": "N",
+                        "value": 50,
                         "len": 4
+                    }
+                ],
+                "frozen": 0,
+                "lockColor": "",
+                "keyColor": "",
+                "hidden": 0,
+                "inner": []
+            },
+            {
+                "cells": [
+                    {
+                        "r": 4,
+                        "c": 9
+                    },
+                    {
+                        "r": 3,
+                        "c": 9
+                    },
+                    {
+                        "r": 3,
+                        "c": 8
+                    }
+                ],
+                "segs": [
+                    {
+                        "color": "Y",
+                        "value": 209,
+                        "len": 3
                     }
                 ],
                 "frozen": 0,
@@ -147,50 +334,30 @@
                 "cells": [
                     {
                         "r": 6,
-                        "c": 3
+                        "c": 8
+                    },
+                    {
+                        "r": 6,
+                        "c": 7
                     },
                     {
                         "r": 5,
-                        "c": 3
+                        "c": 7
                     },
                     {
                         "r": 5,
-                        "c": 2
+                        "c": 8
+                    },
+                    {
+                        "r": 4,
+                        "c": 8
                     }
                 ],
                 "segs": [
                     {
-                        "color": "A",
-                        "value": 55,
-                        "len": 3
-                    }
-                ],
-                "frozen": 0,
-                "lockColor": "",
-                "keyColor": "",
-                "hidden": 0,
-                "inner": []
-            },
-            {
-                "cells": [
-                    {
-                        "r": 1,
-                        "c": 5
-                    },
-                    {
-                        "r": 1,
-                        "c": 6
-                    },
-                    {
-                        "r": 2,
-                        "c": 6
-                    }
-                ],
-                "segs": [
-                    {
-                        "color": "Q",
-                        "value": 40,
-                        "len": 3
+                        "color": "Y",
+                        "value": 209,
+                        "len": 5
                     }
                 ],
                 "frozen": 0,
@@ -203,114 +370,102 @@
                 "cells": [
                     {
                         "r": 3,
+                        "c": 3
+                    },
+                    {
+                        "r": 2,
+                        "c": 3
+                    },
+                    {
+                        "r": 2,
                         "c": 2
                     },
                     {
-                        "r": 4,
+                        "r": 1,
                         "c": 2
                     },
                     {
-                        "r": 4,
-                        "c": 1
+                        "r": 1,
+                        "c": 3
+                    }
+                ],
+                "segs": [
+                    {
+                        "color": "X",
+                        "value": 174,
+                        "len": 5
+                    }
+                ],
+                "frozen": 0,
+                "lockColor": "",
+                "keyColor": "",
+                "hidden": 0,
+                "inner": []
+            },
+            {
+                "cells": [
+                    {
+                        "r": 7,
+                        "c": 4
+                    },
+                    {
+                        "r": 6,
+                        "c": 4
+                    },
+                    {
+                        "r": 6,
+                        "c": 3
                     },
                     {
                         "r": 5,
+                        "c": 3
+                    },
+                    {
+                        "r": 4,
+                        "c": 3
+                    }
+                ],
+                "segs": [
+                    {
+                        "color": "Y",
+                        "value": 210,
+                        "len": 5
+                    }
+                ],
+                "frozen": 0,
+                "lockColor": "",
+                "keyColor": "",
+                "hidden": 0,
+                "inner": []
+            },
+            {
+                "cells": [
+                    {
+                        "r": 2,
+                        "c": 0
+                    },
+                    {
+                        "r": 2,
                         "c": 1
+                    },
+                    {
+                        "r": 3,
+                        "c": 1
+                    },
+                    {
+                        "r": 3,
+                        "c": 2
+                    },
+                    {
+                        "r": 4,
+                        "c": 2
                     }
                 ],
                 "segs": [
                     {
                         "color": "W",
-                        "value": 30,
-                        "len": 4
-                    }
-                ],
-                "frozen": 0,
-                "lockColor": "",
-                "keyColor": "",
-                "hidden": 0,
-                "inner": []
-            },
-            {
-                "cells": [
-                    {
-                        "r": 2,
-                        "c": 1
-                    },
-                    {
-                        "r": 1,
-                        "c": 1
-                    },
-                    {
-                        "r": 1,
-                        "c": 0
-                    },
-                    {
-                        "r": 2,
-                        "c": 0
-                    }
-                ],
-                "segs": [
-                    {
-                        "color": "T",
-                        "value": 70,
-                        "len": 4
-                    }
-                ],
-                "frozen": 0,
-                "lockColor": "",
-                "keyColor": "",
-                "hidden": 0,
-                "inner": []
-            },
-            {
-                "cells": [
-                    {
-                        "r": 2,
-                        "c": 3
-                    },
-                    {
-                        "r": 2,
-                        "c": 2
-                    },
-                    {
-                        "r": 1,
-                        "c": 2
-                    }
-                ],
-                "segs": [
-                    {
-                        "color": "B",
-                        "value": 34,
-                        "len": 3
-                    }
-                ],
-                "frozen": 0,
-                "lockColor": "",
-                "keyColor": "",
-                "hidden": 0,
-                "inner": []
-            },
-            {
-                "cells": [
-                    {
-                        "r": 0,
-                        "c": 4
-                    },
-                    {
-                        "r": 0,
-                        "c": 3
-                    },
-                    {
-                        "r": 1,
-                        "c": 3
-                    }
-                ],
-                "segs": [
-                    {
-                        "color": "Q",
-                        "value": 40,
-                        "len": 3
+                        "value": 108,
+                        "len": 5
                     }
                 ],
                 "frozen": 0,
@@ -322,5 +477,6 @@
         ],
         "objects": [],
         "floors": []
-    }
+    },
+    "timeLimit": 150
 }

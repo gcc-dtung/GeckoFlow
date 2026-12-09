@@ -1,7 +1,7 @@
 #if !DISABLE_CHEATS
-using GeckoGo.Features.Economy;
+using SnackyGo.Features.Economy;
 
-namespace GeckoGo.Game
+namespace SnackyGo.Game
 {
     /// <summary>Tab "Kinh tế" trong Cheat / Debug Panel: cộng 1.000 coin hoặc đặt coin về 0.</summary>
     public static class EconomyCheats

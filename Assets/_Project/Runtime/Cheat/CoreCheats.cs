@@ -2,9 +2,9 @@
 using System;
 using UnityEngine;
 using UnityEngine.SceneManagement;
-using GeckoGo.Core.Foundation;
+using SnackyGo.Core.Foundation;
 
-namespace GeckoGo.Game
+namespace SnackyGo.Game
 {
     /// <summary>
     /// Tab "Khác" dùng chung mọi game: FPS, tốc độ game, thử rung, âm thanh, save, IAP giả lập, xóa dữ liệu.

@@ -1,9 +1,9 @@
 using DG.Tweening;
-using GeckoGo.Core.Foundation;
+using SnackyGo.Core.Foundation;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace GeckoGo.Features.Settings
+namespace SnackyGo.Features.Settings
 {
     public enum SettingType
     {

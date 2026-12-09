@@ -2,7 +2,7 @@ using System;
 using DG.Tweening;
 using UnityEngine;
 
-namespace GeckoGo.Core.Foundation
+namespace SnackyGo.Core.Foundation
 {
     /// <summary>
     /// Quảng cáo giả lập (chưa có SDK): chờ <c>duration</c> giây thời gian thực rồi coi như xem xong, luôn được thưởng.

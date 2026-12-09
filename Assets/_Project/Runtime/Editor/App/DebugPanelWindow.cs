@@ -2,10 +2,10 @@ using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
 
-namespace GeckoGo.Game
+namespace SnackyGo.Game
 {
     /// <summary>
-    /// Tools → GeckoGo → Debug Panel (Ctrl + Shift + D): cùng nội dung với Cheat Panel trong game (<see cref="CheatMenu.Current"/>),
+    /// Tools → SnackyGo → Debug Panel (Ctrl + Shift + D): cùng nội dung với Cheat Panel trong game (<see cref="CheatMenu.Current"/>),
     /// mỗi tab là 1 mục gập / mở, nên không che Game view. Dùng trong Play mode (ngoài Play chỉ xem hướng dẫn).
     /// Gọi cùng lệnh cheat nên hiệu ứng, popup, lưu save chạy như chơi thật. Có thể gắn (dock) cạnh Game view.
     /// </summary>
@@ -18,7 +18,7 @@ namespace GeckoGo.Game
         private CheatMenu _menu;
 #endif
 
-        [MenuItem("Tools/GeckoGo/Debug Panel %#d", priority = 20)] // Ctrl + Shift + D
+        [MenuItem("Tools/SnackyGo/Debug Panel %#d", priority = 20)] // Ctrl + Shift + D
         public static void Open()
         {
             DebugPanelWindow w = GetWindow<DebugPanelWindow>("Debug Panel");
@@ -153,7 +153,7 @@ namespace GeckoGo.Game
 #else
         private void OnGUI()
         {
-            EditorGUILayout.HelpBox("Cheat đang tắt (DISABLE_CHEATS). Bật lại: Tools/GeckoGo/Cheats/Enable Cheats.", MessageType.Info);
+            EditorGUILayout.HelpBox("Cheat đang tắt (DISABLE_CHEATS). Bật lại: Tools/SnackyGo/Cheats/Enable Cheats.", MessageType.Info);
         }
 #endif
     }

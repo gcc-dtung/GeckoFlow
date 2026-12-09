@@ -5,12 +5,12 @@ using System.Text;
 using NUnit.Framework;
 using UnityEngine;
 
-namespace GeckoGo.Features.Gameplay.Tests
+namespace SnackyGo.Features.Gameplay.Tests
 {
     /// <summary>
     /// EditMode: kiểm thử đầu-cuối (M1) cho toàn bộ vòng lặp logic Giai đoạn 1
     /// (đọc JSON, kiểm tra bất biến/cấu trúc, dựng model, tìm đường vào lỗ, mô phỏng ăn pixel và đánh giá thắng/thua).
-    /// Chạy: Window → General → Test Runner → EditMode (lọc assembly GeckoGo.Tests).
+    /// Chạy: Window → General → Test Runner → EditMode (lọc assembly SnackyGo.Tests).
     /// </summary>
     public class M1EndToEndTests
     {

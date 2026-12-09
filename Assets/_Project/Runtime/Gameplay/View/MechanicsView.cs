@@ -1,12 +1,12 @@
 using System;
 using System.Collections.Generic;
 using DG.Tweening;
-using GeckoGo.Core.Contracts;
-using GeckoGo.Core.Foundation;
+using SnackyGo.Core.Contracts;
+using SnackyGo.Core.Foundation;
 using UnityEngine;
 using Random = UnityEngine.Random;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Hiển thị trạng thái trực quan của các cơ chế bảng (tắc kè băng, lỗ băng, đá có số, khóa &amp; chìa,
@@ -33,8 +33,8 @@ namespace GeckoGo.Features.Gameplay
         private const float HiddenYOffset = 0.45f;
         private const float FloorYOffset = 0.065f;
 
-        // Video tham chiếu (Gecko Out level 59): ô sàn tô kín đúng màu tắc kè, không pha trắng, không icon.
-        private const float FloorTintStrength = 1f;
+        // Sàn màu là khung viền (mesh SM_FloorFrame trong MarkerFloor) đúng màu tắc kè, ruột để lộ ô bảng; 0 = không pha trắng.
+        private const float FloorLightenAmount = 0f;
         private const float HiddenRevealDuration = 0.35f;
         private const float ShatterYOffset = 0.35f;
         private const float ShatterFallbackSpeed = 2.6f;
@@ -410,6 +410,7 @@ namespace GeckoGo.Features.Gameplay
             }
 
             _board.GeckoExited += HandleBoardGeckoExited;
+            _board.GeckoRemoved += HandleBoardGeckoRemoved;
             _board.TurnAdvanced += HandleTurnAdvanced;
 
             _frozenGeckos = LevelBuilder.FindMechanic<FrozenGeckoMechanic>(_board);
@@ -500,6 +501,7 @@ namespace GeckoGo.Features.Gameplay
             if (_board != null)
             {
                 _board.GeckoExited -= HandleBoardGeckoExited;
+                _board.GeckoRemoved -= HandleBoardGeckoRemoved;
                 _board.TurnAdvanced -= HandleTurnAdvanced;
             }
 
@@ -974,7 +976,7 @@ namespace GeckoGo.Features.Gameplay
                 }
 
                 Color baseColor = ResolvePaletteColor(floor.Color);
-                Color softFill = Color.Lerp(Color.white, baseColor, FloorTintStrength);
+                Color softFill = Color.Lerp(baseColor, Color.white, FloorLightenAmount);
                 marker.SetColor(softFill);
                 marker.SetIconColor(baseColor);
                 marker.SetIconVisible(false);
@@ -1268,6 +1270,98 @@ namespace GeckoGo.Features.Gameplay
         {
             _lastExitInfo = info;
             _hasLastExit = true;
+        }
+
+        private void HandleBoardGeckoRemoved(Gecko gecko)
+        {
+            if (gecko == null)
+            {
+                return;
+            }
+
+            int geckoId = gecko.Id;
+
+            for (int i = _frozenGeckoEntries.Count - 1; i >= 0; i--)
+            {
+                FrozenGeckoEntry entry = _frozenGeckoEntries[i];
+                if (entry.GeckoId != geckoId)
+                {
+                    continue;
+                }
+
+                _frozenGeckoEntries.RemoveAt(i);
+                EmitIceShatter(entry.Cells, BoardView.GeckoY, false);
+                if (entry.Marker != null)
+                {
+                    MechanicMarker marker = entry.Marker;
+                    marker.PlayIceBreak(() => _icePool.Return(marker));
+                }
+            }
+
+            for (int i = _hiddenEntries.Count - 1; i >= 0; i--)
+            {
+                HiddenGeckoEntry entry = _hiddenEntries[i];
+                if (entry.GeckoId != geckoId)
+                {
+                    continue;
+                }
+
+                _hiddenEntries.RemoveAt(i);
+                BreakMarker(entry.Marker, _hiddenPool);
+            }
+
+            for (int i = _lockEntries.Count - 1; i >= 0; i--)
+            {
+                LockEntry entry = _lockEntries[i];
+                if (entry.GeckoId != geckoId)
+                {
+                    continue;
+                }
+
+                _lockEntries.RemoveAt(i);
+                BreakMarker(entry.Marker, _lockPool);
+            }
+
+            for (int i = _keyEntries.Count - 1; i >= 0; i--)
+            {
+                KeyEntry entry = _keyEntries[i];
+                if (entry.GeckoId != geckoId)
+                {
+                    continue;
+                }
+
+                _keyEntries.RemoveAt(i);
+                BreakMarker(entry.Marker, _keyPool);
+            }
+
+            for (int i = _lockRigEntries.Count - 1; i >= 0; i--)
+            {
+                LockRigEntry entry = _lockRigEntries[i];
+                if (entry.GeckoId != geckoId)
+                {
+                    continue;
+                }
+
+                if (entry.LockRig != null)
+                {
+                    ReturnLockRig(entry.LockRig, entry.IsGoldVariant);
+                    entry.LockRig = null;
+                }
+
+                FinalizeLockRigEntry(entry);
+            }
+
+            for (int i = _keyRigEntries.Count - 1; i >= 0; i--)
+            {
+                KeyRigEntry entry = _keyRigEntries[i];
+                if (entry.GeckoId != geckoId || (entry.KeyRig != null && entry.KeyRig.IsFlying))
+                {
+                    continue;
+                }
+
+                _keyRigEntries.RemoveAt(i);
+                ReturnKeyRig(entry.KeyRig, entry.IsGoldVariant);
+            }
         }
 
         private void HandleLockKeyChanged()

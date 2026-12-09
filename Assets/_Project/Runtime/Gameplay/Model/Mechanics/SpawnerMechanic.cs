@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>Trạng thái chỉ đọc của một lỗ nhả tắc kè trên bảng.</summary>
     public readonly struct SpawnerState

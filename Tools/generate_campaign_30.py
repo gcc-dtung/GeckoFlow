@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-GeckoGo 30-Level Campaign Generator & Dual-Layer Solver (Phuong an A).
+SnackyGo 30-Level Campaign Generator & Dual-Layer Solver (Phuong an A).
 
 Combines empirical design rules from:
 - Gecko Out (board silhouettes, internal pillars, 52-65% gecko occ, wall/alcove holes,
@@ -764,7 +764,7 @@ def build_gecko_specs(pic_data, target_geckos, min_len, max_len, tier, rng):
         p = parts[c]
         vals = split_equal(counts[c], p)
         # On Hard/Normal, optionally skew one chunk slightly upward to create partial-drain trap!
-        if tier in ("normal", "hard") and p >= 2 and counts[c] >= 40:
+        if tier in ("normal", "hard", "final") and p >= 2 and counts[c] >= 40:
             exp0 = pic.count_exposed(c)
             if 0 < exp0 < counts[c] and vals[0] <= exp0 and vals[0] + 6 < counts[c]:
                 delta = min(vals[-1] - 5, max(4, (exp0 - vals[0]) + 4))
@@ -941,13 +941,14 @@ def wall_adj_score(r, c, rows, cols, walls):
     return cnt
 
 
-def place_alcove_holes(rows, cols, walls, hole_count, rng):
+def place_alcove_holes(rows, cols, walls, hole_count, rng, interior_frac=0.0):
     """Place 70-85% of holes in corners/wall-alcoves (Gecko Out rule)."""
     holes = []
     hole_set = set()
     candidates = [(r, c) for r in range(rows) for c in range(cols) if (r, c) not in walls]
 
     for _ in range(hole_count):
+        bury = rng.random() < interior_frac
         # Score candidates: strong bonus for >=2 adjacent walls/borders, avoid touching existing holes first
         scored = []
         for cell in candidates:
@@ -970,6 +971,8 @@ def place_alcove_holes(rows, cols, walls, hole_count, rng):
             if not is_connected(rows, cols, test_blk):
                 continue
             score = w_adj * 3.0 - (2.5 if touches_hole else 0.0) + rng.random() * 1.5
+            if bury:  # GekkoNew màn khó: 40–60% lỗ nằm sâu trong bảng
+                score = -w_adj * 3.0 - (2.5 if touches_hole else 0.0) + rng.random() * 1.5
             scored.append((score, cell))
 
         if not scored:
@@ -1147,7 +1150,7 @@ def apply_mechanics(level_data, pic_data, order, wanted_mechs, tier, rng):
         board = level_data["board"]
 
         if mech == "frozen_gecko":
-            count_to_add = 2 if tier == "hard" else 1
+            count_to_add = MECH_COUNT[tier]
             added = 0
             cands = [i for i, g in enumerate(board["geckos"]) if g["frozen"] == 0 and g["hidden"] == 0 and not g["lockColor"]]
             rng.shuffle(cands)
@@ -1157,7 +1160,7 @@ def apply_mechanics(level_data, pic_data, order, wanted_mechs, tier, rng):
                 turn = order.index(gid) if gid in order else -1
                 if turn < 2:
                     continue
-                n_val = min(turn, rng.randint(2, 4 if tier == "hard" else 3))
+                n_val = min(turn, rng.randint(2, 4 if tier in ("hard", "final") else 3))
                 sb, so = copy.deepcopy(board), list(order)
                 board["geckos"][gid]["frozen"] = n_val
                 if commit_or_rollback(sb, so):
@@ -1167,7 +1170,7 @@ def apply_mechanics(level_data, pic_data, order, wanted_mechs, tier, rng):
                 applied.append(mech)
 
         elif mech == "hidden_color":
-            count_to_add = 2 if tier == "hard" else 1
+            count_to_add = MECH_COUNT[tier] + (1 if tier != "breather" else 0)  # ColorBlast: ~25% đơn vị ẩn màu / lồng
             added = 0
             cands = [i for i, g in enumerate(board["geckos"]) if g["hidden"] == 0 and g["frozen"] == 0]
             rng.shuffle(cands)
@@ -1177,7 +1180,7 @@ def apply_mechanics(level_data, pic_data, order, wanted_mechs, tier, rng):
                 turn = order.index(gid) if gid in order else -1
                 if turn < 2:
                     continue
-                n_val = min(turn, rng.randint(2, 4 if tier == "hard" else 3))
+                n_val = min(turn, rng.randint(2, 4 if tier in ("hard", "final") else 3))
                 sb, so = copy.deepcopy(board), list(order)
                 board["geckos"][gid]["hidden"] = n_val
                 if commit_or_rollback(sb, so):
@@ -1187,7 +1190,7 @@ def apply_mechanics(level_data, pic_data, order, wanted_mechs, tier, rng):
                 applied.append(mech)
 
         elif mech == "lock_key":
-            pairs = 2 if tier == "hard" else 1
+            pairs = min(2, MECH_COUNT[tier])
             lock_colors = ["gold", "silver", "bronze"]
             added = 0
             for p_idx in range(pairs):
@@ -1227,12 +1230,12 @@ def apply_mechanics(level_data, pic_data, order, wanted_mechs, tier, rng):
                     first_use[tr["hole_id"]] = tr["step"]
             cands = [(hid, t) for hid, t in first_use.items() if t >= 2 and board["holes"][hid]["frozen"] == 0]
             rng.shuffle(cands)
-            count_to_add = 2 if tier == "hard" else 1
+            count_to_add = MECH_COUNT[tier]
             added = 0
             for hid, t in cands:
                 if added >= count_to_add:
                     break
-                n_val = min(t, rng.randint(2, 4 if tier == "hard" else 3))
+                n_val = min(t, rng.randint(2, 4 if tier in ("hard", "final") else 3))
                 sb, so = copy.deepcopy(board), list(order)
                 board["holes"][hid]["frozen"] = n_val
                 if commit_or_rollback(sb, so):
@@ -1271,7 +1274,7 @@ def apply_mechanics(level_data, pic_data, order, wanted_mechs, tier, rng):
                     scored.append((1, cell, rng.randint(2, 3)))
             rng.shuffle(scored)
             scored.sort(key=lambda x: -x[0])
-            count_to_add = 2 if tier == "hard" else 1
+            count_to_add = MECH_COUNT[tier]
             added = 0
             for _, cell, n_val in scored:
                 if added >= count_to_add:
@@ -1294,7 +1297,7 @@ def apply_mechanics(level_data, pic_data, order, wanted_mechs, tier, rng):
             # Pick a gecko with 1 seg and no inner yet, donate value from another gecko (or self!)
             cands = [i for i, g in enumerate(board["geckos"]) if len(g["segs"]) == 1 and not g["inner"]]
             rng.shuffle(cands)
-            count_to_add = 2 if tier == "hard" else 1
+            count_to_add = MECH_COUNT[tier] + (1 if tier != "breather" else 0)  # ColorBlast: ~25% đơn vị ẩn màu / lồng
             added = 0
             for gid in cands:
                 if added >= count_to_add:
@@ -1378,7 +1381,7 @@ def apply_mechanics(level_data, pic_data, order, wanted_mechs, tier, rng):
                 if commit_or_rollback(sb, so):
                     board = level_data["board"]
                     added += len(pick)
-                    if added >= (4 if tier == "hard" else 2):
+                    if added >= (4 if tier in ("hard", "final") else 2):
                         break
             if added > 0:
                 applied.append(mech)
@@ -1494,45 +1497,54 @@ def apply_mechanics(level_data, pic_data, order, wanted_mechs, tier, rng):
 
 
 # ---------------------------------------------------------------------------
+# Độ phủ thân rắn / ô trống theo mức (GekkoNew: thường 0,70–0,85, boss ~0,9).
+DENSITY = {"easy": 0.58, "breather": 0.64, "normal": 0.70, "hard": 0.74, "final": 0.76}
+# Số ứng viên xuất ra Temp/levelresearch/cands để Unity chọn bằng bot C#.
+ALT_COUNT = 8
+CANDS_DIR = os.path.join(REPO_ROOT, "Temp", "levelresearch", "cands")
+
+# Tỉ lệ lỗ nằm sâu trong bảng theo mức.
+INTERIOR_HOLES = {"easy": 0.0, "breather": 0.2, "normal": 0.35, "hard": 0.5, "final": 0.5}
+# Số lần gắn mỗi cơ chế theo mức.
+MECH_COUNT = {"easy": 1, "breather": 1, "normal": 2, "hard": 3, "final": 3}
+
 # 7. 30-Level Master Campaign Blueprint (Phuong an A — Sawtooth + 9 Mechanics)
 # ---------------------------------------------------------------------------
+# T-079: làm lại theo GekkoNew (bảng dày 0,75–0,85, thân 4–8, mỗi màu 1 lỗ, lỗ sâu trong bảng)
+# + ColorBlast (nhiều đơn vị rắn nhỏ, ~25% giấu màu, lồng nhau). Bảng rộng theo hàng để kín bề ngang (BoardWiden).
+ALL_MECHS = ["frozen_gecko", "hidden_color", "nested", "rock", "lock_key", "frozen_hole", "color_floor", "spawner", "linked"]
 CAMPAIGN_BLUEPRINT = [
     # (lv, pic, role, tier, hard, rows, cols, geckos, minL, maxL, corners, pillars, holes, sac, intro, mechs)
-    ( 1, "cb_001", "Tutorial 1",  "easy",     False, 5, 5,  4, 2, 3, 0, 0, 2, 0, [],               []),
-    ( 2, "cb_002", "Tutorial 2",  "easy",     False, 6, 6,  6, 2, 3, 2, 0, 3, 0, [],               []),
-    ( 3, "cb_003", "NEW FrozenG", "breather", False, 6, 6,  6, 3, 3, 2, 1, 3, 0, ["frozen_gecko"], ["frozen_gecko"]),
-    ( 4, "cb_004", "Normal",      "normal",   False, 7, 6,  7, 3, 4, 3, 1, 4, 1, [],               ["frozen_gecko"]),
-    ( 5, "cb_005", "HARD Boss 1", "hard",     True,  7, 7, 10, 3, 4, 3, 2, 4, 2, [],               ["frozen_gecko"]),
-
-    ( 6, "cb_006", "Breather+NEW","breather", False, 7, 6,  7, 3, 4, 2, 1, 4, 0, ["hidden_color"], ["hidden_color"]),
-    ( 7, "cb_007", "Normal",      "normal",   False, 7, 7,  9, 3, 4, 3, 2, 4, 1, [],               ["hidden_color"]),
-    ( 8, "cb_008", "Normal",      "normal",   False, 7, 7,  9, 3, 4, 3, 2, 5, 1, [],               ["frozen_gecko", "hidden_color"]),
-    ( 9, "cb_009", "NEW LockKey", "breather", False, 7, 7,  8, 3, 4, 3, 1, 5, 0, ["lock_key"],     ["lock_key"]),
-    (10, "cb_010", "HARD Boss 2", "hard",     True,  8, 7, 11, 3, 5, 4, 3, 5, 2, [],               ["lock_key", "frozen_gecko", "hidden_color"]),
-
-    (11, "cb_011", "Breather+NEW","breather", False, 7, 7,  8, 3, 4, 2, 1, 5, 0, ["rock"],         ["rock"]),
-    (12, "cb_012", "Normal",      "normal",   False, 8, 7,  9, 3, 4, 3, 2, 5, 1, [],               ["rock", "hidden_color"]),
-    (13, "cb_013", "Normal",      "normal",   False, 8, 7, 10, 3, 5, 3, 2, 6, 1, [],               ["rock", "lock_key"]),
-    (14, "cb_014", "NEW Nested",  "breather", False, 8, 7,  8, 3, 4, 3, 1, 5, 0, ["nested"],       ["nested"]),
-    (15, "cb_015", "HARD Boss 3", "hard",     True,  8, 8, 10, 3, 5, 4, 3, 6, 2, [],               ["nested", "rock", "frozen_gecko"]),
-
-    (16, "cb_016", "Breather+NEW","breather", False, 7, 7,  8, 3, 4, 2, 1, 6, 0, ["frozen_hole"],  ["frozen_hole"]),
-    (17, "cb_017", "Normal",      "normal",   False, 8, 8, 10, 3, 4, 3, 2, 6, 1, [],               ["frozen_hole", "frozen_gecko"]),
-    (18, "cb_018", "Normal",      "normal",   False, 8, 8, 10, 3, 5, 4, 2, 6, 1, [],               ["nested", "lock_key"]),
-    (19, "cb_019", "NEW Floor",   "breather", False, 8, 8,  9, 3, 4, 3, 1, 6, 0, ["color_floor"],  ["color_floor"]),
-    (20, "cb_020", "HARD Boss 4", "hard",     True,  9, 8, 12, 3, 5, 4, 3, 7, 2, [],               ["color_floor", "frozen_hole", "lock_key"]),
-
-    (21, "cb_021", "Breather+NEW","breather", False, 8, 7,  8, 3, 4, 2, 1, 6, 0, ["spawner"],      ["spawner"]),
-    (22, "cb_022", "Normal",      "normal",   False, 8, 8, 10, 3, 4, 3, 2, 7, 1, [],               ["spawner", "rock"]),
-    (23, "cb_023", "Normal",      "normal",   False, 8, 8, 10, 3, 5, 3, 3, 7, 1, [],               ["color_floor", "nested"]),
-    (24, "cb_024", "Escalation",  "normal",   False, 9, 8, 11, 3, 5, 4, 3, 7, 1, [],               ["spawner", "hidden_color", "frozen_hole"]),
-    (25, "cb_025", "HARD Boss 5", "hard",     True,  9, 8, 12, 3, 5, 4, 4, 8, 2, [],               ["spawner", "lock_key", "color_floor"]),
-
-    (26, "cb_026", "Breather+NEW","breather", False, 8, 8, 10, 3, 4, 2, 1, 7, 0, ["linked"],       ["linked"]),
-    (27, "cb_027", "Normal",      "normal",   False, 9, 8, 11, 3, 4, 3, 2, 8, 1, [],               ["linked", "frozen_gecko"]),
-    (28, "cb_028", "Normal",      "normal",   False, 9, 8, 11, 3, 4, 3, 2, 8, 1, [],               ["linked", "rock", "nested"]),
-    (29, "cb_029", "Escalation",  "normal",   False, 9, 9, 12, 3, 4, 4, 3, 8, 1, [],               ["linked", "color_floor", "hidden_color"]),
-    (30, "cb_030", "HARD Finale", "hard",     True,  9, 9, 13, 3, 5, 4, 4, 9, 2, [],               ["linked", "nested", "lock_key"]),
+    ( 1, "cb_001", "Tutorial 1",  "easy",     False, 5,  7,  5, 2, 3, 0, 0, 0, 0, [],               []),
+    ( 2, "cb_002", "Tutorial 2",  "easy",     False, 6,  8,  8, 3, 4, 2, 0, 0, 0, [],               []),
+    ( 3, "cb_003", "NEW FrozenG", "breather", False, 6,  8,  8, 3, 5, 2, 1, 0, 1, ["frozen_gecko"], ["frozen_gecko"]),
+    ( 4, "cb_004", "Normal",      "normal",   False, 7,  9, 10, 3, 5, 3, 1, 0, 1, [],               ["frozen_gecko"]),
+    ( 5, "cb_005", "HARD Boss 1", "hard",     True,  7, 10, 12, 4, 6, 3, 2, 0, 2, [],               ["frozen_gecko"]),
+    ( 6, "cb_006", "Breather+NEW","breather", False, 7,  9,  9, 3, 5, 2, 1, 0, 1, ["hidden_color"], ["hidden_color"]),
+    ( 7, "cb_007", "Normal",      "normal",   False, 7, 10, 11, 4, 6, 3, 2, 0, 1, [],               ["hidden_color", "frozen_gecko"]),
+    ( 8, "cb_008", "NEW Nested",  "breather", False, 7, 10, 10, 3, 5, 3, 1, 0, 1, ["nested"],       ["nested"]),
+    ( 9, "cb_009", "Normal",      "normal",   False, 8, 11, 12, 4, 6, 3, 2, 0, 2, [],               ["nested", "hidden_color"]),
+    (10, "cb_010", "HARD Boss 2", "hard",     True,  8, 11, 13, 4, 7, 4, 3, 0, 2, [],               ["nested", "frozen_gecko", "hidden_color"]),
+    (11, "cb_011", "Breather+NEW","breather", False, 7, 10, 10, 3, 5, 2, 1, 0, 1, ["rock"],         ["rock"]),
+    (12, "cb_012", "Normal",      "normal",   False, 8, 11, 12, 4, 6, 3, 2, 0, 2, [],               ["rock", "nested"]),
+    (13, "cb_013", "NEW LockKey", "breather", False, 8, 10, 11, 3, 5, 3, 1, 0, 1, ["lock_key"],     ["lock_key"]),
+    (14, "cb_014", "Normal",      "normal",   False, 8, 11, 13, 4, 6, 3, 2, 0, 2, [],               ["lock_key", "hidden_color"]),
+    (15, "cb_015", "HARD Boss 3", "hard",     True,  8, 11, 14, 4, 7, 4, 3, 0, 2, [],               ["lock_key", "rock", "nested"]),
+    (16, "cb_016", "Breather+NEW","breather", False, 8, 10, 11, 3, 5, 2, 1, 0, 1, ["frozen_hole"],  ["frozen_hole"]),
+    (17, "cb_017", "Normal",      "normal",   False, 8, 11, 13, 4, 6, 3, 2, 0, 2, [],               ["frozen_hole", "frozen_gecko", "nested"]),
+    (18, "cb_018", "Normal",      "normal",   False, 9, 11, 14, 4, 6, 3, 2, 0, 2, [],               ["lock_key", "hidden_color"]),
+    (19, "cb_019", "NEW Floor",   "breather", False, 8, 10, 11, 3, 5, 3, 1, 0, 1, ["color_floor"],  ["color_floor"]),
+    (20, "cb_020", "HARD Boss 4", "hard",     True,  9, 11, 15, 4, 8, 4, 3, 0, 2, [],               ["color_floor", "frozen_hole", "lock_key", "nested"]),
+    (21, "cb_021", "Breather+NEW","breather", False, 8, 10, 11, 3, 5, 2, 1, 0, 1, ["spawner"],      ["spawner"]),
+    (22, "cb_022", "Normal",      "normal",   False, 9, 11, 14, 4, 6, 3, 2, 0, 2, [],               ["spawner", "rock", "hidden_color"]),
+    (23, "cb_023", "Normal",      "normal",   False, 9, 11, 14, 4, 7, 3, 3, 0, 2, [],               ["color_floor", "nested", "frozen_gecko"]),
+    (24, "cb_024", "Escalation",  "normal",   False, 9, 11, 15, 4, 7, 4, 3, 0, 2, [],               ["spawner", "lock_key", "frozen_hole"]),
+    (25, "cb_025", "HARD Boss 5", "hard",     True,  9, 11, 16, 4, 8, 4, 4, 0, 2, [],               ["spawner", "color_floor", "nested", "hidden_color"]),
+    (26, "cb_026", "Breather+NEW","breather", False, 8, 11, 12, 3, 5, 2, 1, 0, 1, ["linked"],       ["linked"]),
+    (27, "cb_027", "Normal",      "normal",   False, 9, 11, 15, 4, 7, 3, 2, 0, 2, [],               ["linked", "rock", "frozen_hole"]),
+    (28, "cb_028", "Normal",      "normal",   False, 9, 11, 15, 4, 7, 3, 2, 0, 2, [],               ["linked", "nested", "lock_key"]),
+    (29, "cb_029", "Escalation",  "normal",   False, 9, 12, 16, 4, 7, 4, 3, 0, 2, [],               ["linked", "color_floor", "spawner", "hidden_color"]),
+    (30, "cb_030", "FINALE",      "final",    True,  9, 12, 17, 4, 8, 4, 4, 0, 2, [],               ALL_MECHS),
 ]
 
 
@@ -1629,13 +1641,14 @@ def generate_single_level(spec_row):
 
     need_linked = "linked" in wanted_mechs
     prefer_bends = lv >= 6
-    prefer_partial = tier in ("normal", "hard")
+    prefer_partial = tier in ("normal", "hard", "final")
 
     best_candidate = None
     best_quality = -1e9
+    alts = []  # (q_score, level, order): Unity chọn lại bằng bot C# thật
 
     # Try multiple seeds to pick the best puzzle matching the target difficulty curve!
-    num_trials = 60 if tier == "hard" else (30 if tier == "normal" else 22)
+    num_trials = 90 if tier in ("hard", "final") else (50 if tier == "normal" else 30)
     seed_offset = int(os.environ.get("CAMPAIGN_SEED_OFFSET", "0"))
     for trial in range(num_trials):
         seed = lv * 10007 + (trial + seed_offset) * 313 + 42
@@ -1656,8 +1669,8 @@ def generate_single_level(spec_row):
         actual_pillars = pillars if trial < num_trials * 2 // 3 else max(0, pillars - 1)
         walls = build_gecko_out_walls(rows, cols, actual_corners, actual_pillars, rng)
         num_colors = len({s["color"] for s in create_specs})
-        actual_holes = max(num_colors, hole_count)
-        hole_cells = place_alcove_holes(rows, cols, walls, actual_holes, rng)
+        actual_holes = max(num_colors, hole_count or math.ceil(n * 0.6))  # 0 = tự tính: ~0,6 lỗ / rắn
+        hole_cells = place_alcove_holes(rows, cols, walls, actual_holes, rng, INTERIOR_HOLES[tier])
         if hole_cells is None:
             continue
         hole_set = set(hole_cells)
@@ -1689,7 +1702,7 @@ def generate_single_level(spec_row):
 
         # Fit body length budget to Gecko Out sweet spot (~58-62% of open cells)
         open_cells_budget = rows * cols - len(walls)
-        max_body_budget = max(n * min_len, int(open_cells_budget * 0.62))
+        max_body_budget = max(n * min_len, int(open_cells_budget * DENSITY[tier]))
         while sum(s["len"] for s in create_specs) > max_body_budget:
             shrinkable = [s for s in create_specs if s["len"] > min_len]
             if not shrinkable:
@@ -1701,7 +1714,7 @@ def generate_single_level(spec_row):
         placed = []
         hole_queues = [[] for _ in range(actual_holes)]
         all_ok = True
-        max_wander = 2 if tier == "easy" else (4 if tier == "breather" else (6 if tier == "normal" else 8))
+        max_wander = 2 if tier == "easy" else (4 if tier == "breather" else (6 if tier == "normal" else 9))
 
         for k in range(n):
             sp = create_specs[k]
@@ -1710,7 +1723,7 @@ def generate_single_level(spec_row):
             reserved_holes = {hole_cells[assigned_hole[j]] for j in range(k + 1, n)}
             # Target cells to block = exit paths of previously placed geckos (which exit AFTER k!)
             target_block = set()
-            if tier in ("normal", "hard"):
+            if tier in ("normal", "hard", "final"):
                 for prev in placed:
                     target_block.update(prev["exit_path"])
             elif tier == "breather" and k > n // 2:
@@ -1827,34 +1840,35 @@ def generate_single_level(spec_row):
             q_score += rwr * 40.0 - abs(pk - 1.5) * 15.0 - sac * 20.0
         elif tier == "breather":
             # Welcoming NEW/Breather: 65-95% random win rate, peak tray 1-2 (never 4!), light spatial blocking
-            q_score += 40.0 - abs(rwr - 0.78) * 65.0 - max(0, pk - 2) * 24.0 + min(slide_unblocks, 3) * 3.5
+            q_score += 40.0 - abs(rwr - 0.60) * 65.0 - max(0, pk - 3) * 24.0 + min(slide_unblocks, 3) * 3.5
             if bots["greedy_won"]:
                 q_score += 12.0
         elif tier == "normal":
             # Smooth wave escalation: 35-65% random win rate (not brutally <15%!), peak tray 2-3, >=1 sacrifice + spatial slides
-            target_rwr = max(0.32, 0.62 - lv * 0.008)
+            target_rwr = max(0.25, 0.52 - lv * 0.009)
             q_score += 45.0 - abs(rwr - target_rwr) * 75.0
-            if rwr < 0.18:
+            if rwr < 0.12:
                 q_score -= 35.0
             q_score += min(sac, 2) * 14.0 + min(part, 4) * 3.5
             q_score += blocked_ratio * 24.0 + min(slide_unblocks, 3) * 6.0
             q_score -= abs(pk - 2.8) * 12.0
-            q_score -= abs(gecko_occ - 0.56) * 25.0
-        elif tier == "hard":
+            q_score -= abs(gecko_occ - DENSITY[tier]) * 25.0
+        elif tier in ("hard", "final"):
             # True Boss spike: LOW random win rate (5-25%), peak tray 3-4, >=1-2 unexposed sacrifices, high blocking!
-            target_hard_rwr = max(0.08, 0.30 - lv * 0.006)
+            target_hard_rwr = 0.03 if tier == "final" else max(0.05, 0.17 - lv * 0.005)
             q_score += 65.0 - abs(rwr - target_hard_rwr) * 130.0
-            if rwr > 0.38:
-                q_score -= (rwr - 0.38) * 140.0
+            if rwr > 0.25:
+                q_score -= (rwr - 0.25) * 140.0
             q_score += min(sac, 3) * 20.0 + min(part, 5) * 4.5
             q_score += blocked_ratio * 32.0 + min(slide_unblocks, 3) * 7.0
             q_score += (20.0 if pk >= 3 else -20.0)
-            q_score -= abs(gecko_occ - 0.58) * 30.0
+            q_score -= abs(gecko_occ - DENSITY[tier]) * 30.0
 
         # Penalty if empty floor is too tight (<4 cells)
         if empty_cells < 4:
             q_score -= 30.0
 
+        alts.append((q_score, copy.deepcopy(level_data), list(order)))
         if q_score > best_quality:
             best_quality = q_score
             best_candidate = {
@@ -1895,7 +1909,33 @@ def generate_single_level(spec_row):
     best_candidate["metrics"]["greedy_won"] = final_bots["greedy_won"]
 
     add_tutorials_if_needed(lv, best_candidate["level"], pic_data, best_candidate["order"])
+    alts.sort(key=lambda x: -x[0])
+    best_candidate["alts"] = []
+    for _, alt_level, alt_order in alts[:ALT_COUNT]:
+        add_tutorials_if_needed(lv, alt_level, pic_data, alt_order)
+        best_candidate["alts"].append({"level": alt_level, "order": alt_order})
     return best_candidate
+
+
+def generate_with_fallback(spec_row):
+    """Thử lại khi không sinh được: đổi seed, rồi hạ độ phủ, rồi bớt số lần gắn cơ chế (khôi phục sau mỗi lần)."""
+    tier = spec_row[3]
+    relax = [(0, 0.0, 0), (1000, 0.0, 0), (2000, 0.04, 0), (3000, 0.08, 1), (4000, 0.12, 1)]
+    last_err = None
+    for offset, d_drop, m_drop in relax:
+        old_d, old_m = DENSITY[tier], MECH_COUNT[tier]
+        DENSITY[tier] = old_d - d_drop
+        MECH_COUNT[tier] = max(1, old_m - m_drop)
+        os.environ["CAMPAIGN_SEED_OFFSET"] = str(offset + int(os.environ.get("CAMPAIGN_BASE_OFFSET", "0")))
+        try:
+            res = generate_single_level(spec_row)
+            res["metrics"]["relax"] = [offset, d_drop, m_drop]
+            return res
+        except RuntimeError as e:
+            last_err = e
+        finally:
+            DENSITY[tier], MECH_COUNT[tier] = old_d, old_m
+    raise last_err
 
 
 def main():
@@ -1919,13 +1959,17 @@ def main():
     print("-" * 115, flush=True)
     workers = min(8, len(rows_to_run), os.cpu_count() or 4)
     with ProcessPoolExecutor(max_workers=max(1, workers)) as ex:
-        results = list(ex.map(generate_single_level, rows_to_run))
+        results = list(ex.map(generate_with_fallback, rows_to_run))
     for res in results:
         lvl = res["level"]
         m = res["metrics"]
         out_path = os.path.join(OUT_DIR, f"{lvl['id']}.json")
         with open(out_path, "w", encoding="utf-8") as f:
             json.dump(lvl, f, indent=4, ensure_ascii=False)
+        os.makedirs(CANDS_DIR, exist_ok=True)
+        base = os.environ.get("CAMPAIGN_BASE_OFFSET", "0")
+        with open(os.path.join(CANDS_DIR, f"{lvl['id']}_b{base}.json"), "w", encoding="utf-8") as f:
+            json.dump(res["alts"], f, ensure_ascii=False)
         manifest_by_lv[m["lv"]] = {
             "id": lvl["id"],
             "pictureId": lvl["pictureId"],

@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace GeckoGo.Shared
+namespace SnackyGo.Shared
 {
     /// <summary>
     /// Độ trong suốt dao động ngẫu nhiên mượt (Perlin), lặp mãi: ánh đèn cửa sổ nhà ma, quầng nến, quầng bí ngô.

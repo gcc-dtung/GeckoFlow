@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace GeckoGo.Shared
+namespace SnackyGo.Shared
 {
     /// <summary>Nút "i" của sự kiện / liveops: bấm mở popup hướng dẫn (<see cref="TutorialPopup"/>) của sự kiện đó.</summary>
     [RequireComponent(typeof(Button))]

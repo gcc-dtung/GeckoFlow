@@ -2,7 +2,7 @@ using System;
 using DG.Tweening;
 using UnityEngine;
 
-namespace GeckoGo.Game
+namespace SnackyGo.Game
 {
     /// <summary>
     /// Thanh tab dưới của Main Menu (MenuTabBar.prefab): Shop | Rank | Home | Teams | Collection.

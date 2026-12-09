@@ -1,7 +1,7 @@
 #if !DISABLE_CHEATS
-using GeckoGo.Features.Shop;
+using SnackyGo.Features.Shop;
 
-namespace GeckoGo.Game
+namespace SnackyGo.Game
 {
     /// <summary>Tab "Shop" trong Cheat / Debug Panel: xóa lịch sử gói đã mua và cờ gỡ quảng cáo.</summary>
     public static class ShopCheats

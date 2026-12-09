@@ -1,13 +1,13 @@
 using System;
 using System.Collections.Generic;
-using GeckoGo.Core.Foundation;
-using GeckoGo.Features.Gameplay;
-using GeckoGo.Shared;
+using SnackyGo.Core.Foundation;
+using SnackyGo.Features.Gameplay;
+using SnackyGo.Shared;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace GeckoGo.Game
+namespace SnackyGo.Game
 {
     /// <summary>
     /// Popup Chọn màn (GDD mục 8.3): hiển thị lưới 4 cột cuộn dọc các màn chơi (số màn, 0–3 sao, icon cơ chế mới,

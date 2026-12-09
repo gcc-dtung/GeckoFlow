@@ -4,11 +4,11 @@ using UnityEditor;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace GeckoGo.Features.Gameplay.Tests
+namespace SnackyGo.Features.Gameplay.Tests
 {
     /// <summary>
     /// EditMode: kiểm thử ánh xạ lý do chặn bước đi sang thông điệp toast tiếng Việt của <see cref="GameplayUI"/>.
-    /// Chạy: Window → General → Test Runner → EditMode (lọc assembly GeckoGo.Tests).
+    /// Chạy: Window → General → Test Runner → EditMode (lọc assembly SnackyGo.Tests).
     /// </summary>
     public class GameplayUITests
     {
@@ -77,6 +77,8 @@ namespace GeckoGo.Features.Gameplay.Tests
         [TestCase(GameOutcome.NoMoves, true, DefeatPopupKind.Lose)]
         [TestCase(GameOutcome.NoMoves, false, DefeatPopupKind.Lose)]
         [TestCase(GameOutcome.Won, true, DefeatPopupKind.None)]
+        [TestCase(GameOutcome.TimeUp, true, DefeatPopupKind.TimeUp)]
+        [TestCase(GameOutcome.TimeUp, false, DefeatPopupKind.TimeUp)]
         [TestCase(GameOutcome.None, true, DefeatPopupKind.None)]
         public void ResolveDefeatPopup_ChonDungPopupThuaTheoOutcomeVaCanContinue(
             GameOutcome outcome,
@@ -139,6 +141,16 @@ namespace GeckoGo.Features.Gameplay.Tests
             Assert.AreEqual(expected, GameplayHUD.ComputeProgressPercent(progress));
         }
 
+        [TestCase(120f, 120)]
+        [TestCase(9.01f, 10)]
+        [TestCase(0.2f, 1)]
+        [TestCase(0f, 0)]
+        [TestCase(-3f, 0)]
+        public void GameplayHUD_ComputeTimerSeconds_LamTronLen(float timeLeft, int expected)
+        {
+            Assert.AreEqual(expected, GameplayHUD.ComputeTimerSeconds(timeLeft));
+        }
+
         [Test]
         public void GameplayHUD_SerializedFieldsVaNullSafeHomeButton_KhongNemNgoaiLe()
         {
@@ -190,8 +202,10 @@ namespace GeckoGo.Features.Gameplay.Tests
 
                 Assert.DoesNotThrow(() => hud.Init(null, null));
                 Assert.DoesNotThrow(() => levelButton.onClick.Invoke());
+                Assert.AreEqual(0, levelClicks, "Chạm 1 lần không được mở Chọn màn");
+                Assert.DoesNotThrow(() => levelButton.onClick.Invoke());
                 Assert.DoesNotThrow(() => restartButton.onClick.Invoke());
-                Assert.AreEqual(1, levelClicks);
+                Assert.AreEqual(1, levelClicks, "Chạm đúp mở Chọn màn");
             }
             finally
             {

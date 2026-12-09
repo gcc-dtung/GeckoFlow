@@ -2,7 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace GeckoGo.Core.Foundation
+namespace SnackyGo.Core.Foundation
 {
     /// <summary>
     /// Lo ghi save trong Play mode (đặt sẵn trong scene cùng GameBootstrap, Bootstrap gắn vào JsonFileSaveService):

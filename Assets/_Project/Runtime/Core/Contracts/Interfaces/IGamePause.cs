@@ -1,4 +1,4 @@
-namespace GeckoGo.Core.Contracts
+namespace SnackyGo.Core.Contracts
 {
     /// <summary>
     /// Tạm dừng / chạy tiếp ván đang chơi (popup của feature khác mở giữa ván). Gameplay cài đặt.

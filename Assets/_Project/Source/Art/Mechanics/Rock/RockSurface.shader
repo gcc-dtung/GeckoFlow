@@ -1,7 +1,7 @@
 // Shader bề mặt đá cho cơ chế đá có số (KH-004 đợt 3, URP 14, Opaque).
 // Phân 2 tông màu mặt trên xám sáng (_TopColor) và thành vát xám đậm hơn (_SideColor) theo pháp tuyến thế giới,
 // pha vân đá nhẹ bằng noise đa tần không cần texture ngoài, giữ đổ bóng mềm và hỗ trợ MaterialPropertyBlock (_BaseColor, _NoiseSeed).
-Shader "GeckoGo/RockSurface"
+Shader "SnackyGo/RockSurface"
 {
     Properties
     {

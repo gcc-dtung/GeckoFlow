@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using NUnit.Framework;
 
-namespace GeckoGo.Features.Gameplay.Tests
+namespace SnackyGo.Features.Gameplay.Tests
 {
     /// <summary>EditMode: vết đuôi dùng để vẽ đốt ảo khi thân tắc kè trên tranh còn ngắn (<see cref="WormTrail"/>).</summary>
     public class WormTrailTests

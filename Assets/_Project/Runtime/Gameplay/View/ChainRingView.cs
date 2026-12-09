@@ -2,7 +2,7 @@ using System;
 using DG.Tweening;
 using UnityEngine;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Hiển thị một vòng xích 3D quấn vuông góc quanh thân tắc kè bị khóa (<c>ChainRing_Silver</c> / <c>ChainRing_Gold</c>).

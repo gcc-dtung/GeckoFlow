@@ -1,13 +1,13 @@
 using System;
 using System.Collections.Generic;
 using DG.Tweening;
-using GeckoGo.Core.Contracts;
-using GeckoGo.Core.Foundation;
+using SnackyGo.Core.Contracts;
+using SnackyGo.Core.Foundation;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.Controls;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Intro thứ tự <c>Order = 20</c>: chạy chuỗi bước tutorial data-driven từ <see cref="LevelData.tutorial"/>
@@ -75,6 +75,15 @@ namespace GeckoGo.Features.Gameplay
         /// <summary>Đúng khi chuỗi bước tutorial của màn hiện tại đang chạy.</summary>
         public bool IsActive { get; private set; }
 
+        // Timer đếm ngược dừng suốt lúc hướng dẫn (GDD 2.3).
+        private void HoldTimer(bool hold)
+        {
+            if (_gameplay != null)
+            {
+                _gameplay.SetTimerHold(this, hold);
+            }
+        }
+
         /// <summary>GameBootstrap gọi trước Awake / OnEnable / Start.</summary>
         public void Init(ISaveService save, GameplayController gameplay, Camera cam)
         {
@@ -139,6 +148,7 @@ namespace GeckoGo.Features.Gameplay
             _stepIndex = -1;
             _lastDraggedGeckoId = -1;
             IsActive = true;
+            HoldTimer(true);
 
             SubscribeView();
             AdvanceStep();
@@ -175,6 +185,7 @@ namespace GeckoGo.Features.Gameplay
             InputGate.Unlock(this);
 
             IsActive = false;
+            HoldTimer(false);
             _stepIndex = -1;
             _lastDraggedGeckoId = -1;
             _onDone = null;
@@ -784,6 +795,7 @@ namespace GeckoGo.Features.Gameplay
             InputGate.Unlock(this);
 
             IsActive = false;
+            HoldTimer(false);
             _stepIndex = -1;
 
             if (_progress != null && _context.Level != null)

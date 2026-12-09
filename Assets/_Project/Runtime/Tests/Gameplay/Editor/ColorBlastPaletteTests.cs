@@ -3,7 +3,7 @@ using System.IO;
 using NUnit.Framework;
 using UnityEngine;
 
-namespace GeckoGo.Features.Gameplay.Tests
+namespace SnackyGo.Features.Gameplay.Tests
 {
     /// <summary>
     /// EditMode: bảng 28 màu <see cref="ColorBlastPalette"/> và việc mọi tranh chỉ dùng màu khối trong bảng.
@@ -58,6 +58,25 @@ namespace GeckoGo.Features.Gameplay.Tests
                     Assert.IsTrue(ColorBlastPalette.TryGetTopTones(tops[i], out _), $"{Path.GetFileName(file)}: màu {picture.palette[i].color} không thuộc bảng 28 màu.");
                     Assert.IsTrue(seen.Add(tops[i]), $"{Path.GetFileName(file)}: 2 màu trùng nhau ({picture.palette[i].color}).");
                 }
+            }
+        }
+
+        [Test]
+        public void SetTones_DoiTongHienThi_GiuMauKhoi()
+        {
+            ColorBlastPalette.Entry original = ColorBlastPalette.Entries[3];
+            try
+            {
+                ColorBlastPalette.SetTones(3, Color.red, Color.green, Color.blue);
+                Assert.IsTrue(ColorBlastPalette.TryGetBlockTones(original.Block, out ColorBlastPalette.Entry e));
+                Assert.AreEqual(original.Name, e.Name);
+                Assert.AreEqual(Color.red, e.Top);
+                Assert.AreEqual(Color.blue, e.Edge);
+                Assert.AreEqual(Color.red, ColorBlastPalette.ToGeckoPalette(new[] { original.Block })[0]);
+            }
+            finally
+            {
+                ColorBlastPalette.SetTones(3, original.Top, original.Highlight, original.Edge);
             }
         }
     }

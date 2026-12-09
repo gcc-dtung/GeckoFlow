@@ -1,10 +1,10 @@
 using System;
 using DG.Tweening;
-using GeckoGo.Core.Contracts;
-using GeckoGo.Core.Foundation;
+using SnackyGo.Core.Contracts;
+using SnackyGo.Core.Foundation;
 using UnityEngine;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Điều phối chạy lần lượt các <see cref="ILevelIntro"/> (MechanicIntro Order 10 → LevelTutorial Order 20)

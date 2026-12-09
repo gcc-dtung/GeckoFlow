@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using System.Text;
 
-namespace GeckoGo.Core.Foundation
+namespace SnackyGo.Core.Foundation
 {
     /// <summary>
     /// Tách / ghép object JSON cấp ngoài cùng theo key: { "version": 2, "economy": { ... }, ... }.

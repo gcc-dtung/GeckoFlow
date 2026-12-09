@@ -1,10 +1,10 @@
-using GeckoGo.Core.Contracts;
-using GeckoGo.Core.Foundation;
-using GeckoGo.Shared;
+using SnackyGo.Core.Contracts;
+using SnackyGo.Core.Foundation;
+using SnackyGo.Shared;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Popup "QUIT LEVEL": đang chơi mà bấm Home (HUD hoặc Settings → Home) thì hỏi lại trước khi thoát màn.

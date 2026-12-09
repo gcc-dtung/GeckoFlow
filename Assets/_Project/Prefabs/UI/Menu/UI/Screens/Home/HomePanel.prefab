@@ -2201,7 +2201,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &6805291664474660282
 RectTransform:
   m_ObjectHideFlags: 0
@@ -2250,7 +2250,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 398d6ab60a4969d45a88b34a020a466f, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 28dce7cc1db179f41aac5f103a41b9d1, type: 3}
   m_Type: 0
   m_PreserveAspect: 1
   m_FillCenter: 1
@@ -2371,7 +2371,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &615230502442038214
 RectTransform:
   m_ObjectHideFlags: 0
@@ -2791,6 +2791,10 @@ PrefabInstance:
     - target: {fileID: 7151050397926907410, guid: 8af8d408c179d9f479f496b4ef961f68, type: 3}
       propertyPath: m_Name
       value: HomeScene
+      objectReference: {fileID: 0}
+    - target: {fileID: 8214408397579211419, guid: 8af8d408c179d9f479f496b4ef961f68, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

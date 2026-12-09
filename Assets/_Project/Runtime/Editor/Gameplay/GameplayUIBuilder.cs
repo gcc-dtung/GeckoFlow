@@ -1,6 +1,6 @@
 using System;
-using GeckoGo.Core.Foundation;
-using GeckoGo.Shared;
+using SnackyGo.Core.Foundation;
+using SnackyGo.Shared;
 using TMPro;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -8,7 +8,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Công cụ Editor dựng hệ thống UI màn chơi trên scene <c>Main</c> đang mở:
@@ -124,7 +124,7 @@ namespace GeckoGo.Features.Gameplay
         /// khởi tạo các popup prefab PawShika dưới <c>Canvas_Popup/Popups</c> nếu chưa có,
         /// gán đầy đủ tham chiếu qua <see cref="SerializedObject"/> và đánh dấu scene đã thay đổi.
         /// </summary>
-        [MenuItem("Tools/GeckoGo/Gameplay/Build Gameplay UI", priority = 102)]
+        [MenuItem("Tools/SnackyGo/Gameplay/Build Gameplay UI", priority = 102)]
         public static void BuildGameplayUI()
         {
             Scene activeScene = SceneManager.GetActiveScene();
@@ -191,7 +191,7 @@ namespace GeckoGo.Features.Gameplay
         /// Dựng riêng <c>PraisePop</c> dưới <c>Canvas_HUD</c> (không dựng lại HUD hay Toast),
         /// nối vào <see cref="ToastView"/> và <see cref="GameplayUI"/> hiện có rồi lưu scene <c>Main</c>.
         /// </summary>
-        [MenuItem("Tools/GeckoGo/Gameplay/Build Praise Pop", priority = 103)]
+        [MenuItem("Tools/SnackyGo/Gameplay/Build Praise Pop", priority = 103)]
         public static void BuildPraisePopMenu()
         {
             Scene activeScene = SceneManager.GetActiveScene();

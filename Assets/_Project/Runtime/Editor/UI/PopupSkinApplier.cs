@@ -1,13 +1,13 @@
 using System;
 using System.IO;
-using GeckoGo.Game;
+using SnackyGo.Game;
 using TMPro;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace GeckoGo.Shared
+namespace SnackyGo.Shared
 {
     /// <summary>
     /// Công cụ Editor áp giao diện popup ColorBlast (theo mẫu <c>SettingsPopup.prefab</c>) cho các popup prefab
@@ -67,7 +67,7 @@ namespace GeckoGo.Shared
             }
         }
 
-        [MenuItem("Tools/GeckoGo/UI/Apply ColorBlast Popup Skin")]
+        [MenuItem("Tools/SnackyGo/UI/Apply ColorBlast Popup Skin")]
         public static void ApplyAll()
         {
             SkinAssets assets = LoadSkinAssets();

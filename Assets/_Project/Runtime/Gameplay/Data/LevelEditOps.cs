@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Loại đối tượng đang chiếm một ô trên <see cref="BoardData"/>.
@@ -50,6 +50,9 @@ namespace GeckoGo.Features.Gameplay
 
         /// <summary>Kích thước bảng tối đa theo GDD mục 3.3.</summary>
         public const int MaxBoardSize = 9;
+
+        /// <summary>Số cột tối đa: bảng được nới 2 bên (<see cref="BoardWiden"/>) cho kín bề ngang, số hàng vẫn ≤ <see cref="MaxBoardSize"/>.</summary>
+        public const int MaxBoardCols = 12;
 
         /// <summary>
         /// Kiểm tra ô (<paramref name="r"/>, <paramref name="c"/>) trên bảng đang chứa đối tượng loại nào
@@ -524,7 +527,7 @@ namespace GeckoGo.Features.Gameplay
             }
 
             int clampedRows = Math.Max(MinBoardSize, Math.Min(MaxBoardSize, rows));
-            int clampedCols = Math.Max(MinBoardSize, Math.Min(MaxBoardSize, cols));
+            int clampedCols = Math.Max(MinBoardSize, Math.Min(MaxBoardCols, cols));
 
             b.rows = clampedRows;
             b.cols = clampedCols;

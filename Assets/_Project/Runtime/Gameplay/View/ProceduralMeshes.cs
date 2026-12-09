@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Bộ sinh mesh hình học bo tròn thuần C# dùng chung cho cả runtime lẫn Editor (bake asset).

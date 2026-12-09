@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Toán học bố cục màn chơi trên mặt phẳng thế giới XZ (y = 0) cho camera nhìn thẳng từ trên xuống.
@@ -17,50 +17,53 @@ namespace GeckoGo.Features.Gameplay
         /// <summary>Số pixel thiết kế ứng với 1 đơn vị thế giới (1 ô bảng).</summary>
         public const float PxPerUnit = 41f;
 
-        /// <summary>Mép trên vùng HUD (px tính từ đỉnh khung thiết kế).</summary>
+        /// <summary>Mép trên vùng HUD (px tính từ mép trên vùng an toàn).</summary>
         public const float HudTopPx = 0f;
 
-        /// <summary>Mép dưới vùng HUD (px tính từ đỉnh khung thiết kế).</summary>
-        public const float HudBottomPx = 74f;
+        /// <summary>Mép dưới vùng HUD (px ở bề rộng thiết kế: TopBar canvas 12 + 146 trên 1080 → 79). Canvas khớp bề rộng nên giá trị này nhân theo bề rộng nhìn thấy.</summary>
+        public const float HudBottomPx = 79f;
 
         /// <summary>Bề rộng vùng HUD (toàn chiều rộng khung thiết kế).</summary>
         public const float HudWidthPx = DesignWidth;
 
-        /// <summary>Mép trên vùng khung tranh (px tính từ đỉnh khung thiết kế).</summary>
-        public const float PictureTopPx = 100f;
+        /// <summary>Bề rộng phần nội dung (tranh, bảng): gần kín 2 bên, chừa 8 px mỗi bên cho viền.</summary>
+        public const float ContentWidthPx = 524f;
 
-        /// <summary>Mép dưới vùng khung tranh (px tính từ đỉnh khung thiết kế).</summary>
-        public const float PictureBottomPx = 490f;
+        /// <summary>Khoảng giữa đáy HUD và mép trên khung tranh (px).</summary>
+        public const float HudPictureGapPx = 8f;
 
-        /// <summary>Bề rộng khung tranh căn giữa (492 px = 12 đơn vị thế giới).</summary>
-        public const float PictureWidthPx = 390f;
+        /// <summary>Khoảng giữa đáy tranh và mép trên dải khay (cùng khung tranh).</summary>
+        public const float TrayGapPx = 6f;
 
-        /// <summary>Mép trên vùng khay tắc kè (px tính từ đỉnh khung thiết kế).</summary>
-        public const float TrayTopPx = 512f;
+        /// <summary>Chiều cao dải khay ngay dưới tranh.</summary>
+        public const float TrayHeightPx = 62f;
 
-        /// <summary>Mép dưới vùng khay tắc kè (px tính từ đỉnh khung thiết kế).</summary>
-        public const float TrayBottomPx = 566f;
+        /// <summary>Bề rộng dải khay (thụt vào trong khung tranh).</summary>
+        public const float TrayWidthPx = 492f;
 
-        /// <summary>Bề rộng vùng khay căn giữa (492 px = 12 đơn vị thế giới).</summary>
-        public const float TrayWidthPx = 400f;
+        /// <summary>Khoảng giữa đáy khung tranh (gồm khay) và vùng bảng.</summary>
+        public const float TrayBoardGapPx = 18f;
 
-        /// <summary>Mép trên vùng bảng tắc kè (px tính từ đỉnh khung thiết kế).</summary>
-        public const float BoardTopPx = 594f;
+        /// <summary>Khoảng giữa đáy vùng bảng và dải booster.</summary>
+        public const float BoardBoosterGapPx = 18f;
 
-        /// <summary>Mép dưới vùng bảng tắc kè (px tính từ đỉnh khung thiết kế, chừa 16 px đáy).</summary>
-        public const float BoardBottomPx = 890f;
-
-        /// <summary>Bề rộng vùng bảng căn giữa (492 px = 12 đơn vị thế giới).</summary>
-        public const float BoardWidthPx = 492f;
-
-        /// <summary>Mép trên dải booster (px tính từ đỉnh khung thiết kế; cao 0 để giữ tương thích).</summary>
-        public const float BoosterTopPx = 914f;
-
-        /// <summary>Mép dưới dải booster (px tính từ đỉnh khung thiết kế).</summary>
-        public const float BoosterBottomPx = 1000f;
+        /// <summary>Chiều cao dải booster neo đáy (px ở bề rộng thiết kế: BoosterDock canvas 184 trên 1080 → 92), nhân theo bề rộng nhìn thấy như HUD.</summary>
+        public const float BoosterHeightPx = 92f;
 
         /// <summary>Bề rộng dải booster (toàn chiều rộng khung thiết kế).</summary>
         public const float BoosterWidthPx = DesignWidth;
+
+        /// <summary>Cạnh ô bảng tối thiểu (px): thiếu chỗ thì tranh co lại trước, bảng giữ ô ≥ mức này.</summary>
+        public const float MinBoardCellPx = 42f;
+
+        /// <summary>Chiều cao bảng giả định khi chưa biết số hàng / cột.</summary>
+        public const float DefaultBoardHeightPx = 262f;
+
+        /// <summary>Tranh co tới chiều cao này (px) để nhường bảng đủ to; thấp hơn nữa thì bảng mới co (về <see cref="MinBoardCellPx"/>).</summary>
+        public const float PreferredMinPictureHeightPx = 350f;
+
+        /// <summary>Chiều cao tranh tối thiểu tuyệt đối (px) dù bảng rất cao.</summary>
+        public const float MinPictureHeightPx = 160f;
 
         private const float MaxCombinedSafeFraction = 0.9f;
         private const float MinAspect = 0.01f;
@@ -80,10 +83,10 @@ namespace GeckoGo.Features.Gameplay
             /// <summary>Vùng khung tranh pixel (tọa độ thế giới XZ).</summary>
             public Rect Picture;
 
-            /// <summary>Vùng khay 5 ô (tọa độ thế giới XZ).</summary>
+            /// <summary>Dải khay ngay dưới tranh, cùng khung tranh (tọa độ thế giới XZ).</summary>
             public Rect Tray;
 
-            /// <summary>Vùng bảng tắc kè ≤ 9×9 (tọa độ thế giới XZ).</summary>
+            /// <summary>Toàn bộ khoảng giữa khay và booster; bảng căn giữa trong vùng này (tọa độ thế giới XZ).</summary>
             public Rect Board;
 
             /// <summary>Dải nút booster dưới cùng (tọa độ thế giới XZ).</summary>
@@ -91,22 +94,27 @@ namespace GeckoGo.Features.Gameplay
         }
 
         /// <summary>
-        /// Tính kích thước camera orthographic và 5 vùng bố cục trên mặt phẳng XZ.
-        /// Mặc định khớp bề rộng thiết kế 540 px; nếu màn hình rộng hơn tỉ lệ thiết kế (hoặc vùng an toàn
-        /// làm chiều cao khả dụng nhỏ hơn chiều cao thiết kế) thì khớp chiều cao khả dụng để không chồng lấn.
-        /// Nhóm trên (HUD, Tranh, Khay) neo mép trên dưới safe area; nhóm dưới (Bảng, Booster) neo mép dưới trên safe area;
-        /// phần cao dư trên màn hình dài dồn vào vùng Bảng (mép trên giãn lên sát dưới Khay, bảng căn giữa vùng này).
+        /// Tính kích thước camera orthographic và 5 vùng bố cục trên mặt phẳng XZ (GDD 8.1, bố cục SnakyLayout).
+        /// Khớp bề rộng thiết kế 540 px; màn rộng hơn (hoặc safe area làm thấp đi) thì khớp chiều cao.
+        /// Tranh rộng gần kín màn, dải khay nằm ngay dưới tranh; tranh và bảng co giãn cho nhau:
+        /// tranh dẹt thì bảng được đẩy lên, thiếu chỗ thì tranh co trước để ô bảng ≥ <see cref="MinBoardCellPx"/>.
+        /// Vùng bảng là toàn bộ khoảng giữa khay và booster, <see cref="BoardGeometry"/> căn bảng vào giữa vùng đó.
         /// </summary>
         /// <param name="screenAspect">Tỉ lệ màn hình (width / height).</param>
         /// <param name="safeTopFraction">Tỉ lệ chiều cao màn hình bị cắt ở mép trên bởi tai thỏ (0..1).</param>
         /// <param name="safeBottomFraction">Tỉ lệ chiều cao màn hình bị cắt ở mép dưới bởi thanh điều hướng (0..1).</param>
-        /// <returns>Kết quả <see cref="LayoutResult"/> với tọa độ thế giới XZ.</returns>
+        /// <param name="pictureWidth">Số cột pixel tranh (0 = chưa biết, coi như tranh vuông).</param>
+        /// <param name="pictureHeight">Số hàng pixel tranh.</param>
+        /// <param name="boardRows">Số hàng bảng (0 = chưa biết).</param>
+        /// <param name="boardCols">Số cột bảng.</param>
         public static LayoutResult Compute(
             float screenAspect,
             float safeTopFraction = 0f,
             float safeBottomFraction = 0f,
             int pictureWidth = 0,
-            int pictureHeight = 0)
+            int pictureHeight = 0,
+            int boardRows = 0,
+            int boardCols = 0)
         {
             float aspect = screenAspect;
             if (float.IsNaN(aspect) || float.IsInfinity(aspect) || aspect < MinAspect)
@@ -129,49 +137,77 @@ namespace GeckoGo.Features.Gameplay
             float designWidthUnits = DesignWidth / PxPerUnit;
             float designHeightUnits = DesignHeight / PxPerUnit;
 
-            // Khớp bề rộng thiết kế 540 px; nếu chiều cao khả dụng không đủ chứa 1000 px thiết kế thì khớp chiều cao.
             float widthFitVisibleHeight = designWidthUnits / aspect;
             float heightFitVisibleHeight = designHeightUnits / usableHeightFraction;
             float visibleHeight = Mathf.Max(widthFitVisibleHeight, heightFitVisibleHeight);
             float orthoSize = visibleHeight * 0.5f;
 
-            // Mép khả dụng trên (+Z) và dưới (-Z) tính quanh tâm camera (0, 0).
             float usableTopZ = orthoSize - (visibleHeight * topFraction);
             float usableBottomZ = -orthoSize + (visibleHeight * bottomFraction);
+            float usableHeightPx = (usableTopZ - usableBottomZ) * PxPerUnit;
+
+            // Tỉ lệ khung tranh gồm cả hành lang cho rắn (vuông khi chưa biết tranh).
+            float pictureAspect = 1f;
+            if (pictureWidth > 0 && pictureHeight > 0)
+            {
+                float columns = pictureWidth + 2 * PictureModel.SideCorridorWidth;
+                float rows = pictureHeight + PictureModel.BottomCorridorRows - PictureModel.TopCorridorRow;
+                pictureAspect = columns / rows;
+            }
+
+            // HUD / booster là UI canvas khớp bề rộng: trên màn rộng hơn thiết kế chúng cao hơn tính theo px thiết kế.
+            float uiScale = Mathf.Max(1f, visibleHeight * aspect * PxPerUnit / DesignWidth);
+            float hudBottomPx = HudBottomPx * uiScale;
+            float pictureTopPx = hudBottomPx + HudPictureGapPx;
+            float boosterTopPx = usableHeightPx - (BoosterHeightPx * uiScale);
+            float flexPx = boosterTopPx - BoardBoosterGapPx - TrayBoardGapPx - TrayHeightPx - TrayGapPx - pictureTopPx;
+            float pictureHeightPx = ComputePictureHeightPx(flexPx, ContentWidthPx / pictureAspect, boardRows, boardCols);
+            float pictureWidthPx = Mathf.Min(ContentWidthPx, pictureHeightPx * pictureAspect);
+
+            float pictureBottomPx = pictureTopPx + pictureHeightPx;
+            float trayTopPx = pictureBottomPx + TrayGapPx;
+            float trayBottomPx = trayTopPx + TrayHeightPx;
+            float boardTopPx = trayBottomPx + TrayBoardGapPx;
+            float boardBottomPx = Mathf.Max(boardTopPx + 1f, boosterTopPx - BoardBoosterGapPx);
 
             LayoutResult result;
             result.OrthoSize = orthoSize;
-
-            // Nhóm trên neo sát usableTopZ.
-            result.Hud = MakeTopAnchoredRect(HudWidthPx, HudTopPx, HudBottomPx, usableTopZ);
-            result.Picture = MakeTopAnchoredRect(PictureWidthPx, PictureTopPx, PictureBottomPx, usableTopZ);
-            result.Tray = MakeTopAnchoredRect(TrayWidthPx, TrayTopPx, TrayBottomPx, usableTopZ);
-
-            if (pictureWidth > 0 && pictureHeight > 0)
-            {
-                // Khung ôm tranh và các hành lang cho tắc kè, không để khoảng trống lớn
-                // khi level dùng tranh chữ nhật thay cho tranh vuông.
-                float columns = pictureWidth + 2 * PictureModel.SideCorridorWidth;
-                float rows = pictureHeight + PictureModel.BottomCorridorRows - PictureModel.TopCorridorRow;
-                float pixelPx = Mathf.Min(PictureWidthPx / columns, (PictureBottomPx - PictureTopPx) / rows);
-                float heightPx = rows * pixelPx;
-                result.Picture = MakeTopAnchoredRect(columns * pixelPx, PictureTopPx, PictureTopPx + heightPx, usableTopZ);
-                result.Tray.position += Vector2.up * ((PictureBottomPx - PictureTopPx - heightPx) / PxPerUnit);
-            }
-
-            // Nhóm dưới neo sát usableBottomZ.
-            result.Board = MakeBottomAnchoredRect(BoardWidthPx, BoardTopPx, BoardBottomPx, usableBottomZ);
-            result.Booster = MakeBottomAnchoredRect(BoosterWidthPx, BoosterTopPx, BoosterBottomPx, usableBottomZ);
-
-            // Màn hình dài hơn khung thiết kế: giãn mép trên vùng bảng lên sát dưới khay (cách BoardTopPx - TrayBottomPx)
-            // để BoardGeometry căn bảng vào giữa phần còn lại, không để khoảng trống lớn giữa khay và bảng (ảnh tham chiếu 3).
-            float boardTopZ = result.Tray.yMin - ((BoardTopPx - TrayBottomPx) / PxPerUnit);
-            if (boardTopZ > result.Board.yMax)
-            {
-                result.Board = Rect.MinMaxRect(result.Board.xMin, result.Board.yMin, result.Board.xMax, boardTopZ);
-            }
-
+            result.Hud = MakeRect(HudWidthPx, HudTopPx, hudBottomPx, usableTopZ);
+            result.Picture = MakeRect(pictureWidthPx, pictureTopPx, pictureBottomPx, usableTopZ);
+            result.Tray = MakeRect(TrayWidthPx, trayTopPx, trayBottomPx, usableTopZ);
+            result.Board = MakeRect(ContentWidthPx, boardTopPx, boardBottomPx, usableTopZ);
+            result.Booster = MakeRect(BoosterWidthPx, boosterTopPx, usableHeightPx, usableTopZ);
             return result;
+        }
+
+        /// <summary>
+        /// Chia phần co giãn giữa tranh và bảng: bảng lấy cỡ ô đầy bề rộng (≤ <see cref="BoardGeometry.MaxCellSize"/>) trước,
+        /// tranh nhận phần còn lại; tranh co tới <see cref="PreferredMinPictureHeightPx"/> rồi bảng mới co về ô tối thiểu.
+        /// </summary>
+        public static float ComputePictureHeightPx(float flexPx, float naturalPictureHeightPx, int boardRows, int boardCols)
+        {
+            float besideIdealBoard = flexPx - BoardHeightPx(boardRows, boardCols, BoardGeometry.MaxCellSize * PxPerUnit);
+            float besideMinBoard = flexPx - MinBoardHeightPx(boardRows, boardCols);
+            float height = Mathf.Max(besideIdealBoard, Mathf.Min(PreferredMinPictureHeightPx, besideMinBoard));
+            return Mathf.Min(naturalPictureHeightPx, Mathf.Max(MinPictureHeightPx, height));
+        }
+
+        /// <summary>Chiều cao tối thiểu (px) vùng bảng cần để ô bảng không nhỏ hơn <see cref="MinBoardCellPx"/> (hoặc cỡ ô vừa bề rộng nếu bảng rất rộng).</summary>
+        public static float MinBoardHeightPx(int boardRows, int boardCols)
+        {
+            return BoardHeightPx(boardRows, boardCols, MinBoardCellPx);
+        }
+
+        private static float BoardHeightPx(int boardRows, int boardCols, float maxCellPx)
+        {
+            if (boardRows <= 0 || boardCols <= 0)
+            {
+                return DefaultBoardHeightPx;
+            }
+
+            float marginPx = BoardGeometry.DefaultMargin * PxPerUnit;
+            float cellByWidth = (ContentWidthPx - (marginPx * 2f)) / boardCols;
+            return (boardRows * Mathf.Min(cellByWidth, maxCellPx)) + (marginPx * 2f);
         }
 
         /// <summary>
@@ -179,22 +215,11 @@ namespace GeckoGo.Features.Gameplay
         /// </summary>
         public static Vector3 ToWorld(Vector2 xz) => new Vector3(xz.x, 0f, xz.y);
 
-        private static Rect MakeTopAnchoredRect(float widthPx, float topPx, float bottomPx, float anchorTopZ)
+        private static Rect MakeRect(float widthPx, float topPx, float bottomPx, float anchorTopZ)
         {
             float width = widthPx / PxPerUnit;
             float height = (bottomPx - topPx) / PxPerUnit;
-            float minX = -width * 0.5f;
-            float minZ = anchorTopZ - (bottomPx / PxPerUnit);
-            return new Rect(minX, minZ, width, height);
-        }
-
-        private static Rect MakeBottomAnchoredRect(float widthPx, float topPx, float bottomPx, float anchorBottomZ)
-        {
-            float width = widthPx / PxPerUnit;
-            float height = (bottomPx - topPx) / PxPerUnit;
-            float minX = -width * 0.5f;
-            float minZ = anchorBottomZ + ((DesignHeight - bottomPx) / PxPerUnit);
-            return new Rect(minX, minZ, width, height);
+            return new Rect(-width * 0.5f, anchorTopZ - (bottomPx / PxPerUnit), width, height);
         }
     }
 }

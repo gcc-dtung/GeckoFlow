@@ -1,6 +1,6 @@
 using System;
 
-namespace GeckoGo.Core.Foundation
+namespace SnackyGo.Core.Foundation
 {
     /// <summary>Section "clock" của save v2 (TrustedClockService).</summary>
     [Serializable]

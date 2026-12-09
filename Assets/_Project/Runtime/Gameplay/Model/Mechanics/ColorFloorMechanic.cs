@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>Trạng thái chỉ đọc của một ô sàn màu trên bảng.</summary>
     public readonly struct ColorFloorState

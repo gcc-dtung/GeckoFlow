@@ -3,7 +3,7 @@
 // cho tắc kè dính nối đuôi nhiều đoạn, màu đốm suy ra từ màu da (tối hơn ở viền, sáng hơn ở giữa).
 // Ánh sáng kiểu toon mềm như shader gốc (_StepPosition): phần khuất tối đậm màu, không ngả xám.
 // Không có texture (chân, mũi tên) thì chỉ tô màu da.
-Shader "GeckoGo/GeckoSkin"
+Shader "SnackyGo/GeckoSkin"
 {
     Properties
     {
@@ -12,6 +12,7 @@ Shader "GeckoGo/GeckoSkin"
         [Toggle] _UseVertexColor ("Use Vertex Color", Float) = 0
         [HideInInspector] _MysteryAmount ("Mystery Cover", Range(0, 1)) = 0
         [HideInInspector] _MysteryCellSize ("Mystery Cell Size", Float) = 1
+        [NoScaleOffset] _MysteryTex ("Mystery Question Mark", 2D) = "black" {}
         [HideInInspector] _NestedColor ("Nested Color", Color) = (0, 0, 0, 0)
         [HideInInspector] _NestedColor2 ("Nested Color 2", Color) = (0, 0, 0, 0)
         [HideInInspector] _Reveal ("Reveal", Range(0, 1)) = 1
@@ -24,8 +25,12 @@ Shader "GeckoGo/GeckoSkin"
         [HideInInspector] _ShadowTint ("Shadow Tint", Color) = (0, 0, 0, 0)
         [HideInInspector] _HighlightTint ("Highlight Tint", Color) = (0, 0, 0, 0)
         _ShadowSaturate ("Shadow Saturate", Range(1, 3)) = 1.24
+        _WhiteCap ("White Snake Brightness", Range(0.5, 1)) = 0.72
+        _ColorSaturation ("Color Saturation (sRGB)", Range(0.5, 1.2)) = 0.87
         _EdgeDarken ("Edge Darken", Range(0, 1)) = 0.07
         _TopHighlight ("Top Highlight", Range(0, 1)) = 0.17
+        [HideInInspector] _SelectOutline ("Select Outline Width", Float) = 0
+        _SelectOutlineColor ("Select Outline Color", Color) = (1, 1, 1, 1)
     }
 
     SubShader
@@ -34,8 +39,45 @@ Shader "GeckoGo/GeckoSkin"
         {
             "RenderType" = "Opaque"
             "RenderPipeline" = "UniversalPipeline"
-            "Queue" = "Geometry"
+            "Queue" = "Geometry+1"
         }
+
+        // Khai báo dùng chung cho mọi pass (CBUFFER giống nhau để tương thích SRP Batcher).
+        HLSLINCLUDE
+        #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+        #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+        #include "GeckoToonLighting.hlsl"
+        #include "GeckoMystery.hlsl"
+
+        TEXTURE2D(_BaseMap);
+        SAMPLER(sampler_BaseMap);
+
+        CBUFFER_START(UnityPerMaterial)
+            float4 _BaseMap_ST;
+            half4 _BaseColor;
+            half _UseVertexColor;
+            half _MysteryAmount;
+            float _MysteryCellSize;
+            half4 _NestedColor;
+            half4 _NestedColor2;
+            half _Reveal;
+            half _SpotDark;
+            half _SpotLight;
+            half _BellyDarken;
+            half _StepPosition;
+            half _StepSoftness;
+            half _ShadowDarken;
+            half4 _ShadowTint;
+            half4 _HighlightTint;
+            half _ShadowSaturate;
+            half _ColorSaturation;
+            half _WhiteCap;
+            half _EdgeDarken;
+            half _TopHighlight;
+            half _SelectOutline;
+            half4 _SelectOutlineColor;
+        CBUFFER_END
+        ENDHLSL
 
         Pass
         {
@@ -44,41 +86,13 @@ Shader "GeckoGo/GeckoSkin"
 
             Cull Back
             ZWrite On
+            // Đánh dấu bit 128 vùng thân / đầu để pass viền không vẽ đè vào trong (chỉ viền hình bóng ngoài).
+            Stencil { Ref 128 WriteMask 128 Comp Always Pass Replace }
 
             HLSLPROGRAM
             #pragma vertex Vert
             #pragma fragment Frag
             #pragma multi_compile_instancing
-
-            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
-            #include "GeckoToonLighting.hlsl"
-            #include "GeckoMystery.hlsl"
-
-            TEXTURE2D(_BaseMap);
-            SAMPLER(sampler_BaseMap);
-
-            CBUFFER_START(UnityPerMaterial)
-                float4 _BaseMap_ST;
-                half4 _BaseColor;
-                half _UseVertexColor;
-                half _MysteryAmount;
-                float _MysteryCellSize;
-                half4 _NestedColor;
-                half4 _NestedColor2;
-                half _Reveal;
-                half _SpotDark;
-                half _SpotLight;
-                half _BellyDarken;
-                half _StepPosition;
-                half _StepSoftness;
-                half _ShadowDarken;
-                half4 _ShadowTint;
-                half4 _HighlightTint;
-                half _ShadowSaturate;
-                half _EdgeDarken;
-                half _TopHighlight;
-            CBUFFER_END
 
             struct Attributes
             {
@@ -162,6 +176,7 @@ Shader "GeckoGo/GeckoSkin"
                 float aa2 = max(fwidth(strip2), 0.018);
                 half dorsal2 = (1.0 - smoothstep(0.56 - aa2, 0.56 + aa2, strip2)) * _NestedColor2.a * _NestedColor.a;
                 baseCol = lerp(baseCol, _NestedColor2.rgb, dorsal2);
+                baseCol = SnackyNearWhite(baseCol, _WhiteCap);
                 float lateral = sin((input.across - 0.25) * 6.283185);
                 float revealEdge = input.arc.x - (1.0 - _Reveal) - lateral * lateral * 0.055;
                 if (_Reveal < 0.999h)
@@ -178,15 +193,34 @@ Shader "GeckoGo/GeckoSkin"
 
                 half3 albedo = lerp(baseCol, spotCol, spotMask);
                 albedo = lerp(albedo, baseCol * (1.0h - _BellyDarken), belly);
-                albedo = lerp(albedo, GeckoMysteryCover(input.positionWS, _MysteryCellSize), _MysteryAmount);
+                albedo = lerp(albedo, GeckoMysteryCoverBody(input.across, input.arc.y), _MysteryAmount);
 
                 half3 col = GeckoToonShade(albedo, normalize(input.normalWS), input.positionWS,
                     _StepPosition, _StepSoftness, _ShadowDarken, _ShadowSaturate, _EdgeDarken, _TopHighlight, _ShadowTint, _HighlightTint);
+                col = SnackyMuteColor(col, _ColorSaturation);
                 col += dorsal * 0.08h * (1.0h - saturate(strip / 0.56h));
                 if (_Reveal < 0.999h)
                     col += half3(0.22h, 0.21h, 0.12h) * (1.0h - smoothstep(0.0h, 0.055h, revealEdge));
                 return half4(col, 1.0h);
             }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "SelectOutline"
+            Tags { "LightMode" = "SRPDefaultUnlit" }
+
+            Cull Front
+            // Không ghi depth: phần tắc kè vẽ sau vẫn phủ lên viền thừa của phần vẽ trước; queue Geometry+1 để sàn vẽ trước.
+            ZWrite Off
+            Stencil { Ref 128 ReadMask 128 Comp NotEqual }
+
+            HLSLPROGRAM
+            #pragma vertex OutlineVert
+            #pragma fragment OutlineFrag
+            #pragma multi_compile_instancing
+            #include "GeckoSelectOutline.hlsl"
             ENDHLSL
         }
     }

@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>Mô phỏng tắc kè từ khay đi ăn pixel và về theo tuyến đã giữ chỗ.</summary>
     public sealed class WormSim

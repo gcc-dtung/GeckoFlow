@@ -5,7 +5,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Giao diện bảng hướng dẫn tutorial trên <c>Canvas_HUD</c>:
@@ -42,6 +42,7 @@ namespace GeckoGo.Features.Gameplay
         private Tween _dimTween;
         private bool _visible;
         private bool _dimShown;
+        private bool _defaultDimRaycast = true;
 
         /// <summary>Nút "Bỏ qua" góc trên phải (tùy chọn, có thể null).</summary>
         public Button SkipButton => skipButton;
@@ -60,6 +61,7 @@ namespace GeckoGo.Features.Gameplay
             EnsureDimMaterial();
             if (dim != null)
             {
+                _defaultDimRaycast = dim.raycastTarget;
                 dim.gameObject.SetActive(false);
             }
 
@@ -222,11 +224,25 @@ namespace GeckoGo.Features.Gameplay
             }
         }
 
+        /// <summary>Tạm bật / tắt chặn raycast của lớp nền tối (tắt khi tutorial cần bấm vào nút HUD nằm dưới lớp tối).</summary>
+        public void SetDimRaycast(bool blocksRaycasts)
+        {
+            if (dim != null)
+            {
+                dim.raycastTarget = blocksRaycasts;
+            }
+        }
+
         /// <summary>Làm mờ dần lớp nền tối về 0 trong 0,2 s rồi tắt object nền tối.</summary>
         public void HideDim()
         {
             _dimShown = false;
             KillDimTween();
+
+            if (dim != null)
+            {
+                dim.raycastTarget = _defaultDimRaycast;
+            }
 
             if (dim == null || !dim.gameObject.activeSelf)
             {
@@ -285,6 +301,7 @@ namespace GeckoGo.Features.Gameplay
             _dimShown = false;
             if (dim != null)
             {
+                dim.raycastTarget = _defaultDimRaycast;
                 dim.gameObject.SetActive(false);
             }
 

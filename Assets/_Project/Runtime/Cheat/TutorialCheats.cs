@@ -1,8 +1,8 @@
 #if !DISABLE_CHEATS
-using GeckoGo.Core.Foundation;
-using GeckoGo.Features.Gameplay;
+using SnackyGo.Core.Foundation;
+using SnackyGo.Features.Gameplay;
 
-namespace GeckoGo.Game
+namespace SnackyGo.Game
 {
     /// <summary>
     /// Mục cheat cho tutorial và popup giới thiệu cơ chế (đặt trong tab "Màn chơi"):

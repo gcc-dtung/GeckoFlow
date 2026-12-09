@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Vết đuôi của 1 tắc kè trên tranh, dùng để vẽ thêm "đốt ảo" sau đuôi khi thân thật còn ngắn

@@ -1,11 +1,11 @@
-using GeckoGo.Shared;
+using SnackyGo.Shared;
 using TMPro;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     public static class DataGameThemeBuilder
     {
@@ -13,7 +13,7 @@ namespace GeckoGo.Features.Gameplay
         private const string Mats="Assets/_Project/Source/Effect/Materials/";
         private static Color Hex(string hex) { ColorUtility.TryParseHtmlString(hex,out var color); return color; }
 
-        [MenuItem("Tools/GeckoGo/Gameplay/Apply DataGame Indigo UI")]
+        [MenuItem("Tools/SnackyGo/Gameplay/Apply DataGame Indigo UI")]
         public static void Apply()
         {
             Import("BackgroundPattern",Vector4.zero);
@@ -33,19 +33,17 @@ namespace GeckoGo.Features.Gameplay
             var board=Object.FindObjectOfType<BoardView>(true);
             var so=new SerializedObject(board);
             SetColor(so,"tileColor","#3B354B");SetColor(so,"tileColorAlt","#3E384F");
-            SetColor(so,"floorLineColor","#282234");SetColor(so,"dragHighlightColor","#766091");
+            SetColor(so,"floorLineColor","#282234");
             SetMaterial(so,"wallTemplate",border);SetMaterial(so,"pictureWallTemplate",border);
             SetMaterial(so,"plinthMeshFilter",border);SetMaterial(so,"borderTemplate",border);
             so.ApplyModifiedPropertiesWithoutUndo();
             var pictureSo=new SerializedObject(Object.FindObjectOfType<PictureView>(true));
-            pictureSo.FindProperty("pixelMesh").objectReferenceValue=AssetDatabase.LoadAssetAtPath<Mesh>("Assets/_Project/Source/Art/InGame/Meshes/DataGame/PixelBlockSource.asset");
+            pictureSo.FindProperty("pixelMesh").objectReferenceValue=AssetDatabase.LoadAssetAtPath<Mesh>("Assets/_Project/Source/Art/InGame/Meshes/DataGame/PixelBlockLite.asset");
             pictureSo.FindProperty("seamlessPixels").boolValue=true;
             pictureSo.ApplyModifiedPropertiesWithoutUndo();
             SetMaterial(pictureSo,"frameMeshFilter",border);SetMaterial(pictureSo,"backPlateMeshFilter",picturePanel);
             ApplyPictureStyle(Object.FindObjectOfType<PictureView>(true));
             var traySo=new SerializedObject(Object.FindObjectOfType<TrayView>(true));
-            traySo.FindProperty("panelMaterial").objectReferenceValue=panel;
-            traySo.FindProperty("frameMaterial").objectReferenceValue=border;
             var slotSo=new SerializedObject(traySo.FindProperty("slotTemplate").objectReferenceValue);
             SetColor(slotSo,"emptyBaseColor","#3D324F");SetColor(slotSo,"lockedBaseColor","#2B243D");SetColor(slotSo,"occupiedBaseColor","#51416C");
             slotSo.ApplyModifiedPropertiesWithoutUndo();traySo.ApplyModifiedPropertiesWithoutUndo();
@@ -57,7 +55,7 @@ namespace GeckoGo.Features.Gameplay
 
         public static void ApplyPictureStyle(PictureView picture)
         {
-            var blockMesh = AssetDatabase.LoadAssetAtPath<Mesh>("Assets/_Project/Source/Art/InGame/Meshes/DataGame/PixelBlockSource.asset");
+            var blockMesh = AssetDatabase.LoadAssetAtPath<Mesh>("Assets/_Project/Source/Art/InGame/Meshes/DataGame/PixelBlockLite.asset");
 
             var so = new SerializedObject(picture);
             if (blockMesh != null) so.FindProperty("pixelMesh").objectReferenceValue = blockMesh;
@@ -78,10 +76,10 @@ namespace GeckoGo.Features.Gameplay
             SetMaterial(so, "frameMeshFilter", frame);
 
             var backing = AssetDatabase.LoadAssetAtPath<Material>(Mats + "M_PictureGalleryBacking.mat");
-            var backingShader = Shader.Find("GeckoGo/PictureBacking");
+            var backingShader = Shader.Find("SnackyGo/PictureBacking");
             if (backing == null)
             {
-                backing = new Material(backingShader != null ? backingShader : Shader.Find("GeckoGo/SoftToy")) { name = "M_PictureGalleryBacking" };
+                backing = new Material(backingShader != null ? backingShader : Shader.Find("SnackyGo/SoftToy")) { name = "M_PictureGalleryBacking" };
                 AssetDatabase.CreateAsset(backing, Mats + "M_PictureGalleryBacking.mat");
             }
             else if (backingShader != null)
@@ -99,7 +97,7 @@ namespace GeckoGo.Features.Gameplay
             so.ApplyModifiedPropertiesWithoutUndo();
 
             var pixel = AssetDatabase.LoadAssetAtPath<Material>(Mats + "M_PicturePixel.mat");
-            var pixelShader = Shader.Find("GeckoGo/PicturePixel");
+            var pixelShader = Shader.Find("SnackyGo/PicturePixel");
             if (pixel != null)
             {
                 if (pixelShader != null) pixel.shader = pixelShader;

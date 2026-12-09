@@ -1,7 +1,7 @@
 // Shader kiểu đồ chơi nhựa bóng nhẹ cho mobile trên URP 14 (unlit tự tính chiếu sáng).
 // Hỗ trợ màu đỉnh (tùy chọn qua _UseVertexColor), Half-Lambert wrap diffuse có nhuộm bóng,
 // specular Blinn-Phong đúng với cả camera orthographic và viền rim nhẹ.
-Shader "GeckoGo/SoftToy"
+Shader "SnackyGo/SoftToy"
 {
     Properties
     {
@@ -132,7 +132,9 @@ Shader "GeckoGo/SoftToy"
                     half stripeEdge = (half)(smoothstep(0.13, 0.18, stripeDist) * (1.0 - smoothstep(0.18, 0.25, stripeDist)));
 
                     // Vệt cùng tông màu vòng, chỉ sáng hơn (video: V nền ~215, vệt ~250), không trắng hẳn.
-                    half3 stripeColor = saturate(albedo.rgb * 1.3h + 0.1h);
+                    // Màu rất sáng (trắng, băng) làm sáng thêm không thấy gì → vệt tối hơn nền thay vì sáng hơn.
+                    half minChannel = min(albedo.r, min(albedo.g, albedo.b));
+                    half3 stripeColor = lerp(saturate(albedo.rgb * 1.3h + 0.1h), albedo.rgb * 0.72h, (half)smoothstep(0.55, 0.75, minChannel));
                     albedo.rgb = lerp(albedo.rgb, stripeColor, stripe * _RingBands);
                     albedo.rgb *= 1.0h - 0.08h * stripeEdge * _RingBands;
                 }

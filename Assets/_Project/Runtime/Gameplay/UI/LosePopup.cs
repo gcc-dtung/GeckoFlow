@@ -1,12 +1,12 @@
 using System;
-using GeckoGo.Core.Contracts;
-using GeckoGo.Core.Foundation;
-using GeckoGo.Shared;
+using SnackyGo.Core.Contracts;
+using SnackyGo.Core.Foundation;
+using SnackyGo.Shared;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Popup thua màn (thay <c>NoMovesPopup</c>): dùng khi hết đường đi hoặc khi từ chối hồi sinh ở <see cref="TrayFullPopup"/>.

@@ -4,7 +4,7 @@ using UnityEditor;
 using UnityEditor.Build;
 using UnityEngine;
 
-namespace GeckoGo.Game
+namespace SnackyGo.Game
 {
     /// <summary>
     /// Bật / tắt define DISABLE_CHEATS cho Android, iOS và Standalone.
@@ -13,8 +13,8 @@ namespace GeckoGo.Game
     public static class CheatDefines
     {
         private const string Define = "DISABLE_CHEATS";
-        private const string EnableMenu = "Tools/GeckoGo/Cheats/Enable Cheats";
-        private const string DisableMenu = "Tools/GeckoGo/Cheats/Disable Cheats (release)";
+        private const string EnableMenu = "Tools/SnackyGo/Cheats/Enable Cheats";
+        private const string DisableMenu = "Tools/SnackyGo/Cheats/Disable Cheats (release)";
 
         private static readonly NamedBuildTarget[] Targets =
         {

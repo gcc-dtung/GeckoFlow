@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Bộ xử lý ăn pixel tức thời trên khay cho chế độ solver (GDD mục 6.3, tham khảo <c>resolveTray</c> trong <c>30-gen.js</c>).

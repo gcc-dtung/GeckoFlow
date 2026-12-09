@@ -1,7 +1,7 @@
 using TMPro;
 using UnityEngine;
 
-namespace GeckoGo.Shared
+namespace SnackyGo.Shared
 {
     /// <summary>
     /// Chữ hiện lần lượt từng ký tự: mỗi chữ bắt đầu to (startScale), xoay lệch, trong suốt, rồi thu về đúng cỡ (OutBack nảy nhẹ),

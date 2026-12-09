@@ -1,16 +1,16 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
-using GeckoGo.Core.Contracts;
+using SnackyGo.Core.Contracts;
 
-namespace GeckoGo.Core.Foundation
+namespace SnackyGo.Core.Foundation
 {
     /// <summary>
     /// Bảng âm thanh: mỗi SoundId -> 1 hoặc nhiều clip (phát ngẫu nhiên), âm lượng, khoảng cao độ ngẫu nhiên,
     /// khoảng cách tối thiểu giữa 2 lần phát (chống dồn tiếng). Thêm nhạc nền.
-    /// Tạo / điền sẵn bằng Inspector (Create → GeckoGo → Config → Audio Database); chỉnh tiếp trong Inspector.
+    /// Tạo / điền sẵn bằng Inspector (Create → SnackyGo → Config → Audio Database); chỉnh tiếp trong Inspector.
     /// </summary>
-    [CreateAssetMenu(fileName = "AudioDatabase", menuName = "GeckoGo/Config/Audio Database")]
+    [CreateAssetMenu(fileName = "AudioDatabase", menuName = "SnackyGo/Config/Audio Database")]
     public class AudioDatabase : ScriptableObject
     {
         [Serializable]

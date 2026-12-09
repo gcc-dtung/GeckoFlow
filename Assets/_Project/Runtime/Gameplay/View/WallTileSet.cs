@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Bộ dữ liệu mesh tường và bảng tra cứu 256 mask hàng xóm → (mesh, số góc xoay 90° CW)

@@ -1,8 +1,8 @@
 using UnityEngine;
 using UnityEngine.UI;
-using GeckoGo.Core.Contracts;
+using SnackyGo.Core.Contracts;
 
-namespace GeckoGo.Shared
+namespace SnackyGo.Shared
 {
     /// <summary>Nút bánh răng (HUD trong ván, thanh trên Main Menu): bấm -> mở popup cài đặt (IMenuPopups).</summary>
     [RequireComponent(typeof(Button))]

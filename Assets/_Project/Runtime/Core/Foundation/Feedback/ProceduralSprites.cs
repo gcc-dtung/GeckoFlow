@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace GeckoGo.Core.Foundation
+namespace SnackyGo.Core.Foundation
 {
     /// <summary>
     /// Sprite vẽ bằng code cho hiệu ứng game feel (không cần thêm ảnh vào project): chấm tròn mềm (hạt bụi),

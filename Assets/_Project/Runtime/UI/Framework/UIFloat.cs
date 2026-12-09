@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace GeckoGo.Shared
+namespace SnackyGo.Shared
 {
     /// <summary>
     /// Trôi nhẹ quanh vị trí gốc theo hình sin, lặp mãi (mây, nhân vật trang trí ở Home).

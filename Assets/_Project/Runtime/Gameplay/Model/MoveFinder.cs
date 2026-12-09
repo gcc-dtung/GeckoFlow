@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Bộ tìm kiếm nước đi vào lỗ cho các tắc kè trên <see cref="BoardModel"/> bằng BFS trên không gian trạng thái thân

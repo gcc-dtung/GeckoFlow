@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 
-namespace GeckoGo.Features.Gameplay
+namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Kiểm tra tính hợp lệ của dữ liệu màn chơi và bức tranh: bất biến màu (GDD mục 2.2)
@@ -203,11 +203,11 @@ namespace GeckoGo.Features.Gameplay
 
             BoardData board = level.board;
             if (board.rows < MinBoardSize || board.rows > MaxBoardSize ||
-                board.cols < MinBoardSize || board.cols > MaxBoardSize)
+                board.cols < MinBoardSize || board.cols > LevelEditOps.MaxBoardCols)
             {
                 AddError(
                     errors,
-                    $"Kích thước bảng {board.rows}x{board.cols} không hợp lệ (rows và cols phải từ {MinBoardSize} đến {MaxBoardSize}).");
+                    $"Kích thước bảng {board.rows}x{board.cols} không hợp lệ (rows {MinBoardSize}–{MaxBoardSize}, cols {MinBoardSize}–{LevelEditOps.MaxBoardCols}).");
                 ok = false;
             }
 
@@ -718,7 +718,7 @@ namespace GeckoGo.Features.Gameplay
             {
                 AddError(
                     errors,
-                    $"Kích thước tranh {picture.width}x{picture.height} không hợp lệ (mỗi chiều từ {PictureData.MinDimension} đến {PictureData.MaxDimension}; hỗ trợ tranh cũ 21x14).");
+                    $"Kích thước tranh {picture.width}x{picture.height} không hợp lệ (rộng {PictureData.MinDimension}–{PictureData.MaxWidth}, cao {PictureData.MinDimension}–{PictureData.MaxDimension}; hỗ trợ tranh cũ 21x14).");
                 ok = false;
             }
 

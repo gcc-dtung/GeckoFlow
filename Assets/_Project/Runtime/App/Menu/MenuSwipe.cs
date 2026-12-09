@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.EventSystems;
 
-namespace GeckoGo.Game
+namespace SnackyGo.Game
 {
     /// <summary>
     /// Đặt trên Panels (cha của các panel Main Menu): vuốt ngang để chuyển tab qua <see cref="MainMenuNavigator"/>.
