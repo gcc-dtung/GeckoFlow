@@ -87,9 +87,24 @@ namespace SnackyGo.Features.Gameplay
             Entries[index] = Entries[index].WithTones(top, highlight, edge);
         }
 
-        // Theme sáng: mặt trên = màu khối hiển thị trong ảnh mẫu ColonyNew (đo từ ảnh: đỏ, xanh ngọc, đen tím, vàng, xanh lá, trắng, nâu);
-        // màu còn lại lấy _BaseColor material khối Color_N của ColonyNew. Gray, DarkGray, Ice giữ tông gốc.
-        private static readonly System.Collections.Generic.Dictionary<string, string> LightTops =
+        // Theme sáng: tông theo bộ màu chuẩn HoleOut (PaletteSO.Standard: Body / Highlight / Edge), làm dịu như
+        // VisualsBuilder.Soften (bão hòa × 0,94, sáng × 0,98). Hầu hết trùng tông gốc; Blue, DarkBlue, Turquoise lấy của HoleOut.
+        private static readonly System.Collections.Generic.Dictionary<string, string[]> LightTones =
+            new System.Collections.Generic.Dictionary<string, string[]>
+            {
+                { "Blue", new[] { "#2E9BEF", "#6FBDF5", "#1F7FCC" } },
+                { "DarkBlue", new[] { "#3550DB", "#6C82EC", "#263CB4" } },
+                { "Turquoise", new[] { "#1FC7B4", "#74E0D2", "#129C90" } },
+            };
+
+        private static Color Soften(Color c)
+        {
+            Color.RGBToHSV(c, out float h, out float s, out float v);
+            return Color.HSVToRGB(h, s * 0.94f, v * 0.98f);
+        }
+
+        // Bảng theme sáng cũ (trước T-097): mặt trên đo từ ảnh mẫu ColonyNew; giữ để so qua công tắc HoleOutColors.
+        private static readonly System.Collections.Generic.Dictionary<string, string> OldLightTops =
             new System.Collections.Generic.Dictionary<string, string>
             {
                 { "Blue", "#45A3F8" }, { "DarkBlue", "#4B47C8" }, { "Black", "#5A4E66" }, { "Green", "#5AD266" },
@@ -103,6 +118,13 @@ namespace SnackyGo.Features.Gameplay
 
         private static Entry[] _defaultEntries;
         private static bool _appliedLight;
+        private static bool _appliedHoleOut = true;
+
+        /// <summary>
+        /// true = màu đậm kiểu HoleOut (mặc định), false = màu cũ trước T-097. Công tắc "Màu đậm" trong popup cài đặt (SettingsSave.vividColors, GameplayTheme đặt); áp từ lần nạp màn tới.
+        /// GeckoSkin đọc cờ này để đặt độ bão hòa / đốm sáng của rắn.
+        /// </summary>
+        public static bool HoleOutColors { get; set; } = true;
 
         /// <summary>Theme muốn dùng ở lần nạp màn tới (GameplayTheme đặt); áp thật ở <see cref="ApplyPendingTones"/>.</summary>
         public static bool PendingLight { get; set; }
@@ -113,7 +135,7 @@ namespace SnackyGo.Features.Gameplay
         /// </summary>
         public static void ApplyPendingTones()
         {
-            if (PendingLight == _appliedLight)
+            if (PendingLight == _appliedLight && HoleOutColors == _appliedHoleOut)
             {
                 return;
             }
@@ -126,13 +148,25 @@ namespace SnackyGo.Features.Gameplay
             for (int i = 0; i < Entries.Length; i++)
             {
                 Entry d = _defaultEntries[i];
-                if (PendingLight && LightTops.TryGetValue(d.Name, out string hex))
+                if (PendingLight && !HoleOutColors)
                 {
-                    Color top = PaletteColors.ParseHex(hex);
-                    // Mặt bên như ảnh mẫu (#EA365A → #C61E42): tối hơn và đậm hơn, không chỉ nhân đều.
-                    Color.RGBToHSV(top, out float h, out float sat, out float val);
-                    Color edge = Color.HSVToRGB(h, Mathf.Clamp01(sat * 1.1f), val * 0.88f);
-                    Entries[i] = d.WithTones(top, Color.Lerp(top, Color.white, 0.18f), edge);
+                    if (OldLightTops.TryGetValue(d.Name, out string oldHex))
+                    {
+                        Color top = PaletteColors.ParseHex(oldHex);
+                        Color.RGBToHSV(top, out float h, out float sat, out float val);
+                        Color edge = Color.HSVToRGB(h, Mathf.Clamp01(sat * 1.1f), val * 0.88f);
+                        Entries[i] = d.WithTones(top, Color.Lerp(top, Color.white, 0.18f), edge);
+                    }
+                    else
+                    {
+                        Entries[i] = d;
+                    }
+                }
+                else if (PendingLight && d.Name != "Ice")
+                {
+                    Entries[i] = LightTones.TryGetValue(d.Name, out string[] hex)
+                        ? d.WithTones(Soften(PaletteColors.ParseHex(hex[0])), Soften(PaletteColors.ParseHex(hex[1])), Soften(PaletteColors.ParseHex(hex[2])))
+                        : d.WithTones(Soften(d.Top), Soften(d.Highlight), Soften(d.Edge));
                 }
                 else
                 {
@@ -141,6 +175,7 @@ namespace SnackyGo.Features.Gameplay
             }
 
             _appliedLight = PendingLight;
+            _appliedHoleOut = HoleOutColors;
         }
 
         // Hex 8 bit đổi qua float rồi lại: so khớp theo sai số nhỏ thay vì ==.

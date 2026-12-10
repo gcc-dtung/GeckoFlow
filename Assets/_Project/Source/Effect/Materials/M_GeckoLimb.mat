@@ -35,7 +35,7 @@ Material:
     m_Floats:
     - _BellyDarken: 0.06
     - _Brightness: 1
-    - _ColorSaturation: 0.87
+    - _ColorSaturation: 1
     - _EdgeDarken: 0.07
     - _MysteryAmount: 0
     - _MysteryCellSize: 1

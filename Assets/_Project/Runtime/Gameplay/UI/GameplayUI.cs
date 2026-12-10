@@ -9,8 +9,7 @@ namespace SnackyGo.Features.Gameplay
     {
         None,
         TrayFull,
-        Lose,
-        TimeUp
+        Lose
     }
 
     /// <summary>
@@ -48,8 +47,6 @@ namespace SnackyGo.Features.Gameplay
                     return canContinue ? DefeatPopupKind.TrayFull : DefeatPopupKind.Lose;
                 case GameOutcome.NoMoves:
                     return DefeatPopupKind.Lose;
-                case GameOutcome.TimeUp:
-                    return DefeatPopupKind.TimeUp;
                 default:
                     return DefeatPopupKind.None;
             }
@@ -226,16 +223,6 @@ namespace SnackyGo.Features.Gameplay
                     if (trayFullPopup != null)
                     {
                         trayFullPopup.Show(_controller, canContinue: true);
-                    }
-                    else if (losePopup != null)
-                    {
-                        losePopup.Show(_controller);
-                    }
-                    break;
-                case DefeatPopupKind.TimeUp:
-                    if (trayFullPopup != null)
-                    {
-                        trayFullPopup.ShowTimeUp(_controller);
                     }
                     else if (losePopup != null)
                     {

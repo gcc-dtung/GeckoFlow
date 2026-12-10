@@ -2431,6 +2431,7 @@ namespace SnackyGo.Features.Gameplay
             _propertyBlock.SetFloat(RevealId, _reveal);
             _propertyBlock.SetFloat(MysteryAmountId, _mysteryAmount);
             _propertyBlock.SetFloat(MysteryCellSizeId, Mathf.Max(_cellSize, 0.0001f));
+            SetColorStrength(_propertyBlock);
             bodyRenderer.SetPropertyBlock(_propertyBlock);
         }
 
@@ -2464,7 +2465,19 @@ namespace SnackyGo.Features.Gameplay
             _propertyBlock.SetColor(ShadowTintId, isArrow ? Color.clear : ShadowTintFor(color));
             _propertyBlock.SetColor(HighlightTintId, isArrow ? Color.clear : HighlightTintFor(color));
             _propertyBlock.SetFloat(MysteryCellSizeId, Mathf.Max(_cellSize, 0.0001f));
+            SetColorStrength(_propertyBlock);
             target.SetPropertyBlock(_propertyBlock);
+        }
+
+        private static readonly int ColorSaturationId = Shader.PropertyToID("_ColorSaturation");
+        private static readonly int SpotLightenId = Shader.PropertyToID("_SpotLighten");
+
+        // Màu đậm HoleOut (không giảm bão hòa, đốm sáng nhẹ) hoặc màu cũ (bão hòa 0,87, đốm 0,2) theo ColorBlastPalette.HoleOutColors.
+        private static void SetColorStrength(MaterialPropertyBlock block)
+        {
+            bool vivid = ColorBlastPalette.HoleOutColors;
+            block.SetFloat(ColorSaturationId, vivid ? 1f : 0.87f);
+            block.SetFloat(SpotLightenId, vivid ? 0.1f : 0.2f);
         }
 
         private void ClearVisuals()

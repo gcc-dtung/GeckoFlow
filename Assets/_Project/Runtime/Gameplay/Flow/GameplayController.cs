@@ -88,40 +88,6 @@ namespace SnackyGo.Features.Gameplay
         private FrozenHoleMechanic _frozenHoleMech;
         private RockMechanic _rockMech;
 
-        /// <summary>Thời gian mặc định của màn chưa đặt <see cref="LevelData.timeLimit"/> (giây, GDD 2.3).</summary>
-        public const int DefaultTimeLimitSeconds = 120;
-
-        /// <summary>Số giây cộng thêm khi hồi sinh sau lúc hết giờ.</summary>
-        public const int ReviveTimeSeconds = 30;
-
-        private float _timeLeft;
-        private readonly HashSet<object> _timerHolds = new HashSet<object>();
-        private bool _timerWaitingForTouch;
-
-        /// <summary>Số giây còn lại của màn (đếm ngược, chỉ chạy khi đang Playing và không bị giữ).</summary>
-        public float TimeLeft => _timeLeft;
-
-        /// <summary>Màn vừa bắt đầu, đồng hồ chưa chạy: chờ người chơi chạm màn hình lần đầu.</summary>
-        public bool IsTimerWaitingForTouch => _timerWaitingForTouch;
-
-        /// <summary>Tutorial gọi để dừng / chạy lại timer trong lúc hướng dẫn (theo chủ thể, nhiều chủ thể cùng giữ được).</summary>
-        public void SetTimerHold(object owner, bool hold)
-        {
-            if (owner == null)
-            {
-                return;
-            }
-
-            if (hold)
-            {
-                _timerHolds.Add(owner);
-            }
-            else
-            {
-                _timerHolds.Remove(owner);
-            }
-        }
-
         /// <summary>Chỉ số màn chơi đang nạp (0-based).</summary>
         public int CurrentLevelIndex => _currentLevelIndex;
 
@@ -1025,8 +991,6 @@ namespace SnackyGo.Features.Gameplay
 
             _currentLevelIndex = displayIndex;
             _currentLevelHard = level.hard;
-            _timeLeft = level.timeLimit > 0 ? level.timeLimit : DefaultTimeLimitSeconds;
-            _timerWaitingForTouch = true;
             _currentLevelData = level;
             _currentPictureData = pictureData;
             _board = nextBoard;
@@ -1271,7 +1235,6 @@ namespace SnackyGo.Features.Gameplay
             }
 
             _sim.Tick(Time.deltaTime * _speedMultiplier);
-            TickTimer(Time.deltaTime);
             if (_state != GameState.Playing)
             {
                 return;
@@ -1301,61 +1264,6 @@ namespace SnackyGo.Features.Gameplay
                     _pendingEvaluate = false;
                     EvaluateRules();
                 }
-            }
-        }
-
-        // Timer theo giờ thật của ván (không nhân tốc độ x2). Về 0 mà tranh còn pixel thì thua; tranh đã sạch thì chờ luật thắng.
-        private void TickTimer(float dt)
-        {
-            if (_timerHolds.Count > 0 || _timeLeft <= 0f || InputGate.IsLocked)
-            {
-                return;
-            }
-
-            if (_timerWaitingForTouch)
-            {
-                // Như BooBlock: đồng hồ đứng tới lần chạm đầu tiên khi đã chơi được (qua intro / tutorial / popup).
-                UnityEngine.InputSystem.Pointer pointer = UnityEngine.InputSystem.Pointer.current;
-                if (pointer == null || !pointer.press.wasPressedThisFrame)
-                {
-                    return;
-                }
-
-                _timerWaitingForTouch = false;
-            }
-
-            _timeLeft = Mathf.Max(0f, _timeLeft - dt);
-            if (_timeLeft <= 0f && _picture != null && _picture.PixelsLeft > 0)
-            {
-                EndLevel(GameOutcome.TimeUp);
-            }
-        }
-
-        /// <summary>
-        /// Tiếp tục chơi sau khi thua do hết giờ: cộng <see cref="ReviveTimeSeconds"/> giây,
-        /// đưa trạng thái về <see cref="GameState.Playing"/> và mở lại thao tác kéo.
-        /// </summary>
-        public void ContinueAfterTimeUp()
-        {
-            if (_tray == null || _board == null || _picture == null)
-            {
-                return;
-            }
-
-            _timeLeft += ReviveTimeSeconds;
-            _lastOutcome = GameOutcome.None;
-            _pendingEvaluate = true;
-            _wasSimBusy = _sim != null && _sim.IsBusy;
-            SetState(GameState.Playing);
-
-            if (trayView != null)
-            {
-                trayView.UpdateFullWarning(true);
-            }
-
-            if (drag != null)
-            {
-                drag.Enabled = true;
             }
         }
 

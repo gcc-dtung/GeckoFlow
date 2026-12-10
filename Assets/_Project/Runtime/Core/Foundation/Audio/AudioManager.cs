@@ -84,6 +84,19 @@ namespace SnackyGo.Core.Foundation
             }
         }
 
+        /// <summary>Màu đậm kiểu HoleOut (popup cài đặt). Lưu cùng section "settings"; GameplayTheme nghe SettingsChanged.</summary>
+        public static bool VividColorsOn
+        {
+            get => _settings.vividColors;
+            set
+            {
+                if (value == VividColorsOn) return;
+                _settings.vividColors = value;
+                MarkSettingsDirty();
+                SettingsChanged?.Invoke();
+            }
+        }
+
         #region LifeCycles
         protected override void Awake()
         {

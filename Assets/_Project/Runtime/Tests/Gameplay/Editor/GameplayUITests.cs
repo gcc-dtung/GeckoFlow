@@ -77,8 +77,6 @@ namespace SnackyGo.Features.Gameplay.Tests
         [TestCase(GameOutcome.NoMoves, true, DefeatPopupKind.Lose)]
         [TestCase(GameOutcome.NoMoves, false, DefeatPopupKind.Lose)]
         [TestCase(GameOutcome.Won, true, DefeatPopupKind.None)]
-        [TestCase(GameOutcome.TimeUp, true, DefeatPopupKind.TimeUp)]
-        [TestCase(GameOutcome.TimeUp, false, DefeatPopupKind.TimeUp)]
         [TestCase(GameOutcome.None, true, DefeatPopupKind.None)]
         public void ResolveDefeatPopup_ChonDungPopupThuaTheoOutcomeVaCanContinue(
             GameOutcome outcome,
@@ -139,16 +137,6 @@ namespace SnackyGo.Features.Gameplay.Tests
         public void GameplayHUD_ComputeProgressPercent_LamTronVaKepPhamVi(float progress, int expected)
         {
             Assert.AreEqual(expected, GameplayHUD.ComputeProgressPercent(progress));
-        }
-
-        [TestCase(120f, 120)]
-        [TestCase(9.01f, 10)]
-        [TestCase(0.2f, 1)]
-        [TestCase(0f, 0)]
-        [TestCase(-3f, 0)]
-        public void GameplayHUD_ComputeTimerSeconds_LamTronLen(float timeLeft, int expected)
-        {
-            Assert.AreEqual(expected, GameplayHUD.ComputeTimerSeconds(timeLeft));
         }
 
         [Test]

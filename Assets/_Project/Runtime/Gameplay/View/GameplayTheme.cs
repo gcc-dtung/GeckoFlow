@@ -51,17 +51,27 @@ namespace SnackyGo.Features.Gameplay
         /// <summary>GameBootstrap gọi sau khi gameplay Init.</summary>
         public void Init(ISaveService save)
         {
-            Apply(save.Get<SettingsSave>(SettingsSave.Key).lightTheme);
+            SettingsSave settings = save.Get<SettingsSave>(SettingsSave.Key);
+            ColorBlastPalette.HoleOutColors = settings.vividColors;
+            Apply(settings.lightTheme);
         }
 
         private void OnEnable()
         {
             EventBus<ThemeChangedEvent>.Subscribe(OnThemeChanged);
+            AudioManager.SettingsChanged += OnSettingsChanged;
         }
 
         private void OnDisable()
         {
             EventBus<ThemeChangedEvent>.Unsubscribe(OnThemeChanged);
+            AudioManager.SettingsChanged -= OnSettingsChanged;
+        }
+
+        // Công tắc "Màu đậm" trong popup cài đặt: áp từ lần nạp màn tới (như đổi theme), nút Chơi lại để thấy ngay.
+        private void OnSettingsChanged()
+        {
+            ColorBlastPalette.HoleOutColors = AudioManager.VividColorsOn;
         }
 
         private void OnThemeChanged(ThemeChangedEvent evt)

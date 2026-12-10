@@ -33,7 +33,7 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _ColorSaturation: 0.87
+    - _ColorSaturation: 1
     - _EdgeDarken: 0.07
     - _MysteryAmount: 0
     - _MysteryCellSize: 1

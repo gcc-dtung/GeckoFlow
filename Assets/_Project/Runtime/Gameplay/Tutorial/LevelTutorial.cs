@@ -75,15 +75,6 @@ namespace SnackyGo.Features.Gameplay
         /// <summary>Đúng khi chuỗi bước tutorial của màn hiện tại đang chạy.</summary>
         public bool IsActive { get; private set; }
 
-        // Timer đếm ngược dừng suốt lúc hướng dẫn (GDD 2.3).
-        private void HoldTimer(bool hold)
-        {
-            if (_gameplay != null)
-            {
-                _gameplay.SetTimerHold(this, hold);
-            }
-        }
-
         /// <summary>GameBootstrap gọi trước Awake / OnEnable / Start.</summary>
         public void Init(ISaveService save, GameplayController gameplay, Camera cam)
         {
@@ -148,7 +139,6 @@ namespace SnackyGo.Features.Gameplay
             _stepIndex = -1;
             _lastDraggedGeckoId = -1;
             IsActive = true;
-            HoldTimer(true);
 
             SubscribeView();
             AdvanceStep();
@@ -185,7 +175,6 @@ namespace SnackyGo.Features.Gameplay
             InputGate.Unlock(this);
 
             IsActive = false;
-            HoldTimer(false);
             _stepIndex = -1;
             _lastDraggedGeckoId = -1;
             _onDone = null;
@@ -795,7 +784,6 @@ namespace SnackyGo.Features.Gameplay
             InputGate.Unlock(this);
 
             IsActive = false;
-            HoldTimer(false);
             _stepIndex = -1;
 
             if (_progress != null && _context.Level != null)

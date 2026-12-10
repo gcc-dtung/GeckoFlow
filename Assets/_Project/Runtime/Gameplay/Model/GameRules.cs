@@ -16,9 +16,6 @@ namespace SnackyGo.Features.Gameplay
 
         /// <summary>Hết đường đi: bảng không còn nước đi vào lỗ và không có tắc kè nào trên khay còn ăn được.</summary>
         NoMoves,
-
-        /// <summary>Thua do hết giờ (timer đếm ngược về 0 khi tranh chưa sạch, GDD 2.3).</summary>
-        TimeUp,
     }
 
     /// <summary>

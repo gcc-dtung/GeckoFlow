@@ -13,8 +13,6 @@ namespace SnackyGo.Features.Gameplay
     /// hồi sinh bằng +1 ô khay (<see cref="GameplayController.ContinueAfterTrayFull"/>) qua xem quảng cáo
     /// (<see cref="IAdsService"/>, placement <c>"tray_slot"</c>) hoặc trả coin (<see cref="ICoinWallet.TrySpend"/>).
     /// Nếu không còn ô khóa để mở (<c>canContinue == false</c>) hoặc bấm X đóng thì chuyển sang <see cref="LosePopup"/>.
-    /// Cũng dùng cho thua do hết giờ (<see cref="ShowTimeUp"/>): đổi chữ sang "+30s" và hồi sinh bằng
-    /// <see cref="GameplayController.ContinueAfterTimeUp"/>.
     /// </summary>
     public class TrayFullPopup : PopupView
     {
@@ -23,8 +21,6 @@ namespace SnackyGo.Features.Gameplay
         private const string SlotBonusLabel = "+1";
         private const string TrayFullTitle = "TRAY FULL!";
         private const string TrayFullMessage = "Unlock 1 more slot?";
-        private const string TimeUpTitle = "TIME UP!";
-        private const string TimeUpMessage = "Add 30 more seconds?";
 
         [SerializeField] private Button adsButton;
         [SerializeField] private Button coinButton;
@@ -41,7 +37,6 @@ namespace SnackyGo.Features.Gameplay
         private LosePopup _losePopup;
         private int _coinCost = DefaultCoinCost;
         private GameplayController _controller;
-        private bool _timeUp;
 
         /// <summary>Phát ra ngay khi người chơi hồi sinh thành công (+1 ô khay) bằng quảng cáo hoặc coin.</summary>
         public event Action ContinueUsed;
@@ -104,7 +99,6 @@ namespace SnackyGo.Features.Gameplay
         /// </summary>
         public void Show(GameplayController controller, bool canContinue)
         {
-            _timeUp = false;
             if (!canContinue)
             {
                 _controller = null;
@@ -120,25 +114,17 @@ namespace SnackyGo.Features.Gameplay
             Open();
         }
 
-        /// <summary>Mở popup hồi sinh khi hết giờ: +<see cref="GameplayController.ReviveTimeSeconds"/> giây bằng quảng cáo hoặc coin.</summary>
-        public void ShowTimeUp(GameplayController controller)
-        {
-            _timeUp = true;
-            _controller = controller;
-            Open();
-        }
-
         protected override void OnOpened()
         {
-            string bonus = _timeUp ? "+" + GameplayController.ReviveTimeSeconds + "s" : SlotBonusLabel;
+            string bonus = SlotBonusLabel;
             if (titleText != null)
             {
-                titleText.SetText(_timeUp ? TimeUpTitle : TrayFullTitle);
+                titleText.SetText(TrayFullTitle);
             }
 
             if (messageText != null)
             {
-                messageText.SetText(_timeUp ? TimeUpMessage : TrayFullMessage);
+                messageText.SetText(TrayFullMessage);
             }
 
             if (coinCostText != null)
@@ -246,14 +232,7 @@ namespace SnackyGo.Features.Gameplay
                 return;
             }
 
-            if (_timeUp)
-            {
-                controller.ContinueAfterTimeUp();
-            }
-            else
-            {
-                controller.ContinueAfterTrayFull();
-            }
+            controller.ContinueAfterTrayFull();
         }
 
         private void SetButtons(bool interactable)

@@ -36,9 +36,6 @@ namespace SnackyGo.Features.Gameplay
         [SerializeField] private Sprite speedOffSprite;
         [SerializeField] private Sprite speedOnSprite;
         [SerializeField] private TextMeshProUGUI speedLabel;
-        [SerializeField] private TextMeshProUGUI timerText;
-        [SerializeField] private Color timerNormalColor = Color.white;
-        [SerializeField] private Color timerWarningColor = new Color32(0xFF, 0x4D, 0x4D, 0xFF);
 
         private GameplayController _controller;
         private IMenuPopups _popups;
@@ -51,12 +48,6 @@ namespace SnackyGo.Features.Gameplay
         private bool _restartBound;
         private bool _homeBound;
         private bool _speedBound;
-        private int _lastTimerSeconds = -1;
-        private Tween _timerPulseTween;
-        private Tween _timerBlinkTween;
-
-        /// <summary>Dưới số giây này timer đổi đỏ và nảy mỗi giây (GDD 2.3).</summary>
-        public const int TimerWarningSeconds = 10;
 
         /// <summary>Phát ra khi người chơi bấm nút về Home trên HUD (giữ tương thích khi còn gán <c>homeButton</c>).</summary>
         public event Action HomeClicked;
@@ -72,12 +63,6 @@ namespace SnackyGo.Features.Gameplay
         {
             int displayNumber = levelIndex >= 0 ? levelIndex + 1 : 1;
             return $"Level {displayNumber}";
-        }
-
-        /// <summary>Số giây hiển thị của timer: làm tròn lên để "0:00" chỉ hiện đúng lúc hết giờ.</summary>
-        public static int ComputeTimerSeconds(float timeLeft)
-        {
-            return Mathf.Max(0, Mathf.CeilToInt(timeLeft));
         }
 
         /// <summary>Hàm thuần quy đổi tiến độ tranh 0..1 sang phần trăm làm tròn 0..100.</summary>
@@ -107,7 +92,6 @@ namespace SnackyGo.Features.Gameplay
             _controller = controller;
             _popups = popups;
             _lastPercent = -1;
-            _lastTimerSeconds = -1;
 
             if (_controller == null)
             {
@@ -118,7 +102,6 @@ namespace SnackyGo.Features.Gameplay
             _controller.Speed2xChanged += OnSpeed2xChanged;
             RefreshLevelText(_controller.CurrentLevelIndex);
             RefreshProgress(force: true);
-            RefreshTimer();
             RefreshSpeedButton(_controller.IsSpeed2x, animate: false);
         }
 
@@ -143,77 +126,11 @@ namespace SnackyGo.Features.Gameplay
             }
 
             RefreshProgress(force: false);
-            RefreshTimer();
-        }
-
-        private void RefreshTimer()
-        {
-            if (timerText == null)
-            {
-                return;
-            }
-
-            SetTimerBlink(_controller.IsTimerWaitingForTouch);
-            int seconds = ComputeTimerSeconds(_controller.TimeLeft);
-            if (seconds == _lastTimerSeconds)
-            {
-                return;
-            }
-
-            bool ticked = _lastTimerSeconds >= 0 && seconds < _lastTimerSeconds;
-            _lastTimerSeconds = seconds;
-            timerText.SetText("{0}:{1:00}", seconds / 60, seconds % 60);
-
-            bool warning = seconds <= TimerWarningSeconds;
-            timerText.color = warning ? timerWarningColor : timerNormalColor;
-            if (warning && ticked && Application.isPlaying && gameObject.activeInHierarchy)
-            {
-                KillTimerPulse();
-                _timerPulseTween = timerText.transform.DOPunchScale(Vector3.one * 0.25f, 0.35f, 4, 0.5f)
-                    .SetUpdate(true)
-                    .SetLink(gameObject);
-            }
-        }
-
-        /// <summary>Chờ chạm đầu tiên: chữ giờ mờ / rõ theo nhịp (như BooBlock); bắt đầu chạy thì rõ hẳn.</summary>
-        private void SetTimerBlink(bool on)
-        {
-            if (on == (_timerBlinkTween != null))
-            {
-                return;
-            }
-
-            _timerBlinkTween?.Kill();
-            _timerBlinkTween = null;
-            timerText.alpha = 1f;
-            if (on && Application.isPlaying && gameObject.activeInHierarchy)
-            {
-                _timerBlinkTween = timerText.DOFade(0.35f, 0.5f)
-                    .SetEase(Ease.InOutSine)
-                    .SetLoops(-1, LoopType.Yoyo)
-                    .SetUpdate(true)
-                    .SetLink(gameObject);
-            }
-        }
-
-        private void KillTimerPulse()
-        {
-            _timerPulseTween?.Kill();
-            _timerPulseTween = null;
-            if (timerText != null)
-            {
-                timerText.transform.localScale = Vector3.one;
-            }
         }
 
         private void OnDisable()
         {
             KillProgressTweens(resetScale: true);
-            KillTimerPulse();
-            if (timerText != null)
-            {
-                SetTimerBlink(false);
-            }
             _speedPunchTween?.Kill();
             _speedPunchTween = null;
         }
@@ -221,8 +138,6 @@ namespace SnackyGo.Features.Gameplay
         private void OnDestroy()
         {
             KillProgressTweens(resetScale: false);
-            _timerPulseTween?.Kill();
-            _timerBlinkTween?.Kill();
             _speedPunchTween?.Kill();
             _speedPunchTween = null;
             UnsubscribeController();
@@ -233,9 +148,6 @@ namespace SnackyGo.Features.Gameplay
         {
             RefreshLevelText(levelIndex);
             RefreshProgress(force: true);
-            _lastTimerSeconds = -1;
-            KillTimerPulse();
-            RefreshTimer();
             if (_controller != null)
             {
                 RefreshSpeedButton(_controller.IsSpeed2x, animate: false);

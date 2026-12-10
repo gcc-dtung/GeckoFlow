@@ -20,6 +20,8 @@ namespace SnackyGo.Features.Gameplay
         private const float FadeOutDuration = 0.32f;
         private const float FlyUpOffset = 44f;
         private const float SameMessageWindowSeconds = 0.5f;
+        private const float MaxBodyWidth = 960f;   // vừa màn 1080 chừa lề 2 bên
+        private const float EndCapMargin = 24f;    // chừa thêm cho 2 đầu bo tròn của khung viên thuốc
 
         [SerializeField] private CanvasGroup group;
         [SerializeField] private TextMeshProUGUI text;
@@ -31,6 +33,7 @@ namespace SnackyGo.Features.Gameplay
         private string _lastMessage;
         private float _lastShowTime = float.NegativeInfinity;
         private float _baseY;
+        private Vector2 _baseSize;
         private bool _baseYCaptured;
 
         /// <summary>
@@ -88,6 +91,7 @@ namespace SnackyGo.Features.Gameplay
                 if (text != null)
                 {
                     text.SetText(message);
+                    FitBodyToText(message);
                 }
 
                 group.alpha = 0f;
@@ -158,7 +162,29 @@ namespace SnackyGo.Features.Gameplay
             }
 
             _baseY = body.anchoredPosition.y;
+            _baseSize = body.sizeDelta;
             _baseYCaptured = true;
+        }
+
+        /// <summary>
+        /// Giãn khung theo chữ (không nhỏ hơn cỡ đặt trong scene): câu ngắn giữ nguyên, câu dài nới ngang tới
+        /// <see cref="MaxBodyWidth"/>, quá nữa thì xuống dòng và nới cao. Chữ neo giãn theo khung nên lề lấy từ sizeDelta của chữ.
+        /// </summary>
+        private void FitBodyToText(string message)
+        {
+            if (body == null)
+            {
+                return;
+            }
+
+            Vector2 pad = -text.rectTransform.sizeDelta + new Vector2(EndCapMargin, 0f);
+            float lineWidth = text.GetPreferredValues(message).x;
+            float textWidth = Mathf.Min(lineWidth, MaxBodyWidth - pad.x);
+            // chỉ nới cao khi phải xuống dòng, để câu 1 dòng giữ đúng chiều cao thiết kế
+            float height = lineWidth > textWidth
+                ? Mathf.Max(_baseSize.y, text.GetPreferredValues(message, textWidth, 0f).y + pad.y)
+                : _baseSize.y;
+            body.sizeDelta = new Vector2(Mathf.Max(_baseSize.x, textWidth + pad.x), height);
         }
 
         private void ResetBodyTransform()

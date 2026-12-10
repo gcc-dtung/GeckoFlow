@@ -9,7 +9,8 @@ namespace SnackyGo.Features.Settings
     {
         Music,
         Sound,
-        Vibrate
+        Vibrate,
+        VividColors
     }
 
     /// <summary>
@@ -70,6 +71,8 @@ namespace SnackyGo.Features.Settings
                         return AudioManager.MusicOn;
                     case SettingType.Sound:
                         return AudioManager.SoundOn;
+                    case SettingType.VividColors:
+                        return AudioManager.VividColorsOn;
                     default:
                         return AudioManager.VibrateOn;
                 }
@@ -83,6 +86,9 @@ namespace SnackyGo.Features.Settings
                         break;
                     case SettingType.Sound:
                         AudioManager.SoundOn = value;
+                        break;
+                    case SettingType.VividColors:
+                        AudioManager.VividColorsOn = value;
                         break;
                     default:
                         AudioManager.VibrateOn = value;

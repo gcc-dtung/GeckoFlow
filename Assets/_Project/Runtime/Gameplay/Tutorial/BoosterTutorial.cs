@@ -143,7 +143,6 @@ namespace SnackyGo.Features.Gameplay
 
             _target = nextBooster;
             _active = true;
-            HoldTimer(true);
             _step = 1;
             _onDone = onDone;
 
@@ -209,7 +208,6 @@ namespace SnackyGo.Features.Gameplay
 
             InputGate.Unlock(this);
             _active = false;
-            HoldTimer(false);
             _step = 0;
             _onDone = null;
         }
@@ -303,7 +301,6 @@ namespace SnackyGo.Features.Gameplay
             }
 
             _active = false;
-            HoldTimer(false);
             _step = 0;
 
             if (_boosterSave != null)
@@ -348,16 +345,6 @@ namespace SnackyGo.Features.Gameplay
 
                 default:
                     return false;
-            }
-        }
-
-        // Timer đếm ngược dừng suốt lúc hướng dẫn booster (GDD 2.3).
-        private void HoldTimer(bool hold)
-        {
-            GameplayController controller = _bar != null ? _bar.Controller : null;
-            if (controller != null)
-            {
-                controller.SetTimerHold(this, hold);
             }
         }
 

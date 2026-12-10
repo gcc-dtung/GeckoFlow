@@ -374,15 +374,11 @@ namespace SnackyGo.Features.Gameplay
                 EditorGUI.BeginChangeCheck();
                 bool newHard = EditorGUILayout.Toggle("Màn khó (hard)", _level.hard);
                 int newTraySlots = EditorGUILayout.IntSlider("Số ô khay (traySlots)", _level.traySlots, 1, TrayModel.MaxSlots);
-                int newTimeLimit = Mathf.Max(0, EditorGUILayout.IntField(
-                    new GUIContent("Thời gian (giây)", "Timer đếm ngược của màn; 0 = mặc định " + GameplayController.DefaultTimeLimitSeconds + " giây"),
-                    _level.timeLimit));
                 if (EditorGUI.EndChangeCheck())
                 {
                     PushUndo();
                     _level.hard = newHard;
                     _level.traySlots = newTraySlots;
-                    _level.timeLimit = newTimeLimit;
                     MarkDirty();
                 }
 
