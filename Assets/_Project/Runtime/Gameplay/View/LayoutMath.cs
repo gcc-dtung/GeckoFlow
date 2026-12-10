@@ -29,11 +29,11 @@ namespace SnackyGo.Features.Gameplay
         /// <summary>Bề rộng phần nội dung (tranh, bảng): gần kín 2 bên, chừa 8 px mỗi bên cho viền.</summary>
         public const float ContentWidthPx = 524f;
 
-        /// <summary>Khoảng giữa đáy HUD và mép trên khung tranh (px).</summary>
-        public const float HudPictureGapPx = 8f;
+        /// <summary>Khoảng giữa đáy HUD và mép trên vùng tranh (px); đủ chỗ cho lề khung kem theme sáng không chạm HUD.</summary>
+        public const float HudPictureGapPx = 24f;
 
-        /// <summary>Khoảng giữa đáy tranh và mép trên dải khay (cùng khung tranh).</summary>
-        public const float TrayGapPx = 6f;
+        /// <summary>Khoảng giữa đáy vùng tranh và mép trên dải khay: cùng TrayBoardGapPx cho hố khay cách đều khung tranh và khung bảng (T-088).</summary>
+        public const float TrayGapPx = 32f;
 
         /// <summary>Chiều cao dải khay ngay dưới tranh.</summary>
         public const float TrayHeightPx = 62f;
@@ -41,8 +41,11 @@ namespace SnackyGo.Features.Gameplay
         /// <summary>Bề rộng dải khay (thụt vào trong khung tranh).</summary>
         public const float TrayWidthPx = 492f;
 
+        /// <summary>Bề ngang vùng bảng (px thiết kế): cộng lề khung kem (BoardView.lightFramePadding) thì khung ≈ 88 % bề ngang màn hình như HoleOut (maxBoardWidthFraction).</summary>
+        public const float BoardWidthPx = 467f;
+
         /// <summary>Khoảng giữa đáy khung tranh (gồm khay) và vùng bảng.</summary>
-        public const float TrayBoardGapPx = 18f;
+        public const float TrayBoardGapPx = 8f;
 
         /// <summary>Khoảng giữa đáy vùng bảng và dải booster.</summary>
         public const float BoardBoosterGapPx = 18f;
@@ -54,16 +57,19 @@ namespace SnackyGo.Features.Gameplay
         public const float BoosterWidthPx = DesignWidth;
 
         /// <summary>Cạnh ô bảng tối thiểu (px): thiếu chỗ thì tranh co lại trước, bảng giữ ô ≥ mức này.</summary>
-        public const float MinBoardCellPx = 42f;
+        public const float MinBoardCellPx = 50f;
 
         /// <summary>Chiều cao bảng giả định khi chưa biết số hàng / cột.</summary>
         public const float DefaultBoardHeightPx = 262f;
 
         /// <summary>Tranh co tới chiều cao này (px) để nhường bảng đủ to; thấp hơn nữa thì bảng mới co (về <see cref="MinBoardCellPx"/>).</summary>
-        public const float PreferredMinPictureHeightPx = 350f;
+        public const float PreferredMinPictureHeightPx = 420f;
 
         /// <summary>Chiều cao tranh tối thiểu tuyệt đối (px) dù bảng rất cao.</summary>
         public const float MinPictureHeightPx = 160f;
+
+        /// <summary>Bề ngang vùng tranh cố định (px thiết kế): cộng lề khung thì khung ≈ 89 % bề ngang màn hình như ảnh mẫu.</summary>
+        public const float FixedPictureWidthPx = 455f;
 
         private const float MaxCombinedSafeFraction = 0.9f;
         private const float MinAspect = 0.01f;
@@ -114,8 +120,14 @@ namespace SnackyGo.Features.Gameplay
             int pictureWidth = 0,
             int pictureHeight = 0,
             int boardRows = 0,
-            int boardCols = 0)
+            int boardCols = 0,
+            float sinPitch = 1f,
+            float pictureRowStretch = 1f,
+            float fixedPictureShare = 0f)
         {
+            // Camera nghiêng: 1 đơn vị Z trên mặt bàn chỉ chiếm sinPitch trên màn hình. Mọi px dưới đây là px màn hình;
+            // đổi sang Z thì chia sinPitch để các vùng phủ kín màn (không thừa dải trống dưới bảng).
+            float pitchScale = Mathf.Clamp(sinPitch, 0.2f, 1f);
             float aspect = screenAspect;
             if (float.IsNaN(aspect) || float.IsInfinity(aspect) || aspect < MinAspect)
             {
@@ -161,8 +173,17 @@ namespace SnackyGo.Features.Gameplay
             float pictureTopPx = hudBottomPx + HudPictureGapPx;
             float boosterTopPx = usableHeightPx - (BoosterHeightPx * uiScale);
             float flexPx = boosterTopPx - BoardBoosterGapPx - TrayBoardGapPx - TrayHeightPx - TrayGapPx - pictureTopPx;
-            float pictureHeightPx = ComputePictureHeightPx(flexPx, ContentWidthPx / pictureAspect, boardRows, boardCols);
-            float pictureWidthPx = Mathf.Min(ContentWidthPx, pictureHeightPx * pictureAspect);
+            // Bảng được xoay phẳng theo camera (BoardView.ApplyTilt) nên 1 đơn vị bảng = 1 đơn vị màn hình (không nhân sinPitch).
+            // Hàng tranh giãn Z (PictureGeometry RowPitch) nên 1 hàng chiếm sinPitch × giãn trên màn hình.
+            float pictureScreenScale = pitchScale * Mathf.Max(0.01f, pictureRowStretch);
+            float pictureHeightPx = ComputePictureHeightPx(flexPx, ContentWidthPx / pictureAspect * pictureScreenScale, boardRows, boardCols);
+            float pictureWidthPx = Mathf.Min(ContentWidthPx, pictureHeightPx / pictureScreenScale * pictureAspect);
+            if (fixedPictureShare > 0f)
+            {
+                // Khung cố định mọi màn: rộng cố định, cao theo tỉ lệ màn hình (không vượt khung vuông); bảng lấy phần còn lại.
+                pictureWidthPx = FixedPictureWidthPx;
+                pictureHeightPx = Mathf.Clamp(usableHeightPx * fixedPictureShare, MinPictureHeightPx, FixedPictureWidthPx * pictureScreenScale);
+            }
 
             float pictureBottomPx = pictureTopPx + pictureHeightPx;
             float trayTopPx = pictureBottomPx + TrayGapPx;
@@ -172,11 +193,11 @@ namespace SnackyGo.Features.Gameplay
 
             LayoutResult result;
             result.OrthoSize = orthoSize;
-            result.Hud = MakeRect(HudWidthPx, HudTopPx, hudBottomPx, usableTopZ);
-            result.Picture = MakeRect(pictureWidthPx, pictureTopPx, pictureBottomPx, usableTopZ);
-            result.Tray = MakeRect(TrayWidthPx, trayTopPx, trayBottomPx, usableTopZ);
-            result.Board = MakeRect(ContentWidthPx, boardTopPx, boardBottomPx, usableTopZ);
-            result.Booster = MakeRect(BoosterWidthPx, boosterTopPx, usableHeightPx, usableTopZ);
+            result.Hud = MakeRect(HudWidthPx, HudTopPx, hudBottomPx, usableTopZ, pitchScale);
+            result.Picture = MakeRect(pictureWidthPx, pictureTopPx, pictureBottomPx, usableTopZ, pitchScale);
+            result.Tray = MakeRect(TrayWidthPx, trayTopPx, trayBottomPx, usableTopZ, pitchScale);
+            result.Board = MakeFlatRect(MakeRect(BoardWidthPx, boardTopPx, boardBottomPx, usableTopZ, pitchScale), pitchScale);
+            result.Booster = MakeRect(BoosterWidthPx, boosterTopPx, usableHeightPx, usableTopZ, pitchScale);
             return result;
         }
 
@@ -184,10 +205,10 @@ namespace SnackyGo.Features.Gameplay
         /// Chia phần co giãn giữa tranh và bảng: bảng lấy cỡ ô đầy bề rộng (≤ <see cref="BoardGeometry.MaxCellSize"/>) trước,
         /// tranh nhận phần còn lại; tranh co tới <see cref="PreferredMinPictureHeightPx"/> rồi bảng mới co về ô tối thiểu.
         /// </summary>
-        public static float ComputePictureHeightPx(float flexPx, float naturalPictureHeightPx, int boardRows, int boardCols)
+        public static float ComputePictureHeightPx(float flexPx, float naturalPictureHeightPx, int boardRows, int boardCols, float sinPitch = 1f)
         {
-            float besideIdealBoard = flexPx - BoardHeightPx(boardRows, boardCols, BoardGeometry.MaxCellSize * PxPerUnit);
-            float besideMinBoard = flexPx - MinBoardHeightPx(boardRows, boardCols);
+            float besideIdealBoard = flexPx - (BoardHeightPx(boardRows, boardCols, BoardGeometry.MaxCellSize * PxPerUnit) * sinPitch);
+            float besideMinBoard = flexPx - (MinBoardHeightPx(boardRows, boardCols) * sinPitch);
             float height = Mathf.Max(besideIdealBoard, Mathf.Min(PreferredMinPictureHeightPx, besideMinBoard));
             return Mathf.Min(naturalPictureHeightPx, Mathf.Max(MinPictureHeightPx, height));
         }
@@ -206,7 +227,7 @@ namespace SnackyGo.Features.Gameplay
             }
 
             float marginPx = BoardGeometry.DefaultMargin * PxPerUnit;
-            float cellByWidth = (ContentWidthPx - (marginPx * 2f)) / boardCols;
+            float cellByWidth = (BoardWidthPx - (marginPx * 2f)) / boardCols;
             return (boardRows * Mathf.Min(cellByWidth, maxCellPx)) + (marginPx * 2f);
         }
 
@@ -215,11 +236,18 @@ namespace SnackyGo.Features.Gameplay
         /// </summary>
         public static Vector3 ToWorld(Vector2 xz) => new Vector3(xz.x, 0f, xz.y);
 
-        private static Rect MakeRect(float widthPx, float topPx, float bottomPx, float anchorTopZ)
+        // Vùng bảng nghiêng theo camera: giữ tâm (điểm xoay), chiều cao Z không chia sinPitch.
+        private static Rect MakeFlatRect(Rect tiltedRect, float sinPitch)
+        {
+            float height = tiltedRect.height * sinPitch;
+            return new Rect(tiltedRect.x, tiltedRect.center.y - (height * 0.5f), tiltedRect.width, height);
+        }
+
+        private static Rect MakeRect(float widthPx, float topPx, float bottomPx, float anchorTopZ, float sinPitch)
         {
             float width = widthPx / PxPerUnit;
-            float height = (bottomPx - topPx) / PxPerUnit;
-            return new Rect(-width * 0.5f, anchorTopZ - (bottomPx / PxPerUnit), width, height);
+            float height = (bottomPx - topPx) / PxPerUnit / sinPitch;
+            return new Rect(-width * 0.5f, (anchorTopZ - (bottomPx / PxPerUnit)) / sinPitch, width, height);
         }
     }
 }

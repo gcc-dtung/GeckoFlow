@@ -15,35 +15,16 @@ namespace SnackyGo.Features.Gameplay
 
         [SerializeField] private Camera gameplayCamera;
         [SerializeField, Range(30f, 90f)] private float cameraPitch = 90f;
+        [Tooltip("Mức bù hàng tranh bẹp dưới camera nghiêng: 0 = không giãn, 1 = tranh vuông đúng trên màn hình (giãn 1/sin góc nghiêng).")]
+        [SerializeField, Range(0f, 1f)] private float pictureSquareness = 0.75f;
+        [Tooltip("Chiều cao vùng tranh cố định = tỉ lệ này × chiều cao dùng được của màn hình (khung ≈ 35 % như ảnh mẫu); tranh co giãn bên trong.")]
+        [SerializeField, Range(0.15f, 0.6f)] private float pictureScreenShare = 0.32f;
 
         private LayoutMath.LayoutResult _current;
         private int _lastScreenWidth;
         private int _lastScreenHeight;
         private Rect _lastSafeArea;
         private bool _hasCalculated;
-        private int _pictureWidth;
-        private int _pictureHeight;
-        private int _boardRows;
-        private int _boardCols;
-
-        /// <summary>Báo kích thước bảng để tranh và bảng co giãn cho nhau (tính lại nếu đổi).</summary>
-        public void SetBoardSize(int rows, int cols)
-        {
-            if (_boardRows == rows && _boardCols == cols) return;
-            _boardRows = rows;
-            _boardCols = cols;
-            Recalculate();
-        }
-
-        /// <summary>Báo kích thước tranh để tính khung tranh (tính lại nếu đổi).</summary>
-        public void SetPictureSize(int width, int height)
-        {
-            if (_pictureWidth == width && _pictureHeight == height) return;
-            _pictureWidth = width;
-            _pictureHeight = height;
-            Recalculate();
-        }
-
         /// <summary>Kết quả bố cục hiện tại trên mặt phẳng thế giới XZ.</summary>
         public LayoutMath.LayoutResult Current => _current;
 
@@ -52,6 +33,16 @@ namespace SnackyGo.Features.Gameplay
 
         /// <summary>Góc nghiêng hiện tại của camera gameplay (độ, 90° = nhìn thẳng từ trên xuống).</summary>
         public float CameraPitch => cameraPitch;
+
+        /// <summary>Hệ số giãn khoảng cách hàng tranh theo Z: Lerp(1, 1/sin góc nghiêng, pictureSquareness).</summary>
+        public float PictureRowStretch
+        {
+            get
+            {
+                float sin = Mathf.Sin(cameraPitch * Mathf.Deg2Rad);
+                return sin > 0.01f ? Mathf.Lerp(1f, 1f / sin, pictureSquareness) : 1f;
+            }
+        }
 
         /// <summary>Phát ra sau mỗi lần <see cref="Recalculate"/> cập nhật bố cục và camera.</summary>
         public event Action Changed;
@@ -110,12 +101,11 @@ namespace SnackyGo.Features.Gameplay
                 safeBottomFraction = 0f;
             }
 
-            _current = LayoutMath.Compute(aspect, safeTopFraction, safeBottomFraction, _pictureWidth, _pictureHeight, _boardRows, _boardCols);
-            // Move region centers to their screen anchors without stretching any mesh.
+            // Camera nghiêng: LayoutMath tự đổi px màn hình sang Z mặt bàn (chia sinPitch) nên các vùng phủ kín màn.
             float sinPitch = Mathf.Sin(cameraPitch * Mathf.Deg2Rad);
-            _current.Picture = PlaceForPitch(_current.Picture, sinPitch);
-            _current.Tray = PlaceForPitch(_current.Tray, sinPitch);
-            _current.Board = PlaceForPitch(_current.Board, sinPitch);
+            // Khung tranh không đổi theo cỡ tranh hay bảng của màn, tranh tự co giãn bên trong (PictureGeometry.Fit).
+            _current = LayoutMath.Compute(aspect, safeTopFraction, safeBottomFraction, 0, 0, 0, 0,
+                sinPitch, PictureRowStretch, pictureScreenShare);
             ApplyCamera(_current.OrthoSize);
             Changed?.Invoke();
         }
@@ -154,17 +144,11 @@ namespace SnackyGo.Features.Gameplay
 
             Transform camTransform = gameplayCamera.transform;
             camTransform.rotation = Quaternion.Euler(cameraPitch, 0f, 0f);
+            GeckoSkin.CameraFacingRotation = camTransform.rotation;
             float distance = CameraHeight / Mathf.Sin(cameraPitch * Mathf.Deg2Rad);
             camTransform.position = -(camTransform.forward * distance);
         }
 
-        private static Rect PlaceForPitch(Rect region, float sinPitch)
-        {
-            Vector2 center = region.center;
-            center.y /= sinPitch;
-            region.center = center;
-            return region;
-        }
 
 #if UNITY_EDITOR
         private static readonly Color HudGizmoColor = new Color(0.2f, 0.85f, 1f, 1f);

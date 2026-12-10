@@ -30,7 +30,7 @@ Shader "SnackyGo/GeckoHead"
         {
             "RenderType" = "Opaque"
             "RenderPipeline" = "UniversalPipeline"
-            "Queue" = "Geometry+1"
+            "Queue" = "Geometry+2"
         }
 
         // Khai báo dùng chung cho mọi pass (CBUFFER giống nhau để tương thích SRP Batcher).

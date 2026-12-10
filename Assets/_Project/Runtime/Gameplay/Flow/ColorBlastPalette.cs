@@ -87,6 +87,62 @@ namespace SnackyGo.Features.Gameplay
             Entries[index] = Entries[index].WithTones(top, highlight, edge);
         }
 
+        // Theme sáng: mặt trên = màu khối hiển thị trong ảnh mẫu ColonyNew (đo từ ảnh: đỏ, xanh ngọc, đen tím, vàng, xanh lá, trắng, nâu);
+        // màu còn lại lấy _BaseColor material khối Color_N của ColonyNew. Gray, DarkGray, Ice giữ tông gốc.
+        private static readonly System.Collections.Generic.Dictionary<string, string> LightTops =
+            new System.Collections.Generic.Dictionary<string, string>
+            {
+                { "Blue", "#45A3F8" }, { "DarkBlue", "#4B47C8" }, { "Black", "#5A4E66" }, { "Green", "#5AD266" },
+                { "Orange", "#FF8025" }, { "Pink", "#F56EC6" }, { "Purple", "#C23DFF" }, { "Red", "#EA365A" },
+                { "Turquoise", "#5ADEF6" }, { "Yellow", "#FFC800" }, { "White", "#CDD8E4" }, { "Brown", "#BA664E" },
+                { "DarkGreen", "#2A8A36" }, { "Emerald", "#009BA4" }, { "Lilac", "#C483FF" }, { "Sage", "#9BC58B" },
+                { "Salmon", "#FF9295" }, { "Lavender", "#ABA8DD" }, { "Terracotta", "#9C595D" }, { "Parmesan", "#F7E294" },
+                { "Brick", "#D1655E" }, { "DarkPurple", "#653684" }, { "GypsyPink", "#DB4D9C" }, { "PowderPink", "#FF9BCF" },
+                { "PastelOrange", "#FFB823" },
+            };
+
+        private static Entry[] _defaultEntries;
+        private static bool _appliedLight;
+
+        /// <summary>Theme muốn dùng ở lần nạp màn tới (GameplayTheme đặt); áp thật ở <see cref="ApplyPendingTones"/>.</summary>
+        public static bool PendingLight { get; set; }
+
+        /// <summary>
+        /// GameplayController gọi lúc nạp màn: đổi 3 tông sang bộ dịu (theme sáng) hoặc trả về gốc. Gọi lúc nạp để tranh, tắc kè,
+        /// lỗ, khay cùng một bộ tông (đổi giữa ván thì tắc kè đã dựng giữ màu cũ, lệch tranh).
+        /// </summary>
+        public static void ApplyPendingTones()
+        {
+            if (PendingLight == _appliedLight)
+            {
+                return;
+            }
+
+            if (_defaultEntries == null)
+            {
+                _defaultEntries = (Entry[])Entries.Clone();
+            }
+
+            for (int i = 0; i < Entries.Length; i++)
+            {
+                Entry d = _defaultEntries[i];
+                if (PendingLight && LightTops.TryGetValue(d.Name, out string hex))
+                {
+                    Color top = PaletteColors.ParseHex(hex);
+                    // Mặt bên như ảnh mẫu (#EA365A → #C61E42): tối hơn và đậm hơn, không chỉ nhân đều.
+                    Color.RGBToHSV(top, out float h, out float sat, out float val);
+                    Color edge = Color.HSVToRGB(h, Mathf.Clamp01(sat * 1.1f), val * 0.88f);
+                    Entries[i] = d.WithTones(top, Color.Lerp(top, Color.white, 0.18f), edge);
+                }
+                else
+                {
+                    Entries[i] = d;
+                }
+            }
+
+            _appliedLight = PendingLight;
+        }
+
         // Hex 8 bit đổi qua float rồi lại: so khớp theo sai số nhỏ thay vì ==.
         private const float MatchEpsilon = 1.5f / 255f;
 

@@ -27,7 +27,7 @@
                 "r": 0,
                 "c": 0,
                 "colors": [
-                    "R"
+                    "X"
                 ],
                 "kind": "normal",
                 "frozen": 0
@@ -36,8 +36,8 @@
                 "r": 1,
                 "c": 2,
                 "colors": [
-                    "W",
-                    "W"
+                    "U",
+                    "U"
                 ],
                 "kind": "normal",
                 "frozen": 0
@@ -56,7 +56,7 @@
                 "r": 4,
                 "c": 1,
                 "colors": [
-                    "D"
+                    "M"
                 ],
                 "kind": "normal",
                 "frozen": 0
@@ -65,8 +65,8 @@
                 "r": 4,
                 "c": 6,
                 "colors": [
-                    "T",
-                    "T"
+                    "G",
+                    "G"
                 ],
                 "kind": "normal",
                 "frozen": 0
@@ -75,7 +75,7 @@
                 "r": 0,
                 "c": 9,
                 "colors": [
-                    "T"
+                    "G"
                 ],
                 "kind": "normal",
                 "frozen": 0
@@ -84,8 +84,8 @@
                 "r": 4,
                 "c": 9,
                 "colors": [
-                    "T",
-                    "T"
+                    "G",
+                    "G"
                 ],
                 "kind": "normal",
                 "frozen": 0
@@ -113,8 +113,8 @@
                 ],
                 "segs": [
                     {
-                        "color": "T",
-                        "value": 146,
+                        "color": "G",
+                        "value": 19,
                         "len": 4
                     }
                 ],
@@ -145,8 +145,8 @@
                 ],
                 "segs": [
                     {
-                        "color": "R",
-                        "value": 100,
+                        "color": "X",
+                        "value": 19,
                         "len": 4
                     }
                 ],
@@ -182,7 +182,7 @@
                 "segs": [
                     {
                         "color": "K",
-                        "value": 90,
+                        "value": 20,
                         "len": 5
                     }
                 ],
@@ -217,8 +217,8 @@
                 ],
                 "segs": [
                     {
-                        "color": "T",
-                        "value": 146,
+                        "color": "G",
+                        "value": 19,
                         "len": 5
                     }
                 ],
@@ -250,7 +250,7 @@
                 "segs": [
                     {
                         "color": "K",
-                        "value": 90,
+                        "value": 19,
                         "len": 4
                     }
                 ],
@@ -281,8 +281,8 @@
                 ],
                 "segs": [
                     {
-                        "color": "T",
-                        "value": 146,
+                        "color": "G",
+                        "value": 18,
                         "len": 4
                     }
                 ],
@@ -313,8 +313,8 @@
                 ],
                 "segs": [
                     {
-                        "color": "T",
-                        "value": 146,
+                        "color": "G",
+                        "value": 18,
                         "len": 4
                     }
                 ],
@@ -345,8 +345,8 @@
                 ],
                 "segs": [
                     {
-                        "color": "T",
-                        "value": 146,
+                        "color": "G",
+                        "value": 18,
                         "len": 4
                     }
                 ],
@@ -377,8 +377,8 @@
                 ],
                 "segs": [
                     {
-                        "color": "W",
-                        "value": 155,
+                        "color": "U",
+                        "value": 23,
                         "len": 4
                     }
                 ],
@@ -409,8 +409,8 @@
                 ],
                 "segs": [
                     {
-                        "color": "D",
-                        "value": 120,
+                        "color": "M",
+                        "value": 30,
                         "len": 4
                     }
                 ],
@@ -441,8 +441,8 @@
                 ],
                 "segs": [
                     {
-                        "color": "W",
-                        "value": 155,
+                        "color": "U",
+                        "value": 22,
                         "len": 4
                     }
                 ],

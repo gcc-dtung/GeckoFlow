@@ -19,8 +19,9 @@ namespace SnackyGo.Features.Gameplay
         // Camera ortho nhìn thẳng xuống nên nâng độ cao không làm lệch vị trí trên màn hình.
         private const float SkinLiftAboveTray = 0.15f;
         private const float HoleDepthInCells = 1.25f;
-        private const float MinPictureGeckoScale = 1.1f;
-        private const float MaxPictureGeckoScale = 1.3f;
+        // Rắn trên tranh to hơn khối pixel một chút (khối cao 0,95 ô che bớt thân).
+        private const float MinPictureGeckoScale = 1.5f;
+        private const float MaxPictureGeckoScale = 1.8f;
         // Giới hạn bề ngang để thân trên hai làn kề không chồng lên nhau.
         private const float TargetPictureGeckoSize = 0.72f;
         private const float DirectionEpsilonSqr = 1e-6f;
@@ -43,6 +44,8 @@ namespace SnackyGo.Features.Gameplay
         [Header("Scale")]
         [SerializeField] private float segmentScaleFactor = 0.85f;
         [SerializeField] private float headScaleFactor = 1f;
+        /// <summary>Miệng rắn cách khớp đầu bao nhiêu ô theo hướng bò (đích hút khối pixel khi ăn).</summary>
+        private const float MouthAheadCells = 0.35f;
 
         [Header("Thân ngắn")]
         [Tooltip("Số khớp tối thiểu hiển thị (đầu + đốt). Thân thật ngắn hơn (vừa chui ra lỗ khay) thì nối thêm đốt ảo theo vết đuôi để luôn thấy đủ 4 chân. Chỉ là hình ảnh.")]
@@ -260,6 +263,8 @@ namespace SnackyGo.Features.Gameplay
                 int drawCount = bodyCount < _maxVisibleSegments ? bodyCount : _maxVisibleSegments;
                 float y = _picture.SurfaceY + (WormBaseHeight - PictureGeometry.PixelHeight)
                     + (WormSlotHeightStep * slotIndex);
+                // Camera nghiêng: rắn cao hơn mặt khối thì hiện lệch lên màn hình; dời về phía camera cho khớp khe đang ăn.
+                Vector3 tiltShift = Vector3.back * ((y - _picture.SurfaceY) * _picture.TiltCot);
                 float t = Mathf.Clamp01(worm.StepProgress);
                 IReadOnlyList<Cell> prevBody = worm.PrevBody;
                 PictureGeometry.FitResult fit = _picture.CurrentFit;
@@ -281,14 +286,16 @@ namespace SnackyGo.Features.Gameplay
                 bool submergedAnchor = useSkin && useMouth && !headVisible;
                 bool drawHeadJoint = (useSkin || headVisible) && pool.Head != null;
                 int bodyStartIndex = drawHeadJoint && !submergedAnchor ? 1 : 0;
-                Vector3 belowLip = new Vector3(mouth.x, Mathf.Min(y, mouth.y) - visualSize * HoleDepthInCells, mouth.z);
+                // Chìm theo hướng nhìn camera (không thẳng đứng): camera nghiêng thì phần dưới mép vẫn nằm trong vòng lỗ trên màn hình.
+                Vector3 belowLip = new Vector3(mouth.x, Mathf.Min(y, mouth.y), mouth.z)
+                    + (GeckoSkin.CameraFacingRotation * Vector3.forward * (visualSize * HoleDepthInCells));
 
                 if (drawHeadJoint)
                 {
                     Cell currHead = body[0];
                     Cell prevHead = prevBody.Count > 0 ? prevBody[0] : currHead;
-                    Vector3 prevWorld = _picture.CellToWorld(prevHead.R, prevHead.C);
-                    Vector3 currWorld = _picture.CellToWorld(currHead.R, currHead.C);
+                    Vector3 prevWorld = (_picture.CellToWorld(prevHead.R, prevHead.C) + tiltShift);
+                    Vector3 currWorld = (_picture.CellToWorld(currHead.R, currHead.C) + tiltShift);
                     Vector3 headPos = JointPosition(prevHead, currHead, prevWorld, currWorld);
                     Vector3 moveDir = ResolveHeadDirection(worm, prevWorld, currWorld, body);
                     if (useMouth && (prevHead == door || currHead == door))
@@ -308,9 +315,9 @@ namespace SnackyGo.Features.Gameplay
                         Vector3 from = prevHead == door && useMouth ? mouth : prevWorld;
                         Vector3 to = currHead == door && useMouth ? mouth : currWorld;
                         from.y = to.y = y;
-                        headPos = CornerPosition(from, to, side, fit.PixelSize, t);
-                        Vector3 before = CornerPosition(from, to, side, fit.PixelSize, Mathf.Max(0f, t - 0.01f));
-                        Vector3 after = CornerPosition(from, to, side, fit.PixelSize, Mathf.Min(1f, t + 0.01f));
+                        headPos = CornerPosition(from, to, side, fit.PixelSize, fit.RowPitch, t);
+                        Vector3 before = CornerPosition(from, to, side, fit.PixelSize, fit.RowPitch, Mathf.Max(0f, t - 0.01f));
+                        Vector3 after = CornerPosition(from, to, side, fit.PixelSize, fit.RowPitch, Mathf.Min(1f, t + 0.01f));
                         moveDir = (after - before).normalized;
                     }
 
@@ -324,6 +331,11 @@ namespace SnackyGo.Features.Gameplay
                     pool.HeadTransform.position = submergedAnchor ? belowLip : headPos;
                     pool.HeadTransform.rotation = Quaternion.LookRotation(moveDir, Vector3.up);
                     pool.HeadTransform.localScale = headScale;
+                    if (worm.PendingEat && !submergedAnchor)
+                    {
+                        // Khối sắp ăn co lại rồi bị hút vào mũi đầu (trước khớp đầu theo hướng bò).
+                        _picture.PullPixelToMouth(currHead, headPos + (moveDir * (MouthAheadCells * visualSize)), t);
+                    }
 
                     if (!useSkin && (colorChanged || headActivatedNow))
                     {
@@ -347,15 +359,15 @@ namespace SnackyGo.Features.Gameplay
                     int bodyIndex = bodyStartIndex + s;
                     Cell currCell = body[bodyIndex];
                     Cell prevCell = bodyIndex < prevBody.Count ? prevBody[bodyIndex] : currCell;
-                    Vector3 prevPos = _picture.CellToWorld(prevCell.R, prevCell.C);
-                    Vector3 currPos = _picture.CellToWorld(currCell.R, currCell.C);
+                    Vector3 prevPos = (_picture.CellToWorld(prevCell.R, prevCell.C) + tiltShift);
+                    Vector3 currPos = (_picture.CellToWorld(currCell.R, currCell.C) + tiltShift);
                     Vector3 segPos = JointPosition(prevCell, currCell, prevPos, currPos);
                     if (bodyIndex < worm.TurnSides.Count && worm.TurnSides[bodyIndex] != default)
                     {
                         Vector3 from = prevCell == door && useMouth ? mouth : prevPos;
                         Vector3 to = currCell == door && useMouth ? mouth : currPos;
                         from.y = to.y = y;
-                        segPos = CornerPosition(from, to, worm.TurnSides[bodyIndex], fit.PixelSize, t);
+                        segPos = CornerPosition(from, to, worm.TurnSides[bodyIndex], fit.PixelSize, fit.RowPitch, t);
                     }
 
                     bool segActivatedNow = s >= pool.ActiveSegmentCount;
@@ -402,12 +414,12 @@ namespace SnackyGo.Features.Gameplay
                     if (useMouth && prevCell == door && currCell == door)
                     {
                         // Đốt ảo chưa ra khỏi lỗ: nằm trong lòng lỗ (thân chìm vào lỗ); GeckoSkin đặt chân theo phần đã lên mặt.
-                        segPos = new Vector3(mouth.x, Mathf.Min(y, mouth.y) - (visualSize * HoleDepthInCells), mouth.z);
+                        segPos = belowLip;
                     }
                     else
                     {
-                        Vector3 prevPos = _picture.CellToWorld(prevCell.R, prevCell.C);
-                        Vector3 currPos = _picture.CellToWorld(currCell.R, currCell.C);
+                        Vector3 prevPos = (_picture.CellToWorld(prevCell.R, prevCell.C) + tiltShift);
+                        Vector3 currPos = (_picture.CellToWorld(currCell.R, currCell.C) + tiltShift);
                         segPos = JointPosition(prevCell, currCell, prevPos, currPos);
                     }
 
@@ -467,6 +479,7 @@ namespace SnackyGo.Features.Gameplay
                     }
 
                     pool.Skin.SetHeadVisible(headVisible);
+                    pool.Skin.SetMouthOpen(worm.PendingEat);
                     pool.Skin.SetActiveCount((drawHeadJoint ? 1 : 0) + neededSegments);
                     pool.Skin.SetVisible(true);
 
@@ -520,11 +533,11 @@ namespace SnackyGo.Features.Gameplay
             return false;
         }
 
-        private static Vector3 CornerPosition(Vector3 from, Vector3 to, Cell side, float cellSize, float t)
+        private static Vector3 CornerPosition(Vector3 from, Vector3 to, Cell side, float cellSize, float rowPitch, float t)
         {
             // P1 giữ đầu hướng vào ô lõm, P2 uốn lệch sang bên, P3 đưa đầu về hướng ra.
             Vector3 intoPocket = (from - to).normalized * cellSize;
-            Vector3 sideways = new Vector3(side.C, 0f, -side.R) * cellSize;
+            Vector3 sideways = new Vector3(side.C * cellSize, 0f, -side.R * rowPitch);
             Vector3 p1 = from + intoPocket * 0.35f;
             Vector3 p2 = p1 + sideways * 0.55f;
             Vector3 p3 = to + intoPocket * 0.25f;
@@ -606,6 +619,7 @@ namespace SnackyGo.Features.Gameplay
                     {
                         skinInstance = Instantiate(skinTemplate, parent);
                         skinInstance.SetVisible(false);
+                        skinInstance.HeadLiesFlat = true;
                         skinInstance.gameObject.SetActive(false);
                         headInstance.enabled = false;
                         DisablePlaceholderChildren(headInstance.transform);
@@ -647,6 +661,7 @@ namespace SnackyGo.Features.Gameplay
                     {
                         GeckoSkin skinInstance = Instantiate(skinTemplate, parent);
                         skinInstance.SetVisible(false);
+                        skinInstance.HeadLiesFlat = true;
                         skinInstance.gameObject.SetActive(false);
                         pool.Skin = skinInstance;
                         pool.BoundCellSize = -1f;

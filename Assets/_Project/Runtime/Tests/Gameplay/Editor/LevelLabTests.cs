@@ -143,7 +143,8 @@ namespace SnackyGo.Features.Gameplay.Tests
         public void MechanicPlacer_AddLockKey_GiuVerifyThangVaHoanTacKhiSai()
         {
             PictureData pic = CreateThreeColorPicture();
-            LevelData lvl = GenerateBaseDraft(pic, seed: 8, out List<int> order);
+            // Seed 8 sinh bản nháp gốc không thắng từ khi tắc kè ăn được 4 mép khung, nên dùng seed 7.
+            LevelData lvl = GenerateBaseDraft(pic, seed: 7, out List<int> order);
 
             int lockedIdx = order[order.Count - 1];
             int[] keyIdxs = { order[0], order[1] };

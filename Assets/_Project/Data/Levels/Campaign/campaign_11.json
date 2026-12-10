@@ -115,7 +115,7 @@
                 "segs": [
                     {
                         "color": "X",
-                        "value": 196,
+                        "value": 61,
                         "len": 4
                     }
                 ],
@@ -207,7 +207,7 @@
                 "segs": [
                     {
                         "color": "X",
-                        "value": 196,
+                        "value": 61,
                         "len": 3
                     }
                 ],
@@ -307,7 +307,7 @@
                 "segs": [
                     {
                         "color": "X",
-                        "value": 195,
+                        "value": 60,
                         "len": 5
                     }
                 ],
@@ -403,7 +403,7 @@
                 "segs": [
                     {
                         "color": "X",
-                        "value": 195,
+                        "value": 60,
                         "len": 5
                     }
                 ],

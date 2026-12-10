@@ -390,8 +390,8 @@ namespace SnackyGo.Features.Gameplay
             }
 
             // Chạm ngoài bảng: không làm gì (chỉ hủy bằng nút X hoặc bấm lại nút booster).
-            if (!TryScreenToPlane(cam, screenPos, BoardView.GeckoY, out Vector3 boardWorld)
-                || !BoardGeometry.TryWorldToCell(boardView.Metrics, boardWorld, out Cell cell))
+            if (!boardView.TryScreenToBoard(cam, screenPos, BoardView.GeckoY, out Vector3 boardWorld)
+                || !boardView.TryWorldToCell(boardWorld, out Cell cell))
             {
                 return;
             }

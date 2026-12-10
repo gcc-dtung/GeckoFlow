@@ -48,6 +48,14 @@ namespace SnackyGo.Features.Gameplay
         private const float RejectShakeStrength = 0.09f;
         private const float RejectShakeDuration = 0.25f;
 
+        // Gợi ý khi đang cầm tắc kè: lỗ cùng màu phóng to nhẹ và hiện viền mảnh cùng màu sát mép, nở nhẹ theo nhịp.
+        private const float HintRingOuter = 0.51f;
+        private const float HintRingInner = 0.44f; // vòng lỗ (ArtMeshBaker) ngoài 0.46: viền chồng nhẹ mép để không hở
+        private const float HintHoleScale = 1.12f;
+        private const float HintHoleScaleDuration = 0.15f;
+        private const float HintPulseScale = 1.05f;
+        private const float HintPulseDuration = 0.4f;
+
         [SerializeField] private Renderer ring;
         [SerializeField] private Renderer core;
         [SerializeField] private Color coreColor = new Color(0.08f, 0.09f, 0.12f, 1f);
@@ -68,6 +76,13 @@ namespace SnackyGo.Features.Gameplay
         private Sequence _suctionSequence;
         private Sequence _shockwaveSequence;
         private Tween _rejectTween;
+        private bool _hint;
+        private Tween _hintTween;
+        private Tween _hintScaleTween;
+        private Vector3 _hintBaseScale;
+        private Transform _hintRing;
+        private Renderer _hintRingRenderer;
+        private Mesh _hintRingMesh;
         private Vector3 _rejectOriginPos;
         private bool _hasRejectOrigin;
         private Transform _suctionRing;
@@ -89,6 +104,7 @@ namespace SnackyGo.Features.Gameplay
         /// <summary>Đặt lại trạng thái ban đầu khi lấy từ pool cho màn mới.</summary>
         public void ResetView()
         {
+            ClearDragHint();
             KillSequence();
             KillRejectTween();
             StopSuctionVfx();
@@ -107,13 +123,18 @@ namespace SnackyGo.Features.Gameplay
         public void SetColor(Color color)
         {
             _ringColor = color;
-            ApplyColor(ring, _isUsed ? usedColor : _ringColor);
+            ApplyRingColor();
             ApplyColor(core, coreColor);
         }
 
         /// <summary>Ẩn hoặc hiện lỗ khi lỗ biến mất khỏi bảng.</summary>
         public void SetGone(bool gone)
         {
+            if (gone)
+            {
+                ClearDragHint();
+            }
+
             KillSequence();
             if (gone)
             {
@@ -137,6 +158,78 @@ namespace SnackyGo.Features.Gameplay
         public void SetUsed(bool used)
         {
             _isUsed = used;
+            ApplyRingColor();
+        }
+
+        /// <summary>Gợi ý lỗ nhận được tắc kè đang cầm: hiện viền dày cùng màu bao ngoài lỗ, nở nhẹ theo nhịp.</summary>
+        public void SetDragHint(bool show)
+        {
+            show = show && !_isGone && gameObject.activeInHierarchy;
+            if (show == _hint)
+            {
+                return;
+            }
+
+            KillHintTween();
+            _hint = show;
+            if (!show)
+            {
+                return;
+            }
+
+            EnsureHintRing();
+            ApplyRingAlpha(_hintRingRenderer, _isUsed ? usedColor : _ringColor, 1f);
+            _hintRing.gameObject.SetActive(true);
+            _hintRing.localScale = Vector3.one;
+            _hintTween = _hintRing.DOScale(Vector3.one * HintPulseScale, HintPulseDuration)
+                .SetEase(Ease.InOutSine)
+                .SetLoops(-1, LoopType.Yoyo)
+                .SetLink(gameObject);
+            _hintBaseScale = transform.localScale;
+            _hintScaleTween = transform.DOScale(_hintBaseScale * HintHoleScale, HintHoleScaleDuration)
+                .SetEase(Ease.OutBack)
+                .SetLink(gameObject);
+        }
+
+        private void ClearDragHint()
+        {
+            SetDragHint(false);
+        }
+
+        private void KillHintTween()
+        {
+            _hintTween?.Kill();
+            _hintTween = null;
+            if (_hintScaleTween != null)
+            {
+                _hintScaleTween.Kill();
+                _hintScaleTween = null;
+                if (this != null)
+                {
+                    transform.localScale = _hintBaseScale;
+                }
+            }
+            if (_hintRing != null)
+            {
+                _hintRing.gameObject.SetActive(false);
+            }
+        }
+
+        private void EnsureHintRing()
+        {
+            if (_hintRing != null)
+            {
+                return;
+            }
+
+            EnsureVfxRings();
+            _hintRingMesh = ProceduralMeshes.Ring(HintRingOuter, HintRingInner, 0.03f, 32, 4);
+            _hintRingMesh.name = "HoleHintRingMesh";
+            CreateVfxRing("HintRing", out _hintRing, out _hintRingRenderer, _hintRingMesh);
+        }
+
+        private void ApplyRingColor()
+        {
             ApplyColor(ring, _isUsed ? usedColor : _ringColor);
         }
 
@@ -184,6 +277,7 @@ namespace SnackyGo.Features.Gameplay
                 return;
             }
 
+            ClearDragHint();
             KillSequence();
             StopSuctionVfx();
             CaptureScales();
@@ -218,6 +312,7 @@ namespace SnackyGo.Features.Gameplay
         /// </summary>
         public void PlayConsume(bool disappear, Action onComplete, Color? effectColor = null)
         {
+            ClearDragHint();
             StopSuctionVfx();
             _isReceiving = false;
             ApplyRingSpinSpeed();
@@ -342,6 +437,7 @@ namespace SnackyGo.Features.Gameplay
 
         private void OnDisable()
         {
+            ClearDragHint();
             _isReceiving = false;
             KillSequence();
             KillRejectTween();
@@ -351,10 +447,17 @@ namespace SnackyGo.Features.Gameplay
 
         private void OnDestroy()
         {
+            KillHintTween();
             KillSequence();
             KillRejectTween();
             StopSuctionVfx();
             StopShockwaveVfx();
+            if (_hintRingMesh != null)
+            {
+                Destroy(_hintRingMesh);
+                _hintRingMesh = null;
+            }
+
             if (_vfxRingMesh != null)
             {
                 Destroy(_vfxRingMesh);
@@ -421,7 +524,7 @@ namespace SnackyGo.Features.Gameplay
             }
         }
 
-        private void CreateVfxRing(string objName, out Transform ringTransform, out Renderer ringRenderer)
+        private void CreateVfxRing(string objName, out Transform ringTransform, out Renderer ringRenderer, Mesh mesh = null)
         {
             GameObject go = new GameObject(objName);
             go.transform.SetParent(transform, false);
@@ -429,7 +532,7 @@ namespace SnackyGo.Features.Gameplay
             go.transform.localRotation = Quaternion.identity;
 
             MeshFilter mf = go.AddComponent<MeshFilter>();
-            mf.sharedMesh = _vfxRingMesh;
+            mf.sharedMesh = mesh != null ? mesh : _vfxRingMesh;
 
             MeshRenderer mr = go.AddComponent<MeshRenderer>();
             mr.sharedMaterial = _vfxRingMaterial;

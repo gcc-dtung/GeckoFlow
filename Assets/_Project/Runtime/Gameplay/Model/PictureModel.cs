@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
-    /// Model C# thuần của bức tranh pixel: quản lý màu từng ô, vùng ô trống thông xuống mép dưới,
+    /// Model C# thuần của bức tranh pixel: quản lý màu từng ô, vùng ô trống thông ra hành lang quanh khung (4 mép),
     /// trạng thái lộ của pixel và thứ tự chọn pixel mục tiêu (GDD mục 3.1).
     /// </summary>
     public sealed class PictureModel
@@ -12,14 +12,14 @@ namespace SnackyGo.Features.Gameplay
         /// <summary>Giá trị biểu thị ô trống hoặc pixel đã bị ăn.</summary>
         public const int Empty = -1;
 
-        /// <summary>Không còn hành lang bên ngoài mép trái/phải — hai bên tranh bị chặn kín bởi tường.</summary>
-        public const int SideCorridorWidth = 0;
+        /// <summary>Mỗi mép trái / phải có 1 cột hành lang để tắc kè bò vòng quanh khung và ăn từ mép đó.</summary>
+        public const int SideCorridorWidth = 1;
 
-        /// <summary>Cột hành lang trái (= 0 vì tường áp sát mép trái tranh).</summary>
+        /// <summary>Cột hành lang trái nằm ngay ngoài lưới pixel.</summary>
         public const int LeftCorridorColumn = -SideCorridorWidth;
 
-        /// <summary>Hàng trên cùng được phép đi (= 0 vì tường áp sát mép trên tranh).</summary>
-        public const int TopCorridorRow = 0;
+        /// <summary>Hàng hành lang trên nối hai làn bên, nằm ngay ngoài lưới pixel.</summary>
+        public const int TopCorridorRow = -1;
 
         /// <summary>Hai hàng trống dưới pixel để rắn từ khay bò vào tranh và quay về cửa khay.</summary>
         public const int BottomCorridorRows = 2;
@@ -101,7 +101,7 @@ namespace SnackyGo.Features.Gameplay
         }
 
         /// <summary>
-        /// Kiểm tra ô (r, c) có phải là ô trống thông (4 hướng qua các ô trống) xuống vùng mép dưới hay không.
+        /// Kiểm tra ô (r, c) có phải là ô trống thông (4 hướng qua các ô trống) ra mép khung (bất kỳ phía nào) hay không.
         /// Túi trống bị bọc kín hoàn toàn bởi pixel trả về <c>false</c>.
         /// </summary>
         public bool IsOpen(int r, int c)
@@ -116,7 +116,7 @@ namespace SnackyGo.Features.Gameplay
 
         /// <summary>
         /// Kiểm tra ô (r, c) có chứa pixel đang lộ ra hay không:
-        /// pixel không trống nằm ở hàng dưới cùng hoặc kề 4 hướng với một ô trống đang thông (<see cref="IsOpen"/>).
+        /// pixel không trống nằm trên mép khung (trái / trên / phải / dưới) hoặc kề 4 hướng với một ô trống đang thông (<see cref="IsOpen"/>).
         /// </summary>
         public bool IsExposed(int r, int c)
         {
@@ -400,16 +400,22 @@ namespace SnackyGo.Features.Gameplay
             PixelEaten?.Invoke(new Cell(r, c), eatenColor);
         }
 
-        /// <summary>Tính vùng thông ban đầu bằng BFS từ các ô trống trên hàng đáy (3 cạnh trái/trên/phải bị chặn bởi tường).</summary>
+        /// <summary>Tính vùng thông ban đầu bằng BFS từ các ô trống trên cả 4 mép khung (hành lang bao quanh tranh).</summary>
         private void ComputeInitialOpen()
         {
             int head = 0;
             int tail = 0;
-            int bottomRow = Height - 1;
 
             for (int c = 0; c < Width; c++)
             {
-                TryMarkOpen(bottomRow, c, ref tail);
+                TryMarkOpen(0, c, ref tail);
+                TryMarkOpen(Height - 1, c, ref tail);
+            }
+
+            for (int r = 0; r < Height; r++)
+            {
+                TryMarkOpen(r, 0, ref tail);
+                TryMarkOpen(r, Width - 1, ref tail);
             }
 
             while (head < tail)
@@ -469,7 +475,7 @@ namespace SnackyGo.Features.Gameplay
 
         private bool TouchesOpen(int r, int c)
         {
-            if (r == Height - 1)
+            if (r == 0 || r == Height - 1 || c == 0 || c == Width - 1)
             {
                 return true;
             }

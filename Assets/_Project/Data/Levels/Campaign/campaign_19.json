@@ -116,7 +116,7 @@
                 "segs": [
                     {
                         "color": "B",
-                        "value": 191,
+                        "value": 80,
                         "len": 5
                     }
                 ],
@@ -208,7 +208,7 @@
                 "segs": [
                     {
                         "color": "B",
-                        "value": 190,
+                        "value": 80,
                         "len": 3
                     }
                 ],
@@ -240,7 +240,7 @@
                 "segs": [
                     {
                         "color": "B",
-                        "value": 190,
+                        "value": 80,
                         "len": 4
                     }
                 ],
@@ -336,7 +336,7 @@
                 "segs": [
                     {
                         "color": "B",
-                        "value": 190,
+                        "value": 80,
                         "len": 3
                     }
                 ],
@@ -364,7 +364,7 @@
                 "segs": [
                     {
                         "color": "M",
-                        "value": 115,
+                        "value": 70,
                         "len": 3
                     }
                 ],
@@ -396,7 +396,7 @@
                 "segs": [
                     {
                         "color": "N",
-                        "value": 60,
+                        "value": 51,
                         "len": 4
                     }
                 ],
@@ -424,7 +424,7 @@
                 "segs": [
                     {
                         "color": "M",
-                        "value": 115,
+                        "value": 70,
                         "len": 3
                     }
                 ],

@@ -85,7 +85,8 @@ namespace SnackyGo.Features.Gameplay
             float gridWidth = cols * cellSize;
             float gridHeight = rows * cellSize;
             float originX = boardRect.center.x - (gridWidth * 0.5f);
-            float topZ = boardRect.center.y + (gridHeight * 0.5f);
+            // Lưới bám mép trên vùng bảng (sát khay như HoleOut); chỗ dư dồn xuống dưới để bảng giãn xuống.
+            float topZ = boardRect.yMax - safeMargin;
 
             return new Metrics(rows, cols, cellSize, originX, topZ);
         }

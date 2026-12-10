@@ -10,6 +10,14 @@ namespace SnackyGo.Features.Gameplay.Tests
     /// </summary>
     public class ColorBlastPaletteTests
     {
+        // Bảng màu là static: Play ở theme sáng để lại tông dịu, test luôn kiểm trên tông gốc.
+        [SetUp]
+        public void ResetTones()
+        {
+            ColorBlastPalette.PendingLight = false;
+            ColorBlastPalette.ApplyPendingTones();
+        }
+
         [Test]
         public void ToGeckoPalette_MauKhoiDoiSangMatTren_MauLaGiuNguyen()
         {

@@ -50,6 +50,10 @@ namespace SnackyGo.Game
         [SerializeField] private SettingsPopup settingsPopup;
         [SerializeField] private SettingsButton[] settingsButtons;
 
+        [Header("Theme")]
+        [SerializeField] private GameplayTheme gameplayTheme;
+        [SerializeField] private ThemeToggleButton[] themeButtons;
+
         [Header("App / Menu")]
         [SerializeField] private ScreenFlow screenFlow;
         [SerializeField] private MainMenuNavigator mainMenu;
@@ -106,6 +110,17 @@ namespace SnackyGo.Game
             }
 
             Require(gameplay)?.Init(config.levels, mainCamera, save);
+            Require(gameplayTheme)?.Init(save);
+            if (themeButtons != null)
+            {
+                for (int i = 0; i < themeButtons.Length; i++)
+                {
+                    if (themeButtons[i] != null)
+                    {
+                        themeButtons[i].Init(save);
+                    }
+                }
+            }
             if (gameplay != null)
             {
                 Require(gameplayUI)?.Init(gameplay, screenFlow);

@@ -26,10 +26,10 @@ namespace SnackyGo.Features.Gameplay
         public const int MinDimension = 15;
         public const int MaxDimension = 32;
 
-        /// <summary>Bề rộng tối đa: tranh được nới 2 bên (<see cref="PictureWiden"/>) để lấp khung rộng.</summary>
-        public const int MaxWidth = 48;
+        /// <summary>Bề rộng tối đa: vừa màn dọc, ô pixel không bé quá; chiều cao tùy level (tới <see cref="MaxDimension"/>).</summary>
+        public const int MaxWidth = 30;
 
-        /// <summary>Tranh mới cao 15–32 ô, rộng 15–48 ô; giữ cỡ 21×14 cho các màn cũ.</summary>
+        /// <summary>Tranh mới rộng 15–30 ô, cao 15–32 ô (màn dễ 15×15, T-084); giữ cỡ 21×14 cho các màn cũ.</summary>
         public static bool IsSupportedSize(int width, int height)
         {
             return (width >= MinDimension && width <= MaxWidth

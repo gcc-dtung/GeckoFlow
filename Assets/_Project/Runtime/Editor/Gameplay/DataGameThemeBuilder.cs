@@ -38,7 +38,7 @@ namespace SnackyGo.Features.Gameplay
             SetMaterial(so,"plinthMeshFilter",border);SetMaterial(so,"borderTemplate",border);
             so.ApplyModifiedPropertiesWithoutUndo();
             var pictureSo=new SerializedObject(Object.FindObjectOfType<PictureView>(true));
-            pictureSo.FindProperty("pixelMesh").objectReferenceValue=AssetDatabase.LoadAssetAtPath<Mesh>("Assets/_Project/Source/Art/InGame/Meshes/DataGame/PixelBlockLite.asset");
+            pictureSo.FindProperty("pixelMesh").objectReferenceValue=AssetDatabase.LoadAssetAtPath<Mesh>("Assets/_Project/Source/Art/InGame/Meshes/PixelBlockRounded.asset");
             pictureSo.FindProperty("seamlessPixels").boolValue=true;
             pictureSo.ApplyModifiedPropertiesWithoutUndo();
             SetMaterial(pictureSo,"frameMeshFilter",border);SetMaterial(pictureSo,"backPlateMeshFilter",picturePanel);
@@ -55,7 +55,7 @@ namespace SnackyGo.Features.Gameplay
 
         public static void ApplyPictureStyle(PictureView picture)
         {
-            var blockMesh = AssetDatabase.LoadAssetAtPath<Mesh>("Assets/_Project/Source/Art/InGame/Meshes/DataGame/PixelBlockLite.asset");
+            var blockMesh = AssetDatabase.LoadAssetAtPath<Mesh>("Assets/_Project/Source/Art/InGame/Meshes/PixelBlockRounded.asset");
 
             var so = new SerializedObject(picture);
             if (blockMesh != null) so.FindProperty("pixelMesh").objectReferenceValue = blockMesh;

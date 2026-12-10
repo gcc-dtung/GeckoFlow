@@ -16,7 +16,7 @@
             "kind": "info",
             "gecko": 0,
             "message": "Tắc kè sẽ bò lên ăn các ô cùng màu đang lộ ở đáy tranh!",
-            "highlightColor": "T",
+            "highlightColor": "G",
             "duration": 3.0
         },
         {
@@ -36,7 +36,7 @@
                 "r": 0,
                 "c": 0,
                 "colors": [
-                    "O"
+                    "E"
                 ],
                 "kind": "normal",
                 "frozen": 0
@@ -45,8 +45,8 @@
                 "r": 4,
                 "c": 6,
                 "colors": [
-                    "T",
-                    "T"
+                    "G",
+                    "G"
                 ],
                 "kind": "normal",
                 "frozen": 0
@@ -55,7 +55,7 @@
                 "r": 0,
                 "c": 6,
                 "colors": [
-                    "N"
+                    "Y"
                 ],
                 "kind": "normal",
                 "frozen": 0
@@ -64,7 +64,7 @@
                 "r": 4,
                 "c": 0,
                 "colors": [
-                    "W"
+                    "K"
                 ],
                 "kind": "normal",
                 "frozen": 0
@@ -84,8 +84,8 @@
                 ],
                 "segs": [
                     {
-                        "color": "T",
-                        "value": 179,
+                        "color": "G",
+                        "value": 37,
                         "len": 2
                     }
                 ],
@@ -112,8 +112,8 @@
                 ],
                 "segs": [
                     {
-                        "color": "O",
-                        "value": 110,
+                        "color": "E",
+                        "value": 63,
                         "len": 3
                     }
                 ],
@@ -136,8 +136,8 @@
                 ],
                 "segs": [
                     {
-                        "color": "W",
-                        "value": 40,
+                        "color": "K",
+                        "value": 42,
                         "len": 2
                     }
                 ],
@@ -160,8 +160,8 @@
                 ],
                 "segs": [
                     {
-                        "color": "N",
-                        "value": 80,
+                        "color": "Y",
+                        "value": 47,
                         "len": 2
                     }
                 ],
@@ -184,8 +184,8 @@
                 ],
                 "segs": [
                     {
-                        "color": "T",
-                        "value": 180,
+                        "color": "G",
+                        "value": 36,
                         "len": 2
                     }
                 ],

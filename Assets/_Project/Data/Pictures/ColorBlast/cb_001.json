@@ -1,47 +1,43 @@
 {
     "id": "cb_001",
-    "name": "ColorBlast #4103",
+    "name": "ColorBlast #2414 Octopus 15x15",
     "theme": "ColorBlast",
-    "source": "ColorBlast/Level_4103.bytes",
-    "width": 31,
-    "height": 19,
+    "source": "ColorBlast/Level_2414.bytes (thu nhỏ 2×, T-084)",
+    "width": 15,
+    "height": 15,
     "palette": [
         {
-            "key": "N",
-            "color": "#692C17"
+            "key": "E",
+            "color": "#1D6553"
         },
         {
-            "key": "O",
-            "color": "#FF6200"
+            "key": "G",
+            "color": "#3FAC1D"
         },
         {
-            "key": "T",
-            "color": "#2FAACF"
+            "key": "K",
+            "color": "#2F2F2F"
         },
         {
-            "key": "W",
-            "color": "#CCCCCC"
+            "key": "Y",
+            "color": "#D2A626"
         }
     ],
     "rows": [
-        "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
-        "TTTTTTTTTTTTTTTNNTNTTTTTTTTTTTT",
-        "TTTTTTTTTTTTTTNOONONTTTTTTTTTTT",
-        "TTTTTTTTTTTTTTNOONOONTTTTTTTTTT",
-        "TTTTTTTTTTTTTTNOWONONTTTTTTTTTT",
-        "TTTTTTTTTTTTTTNOWOONNNTTTTTTTTT",
-        "TTTTTTTTNNNNTTNOOOOOOONTTTTTTTT",
-        "TTTTTTNNOOOONTNOOOOOOONTTTTTTTT",
-        "TTTTTNONOOOOONNOOOOOOOWNTTTTTTT",
-        "TTTTTNOOOOOOOONOOOOOONWNNTTTTTT",
-        "TTTTTNOOOOOOOONWOWWOWWWWNTTTTTT",
-        "TTTTTNWOOOOOOOOWWWWWWNWWNTTTTTT",
-        "TTTTTNNOOOOOOOOOWWWWWWNNTTTTTTT",
-        "TTTTTTNOOOOOOOOOOWWNNNNTTTTTTTT",
-        "TTTTTTNOOWNWWOOOOOONTTTTTTTTTTT",
-        "TTTTTTNWWNNNNWOOOOOWNNTTTTTTTTT",
-        "TTTTTTNWWWNTTNNNNOOWWNTTTTTTTTT",
-        "TTTTTTNNNNNTTTTTNNNNNNTTTTTTTTT",
-        "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT"
+        "EEEEEYYYYYEEEEE",
+        "EEEEYYKKKYYEEEE",
+        "EEEYYKGGGKYYEEE",
+        "EEYYKGGGGGKYYEE",
+        "EYYKKGGGGGKKYYE",
+        "EYKGKGGGGGKGKYE",
+        "YKGGGKGYGKGGGKY",
+        "YKKKGKGGGKGKKKY",
+        "YKGGGGGGGGGGGKY",
+        "EYGGGGKGKGGGGYE",
+        "EYYKGGGGGGGKYYE",
+        "EEYKGGGGGGGKYEE",
+        "EEEKGGKGGGGKEEE",
+        "EEEEKYYKKYKYEEE",
+        "EEEEEYYYYYEEEEE"
     ]
 }

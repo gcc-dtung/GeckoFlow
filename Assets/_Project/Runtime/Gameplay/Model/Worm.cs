@@ -40,6 +40,7 @@ namespace SnackyGo.Features.Gameplay
         internal int FailedAtTraffic;
         internal int FailedGeckoId;
         internal int FailedColor;
+        internal bool FailedSteal;
         internal float TimeAtHome;
         internal int YieldToSlot = -1;
         internal Cell Direction;

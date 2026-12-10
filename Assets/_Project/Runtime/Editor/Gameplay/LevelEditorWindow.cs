@@ -482,7 +482,7 @@ namespace SnackyGo.Features.Gameplay
                 EditorGUILayout.LabelField("Kích thước tranh", $"{_currentPicture.width} × {_currentPicture.height} ô (tự vừa khung)");
                 DrawWidenPicture();
             }
-            EditorGUILayout.HelpBox("Chọn tranh riêng cho từng level. Tranh cao 15–32 ô, rộng 15–48 ô (nới 2 bên cho kín khung).", MessageType.Info);
+            EditorGUILayout.HelpBox("Chọn tranh riêng cho từng level. Tranh rộng 15–30 ô, cao 15–32 ô (nới 2 bên tối đa tới 30 cột).", MessageType.Info);
         }
 
         /// <summary>Nới tranh 2 bên bằng pixel thật cho tranh lấp khung rộng (<see cref="PictureWiden"/>), lưu luôn tranh + màn.</summary>

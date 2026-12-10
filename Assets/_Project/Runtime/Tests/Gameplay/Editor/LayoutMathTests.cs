@@ -39,7 +39,7 @@ namespace SnackyGo.Features.Gameplay.Tests
             Assert.AreEqual((LayoutMath.DesignHeight * 0.5f) * Px, layout.OrthoSize, Epsilon);
             AssertRectMatchesDesignPx(layout.Hud, 0f, 540f, 0f, 79f, "Hud");
             AssertRectMatchesDesignPx(layout.Booster, 0f, 540f, 908f, 1000f, "Booster");
-            Assert.AreEqual(LayoutMath.ContentWidthPx * Px, layout.Board.width, Epsilon);
+            Assert.AreEqual(LayoutMath.BoardWidthPx * Px, layout.Board.width, Epsilon);
             Assert.AreEqual(LayoutMath.BoardBoosterGapPx * Px, layout.Board.yMin - layout.Booster.yMax, Epsilon);
 
             // Thiếu chỗ cho tranh vuông 524 px: tranh co lại, bảng giữ chiều cao tối thiểu mặc định.
@@ -71,7 +71,9 @@ namespace SnackyGo.Features.Gameplay.Tests
 
             Assert.Less(layout.Picture.width, LayoutMath.ContentWidthPx * Px);
             var metrics = BoardGeometry.Compute(layout.Board, 9, 9);
-            Assert.GreaterOrEqual(metrics.CellSize, LayoutMath.MinBoardCellPx * Px - Epsilon);
+            // Bảng 9 cột trong bề ngang BoardWidthPx không đạt nổi MinBoardCellPx: ô chỉ cần đầy bề ngang.
+            float widthCellPx = (LayoutMath.BoardWidthPx - (BoardGeometry.DefaultMargin * LayoutMath.PxPerUnit * 2f)) / 9f;
+            Assert.GreaterOrEqual(metrics.CellSize, Mathf.Min(LayoutMath.MinBoardCellPx, widthCellPx) * Px - Epsilon);
             AssertAllRectsInsideVisibleArea(layout, aspect);
         }
 
@@ -81,9 +83,9 @@ namespace SnackyGo.Features.Gameplay.Tests
             // Dư chỗ: bảng 6x6 đủ ô đầy bề rộng, tranh giữ chiều cao tự nhiên.
             Assert.AreEqual(200f, LayoutMath.ComputePictureHeightPx(1000f, 200f, 6, 6), Epsilon);
             // Thiếu chỗ: tranh co nhưng không dưới mức ưu tiên khi bảng còn co được về ô tối thiểu.
-            float h = LayoutMath.ComputePictureHeightPx(726f, 524f, 7, 7);
+            float h = LayoutMath.ComputePictureHeightPx(850f, 524f, 7, 7);
             Assert.AreEqual(LayoutMath.PreferredMinPictureHeightPx, h, Epsilon);
-            Assert.GreaterOrEqual(726f - h, LayoutMath.MinBoardHeightPx(7, 7) - Epsilon);
+            Assert.GreaterOrEqual(850f - h, LayoutMath.MinBoardHeightPx(7, 7) - Epsilon);
         }
 
         [Test]
@@ -211,6 +213,21 @@ namespace SnackyGo.Features.Gameplay.Tests
             Assert.Greater(layout.Picture.yMin, layout.Tray.yMax - Epsilon);
             Assert.Greater(layout.Tray.yMin, layout.Board.yMax - Epsilon);
             Assert.Greater(layout.Board.yMin, layout.Booster.yMax - Epsilon);
+        }
+
+        [Test]
+        public void Compute_CameraNghieng_ChiaSinPitch_PhuKinManVaTranhTo()
+        {
+            const float aspect = 9f / 19.5f;
+            float sin = Mathf.Sin(62f * Mathf.Deg2Rad);
+            var flat = LayoutMath.Compute(aspect, 0f, 0f, 30, 30, 9, 11);
+            var tilted = LayoutMath.Compute(aspect, 0f, 0f, 30, 30, 9, 11, sin);
+
+            // Đáy booster chạm đáy màn sau khi chiếu (Z * sin = -OrthoSize).
+            Assert.AreEqual(-tilted.OrthoSize, tilted.Booster.yMin * sin, 1e-3f);
+            Assert.AreEqual(flat.OrthoSize, tilted.OrthoSize, Epsilon);
+            // Bù góc nghiêng thì tranh không nhỏ hơn bản nhìn thẳng.
+            Assert.GreaterOrEqual(tilted.Picture.width, flat.Picture.width - Epsilon);
         }
 
         private static void AssertRectInside(Rect rect, float halfX, float halfZ, string regionName)

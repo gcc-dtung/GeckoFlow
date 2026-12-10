@@ -24,6 +24,11 @@ namespace SnackyGo.Features.Gameplay
                 ProceduralMeshes.RoundedBox(new Vector3(1f, 0.5f, 1f), 0.24f, 4, false));
 
             SaveOrUpdateMesh(
+                OutputFolder + "/SM_PictureCell.asset",
+                // Ô tranh đầu bo tròn rộng (bo 60 % nửa cạnh), chân vuông, cao 0,95 ô; 4 đoạn bo, 3 đoạn góc, 1 đoạn thân (97 đỉnh / ô, ngang SM_PixelBlock).
+                ProceduralMeshes.PictureCell(0.95f, 0.6f, 4, 3, 1));
+
+            SaveOrUpdateMesh(
                 OutputFolder + "/SM_RoundedBox.asset",
                 ProceduralMeshes.RoundedBox(Vector3.one, 0.2f, 3, true));
 

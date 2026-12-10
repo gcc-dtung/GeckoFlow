@@ -2584,7 +2584,7 @@ namespace SnackyGo.Features.Gameplay
 
             float luminance = color.grayscale;
             Color frost = new Color(luminance * 0.55f + 0.36f, luminance * 0.55f + 0.41f, luminance * 0.55f + 0.45f, color.a);
-            return Color.Lerp(color, frost, 0.53f);
+            return Color.Lerp(color, frost, 0.22f); // nhẹ thôi: rắn trong băng vẫn phải nhận ra màu.
         }
 
         private Color ResolveDisplayCellColor(int cellIndex)

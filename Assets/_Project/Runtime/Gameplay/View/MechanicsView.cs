@@ -31,6 +31,8 @@ namespace SnackyGo.Features.Gameplay
         private const float KeyYOffset = 0.48f;
         private const float SpawnerYOffset = 0.35f;
         private const float HiddenYOffset = 0.45f;
+        private const float HiddenBodyT = 0.42f;
+        private const float HiddenBodyTShort = 0.56f;
         private const float FloorYOffset = 0.065f;
 
         // Sàn màu là khung viền (mesh SM_FloorFrame trong MarkerFloor) đúng màu tắc kè, ruột để lộ ô bảng; 0 = không pha trắng.
@@ -80,7 +82,7 @@ namespace SnackyGo.Features.Gameplay
         [SerializeField] private LockKeyFxView lockKeyFxTemplate;
 
         [Header("Colors")]
-        [SerializeField] private Color iceColor = new Color(0.08f, 0.64f, 0.91f, 0.39f);
+        [SerializeField] private Color iceColor = new Color(0.08f, 0.64f, 0.91f, 0.24f);
         [SerializeField] private Color rockColor = new Color(0.55f, 0.57f, 0.62f, 1f);
         [SerializeField] private Color lockGold = new Color(255f / 255f, 201f / 255f, 40f / 255f, 1f);
         [SerializeField] private Color lockSilver = new Color(212f / 255f, 221f / 255f, 232f / 255f, 1f);
@@ -999,6 +1001,8 @@ namespace SnackyGo.Features.Gameplay
             }
 
             BoardGeometry.Metrics metrics = _boardView.Metrics;
+            // Dấu cơ chế đặt theo vị trí thế giới; xoay theo bảng nghiêng để nằm phẳng trên mặt bảng.
+            GetContainer().rotation = _boardView.transform.rotation;
             float cellSize = metrics.CellSize;
             _lastCellSize = cellSize;
             _lastGridRect = metrics.GridRect;
@@ -1158,8 +1162,12 @@ namespace SnackyGo.Features.Gameplay
                     marker.gameObject.SetActive(true);
                 }
 
-                Vector3 pos = gv.GetJointPosition(1);
-                pos.y += hiddenYOffset;
+                // Đứng đúng chỗ số giá trị trên thân (GeckoSkin.valuePositionT 0.42, rắn 2 ô 0.56) để che số tới khi lộ màu.
+                int last = gv.JointCount - 1;
+                float f = last * (last <= 1 ? HiddenBodyTShort : HiddenBodyT);
+                int i0 = Mathf.Clamp(Mathf.FloorToInt(f), 0, last);
+                int i1 = Mathf.Min(i0 + 1, last);
+                Vector3 pos = Vector3.Lerp(gv.GetJointPosition(i0), gv.GetJointPosition(i1), f - i0) + (BoardUp(gv) * hiddenYOffset);
                 marker.Place(pos, hiddenSize);
             }
         }
@@ -1537,27 +1545,29 @@ namespace SnackyGo.Features.Gameplay
             }
         }
 
+        private static Vector3 BoardUp(GeckoView gv) => gv.transform.parent != null ? gv.transform.parent.up : Vector3.up;
+
         private static void ResolveHeadPose(GeckoView gv, float cellSize, out Vector3 headFloorPos, out Vector3 headForward)
         {
+            // "Xuống sàn" theo pháp tuyến bảng (bảng nghiêng theo camera).
+            Vector3 up = BoardUp(gv);
             Transform headModel = gv.Skin != null ? gv.Skin.HeadModel : null;
             if (headModel != null && headModel.gameObject.activeInHierarchy)
             {
-                Vector3 pos = headModel.position;
-                headFloorPos = new Vector3(pos.x, pos.y - (cellSize * HeadModelLiftCells), pos.z);
+                headFloorPos = headModel.position - (up * (cellSize * HeadModelLiftCells));
                 headForward = headModel.forward;
                 return;
             }
 
             Vector3 headPos = gv.GetJointPosition(0);
-            headFloorPos = new Vector3(headPos.x, headPos.y - BoardView.GeckoY, headPos.z);
+            headFloorPos = headPos - (up * BoardView.GeckoY);
             headForward = gv.JointCount >= 2 ? headPos - gv.GetJointPosition(1) : Vector3.back;
         }
 
         private static Vector3 ResolveNeckPose(GeckoView gv, float cellSize, out Vector3 headForward)
         {
             ResolveHeadPose(gv, cellSize, out Vector3 headFloor, out headForward);
-            Vector3 flatForward = headForward;
-            flatForward.y = 0f;
+            Vector3 flatForward = Vector3.ProjectOnPlane(headForward, BoardUp(gv));
             if (flatForward.sqrMagnitude > 1e-6f)
             {
                 flatForward.Normalize();
@@ -1580,8 +1590,8 @@ namespace SnackyGo.Features.Gameplay
         {
             Vector3 cur = gv.GetJointPosition(jointIdx);
             Vector3 prev = gv.GetJointPosition(jointIdx - 1);
-            Vector3 dIn = cur - prev;
-            dIn.y = 0f;
+            Vector3 up = BoardUp(gv);
+            Vector3 dIn = Vector3.ProjectOnPlane(cur - prev, up);
             if (dIn.sqrMagnitude > 1e-6f)
             {
                 dIn.Normalize();
@@ -1591,14 +1601,13 @@ namespace SnackyGo.Features.Gameplay
                 dIn = Vector3.forward;
             }
 
-            Vector3 ringPos = new Vector3(cur.x, cur.y - BoardView.GeckoY, cur.z);
+            Vector3 ringPos = cur - (up * BoardView.GeckoY);
             Vector3 tangent = dIn;
 
             if (jointIdx + 1 < gv.JointCount)
             {
                 Vector3 next = gv.GetJointPosition(jointIdx + 1);
-                Vector3 dOut = next - cur;
-                dOut.y = 0f;
+                Vector3 dOut = Vector3.ProjectOnPlane(next - cur, up);
                 if (dOut.sqrMagnitude > 1e-6f)
                 {
                     dOut.Normalize();

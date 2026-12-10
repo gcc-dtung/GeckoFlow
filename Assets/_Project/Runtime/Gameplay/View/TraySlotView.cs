@@ -39,13 +39,20 @@ namespace SnackyGo.Features.Gameplay
         private const float HoleCloseShrinkDuration = 0.20f;
         private const float WarningPulseHalfPeriod = 0.45f;
 
+        // Hố khay theme sáng: lòng đen (bán kính mesh 0.30) nới ra gần mép viền (0.46), nhấc lên trên mặt viền; số nhỏ lại.
+        private const float LightCoreScale = 1.2f;
+        private const float LightCoreLift = 0.07f;
+        private const float LightCountHeight = 0.2f;
+        // Đẩy số về phía camera (không đổi vị trí trên màn hình) để chữ đứng không bị mép vòng lỗ che nửa dưới.
+        private const float LightCountTowardCamera = 0.6f;
+        private const float LightCountFontScale = 0.85f;
+
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         private static readonly int RingBandsId = Shader.PropertyToID("_RingBands");
         private static readonly int RingSpinSpeedId = Shader.PropertyToID("_RingSpinSpeed");
         private static readonly int SpecColorId = Shader.PropertyToID("_SpecColor");
         private static readonly int RimColorId = Shader.PropertyToID("_RimColor");
         private static readonly int MouthOpenId = Animator.StringToHash("MouthOpen");
-        private static readonly Quaternion CameraFacingRotation = Quaternion.Euler(90f, 0f, 0f);
         private static MaterialPropertyBlock _sharedPropBlock;
 
         [Header("References")]
@@ -73,6 +80,14 @@ namespace SnackyGo.Features.Gameplay
         [SerializeField] private Color occupiedBaseColor = new Color(0.18f, 0.25f, 0.42f, 1f);
         [SerializeField] private Color warningBaseColor = new Color(0.62f, 0.2f, 0.24f, 1f);
 
+        [Header("Theme sáng")]
+        [Tooltip("Sprite hố cam (con của Base để punch / scale theo đế); bật thay đế tối khi theme sáng.")]
+        [SerializeField] private SpriteRenderer holeSprite;
+        [SerializeField] private Color lightWarningTint = new Color(1f, 0.55f, 0.55f, 1f);
+        [SerializeField] private Color lightLockedTint = new Color(0.78f, 0.72f, 0.70f, 1f);
+        private bool _lightTheme;
+        private Color _lastBaseColor;
+
         private Vector3 _baseScale = Vector3.one;
         private Vector3 _curledBaseScale = Vector3.one;
         private Vector3 _holeBaseScale = Vector3.one;
@@ -82,6 +97,10 @@ namespace SnackyGo.Features.Gameplay
         private Vector3 _headBasePosition = Vector3.zero;
         private Vector3 _headBaseScale = Vector3.one;
         private Vector3 _countBaseScale = Vector3.one;
+        private Vector3 _countBasePosition;
+        private float _countDarkFontSize;
+        private Vector3 _coreDarkScale = Vector3.one;
+        private Vector3 _coreDarkPosition;
         private bool _scalesCaptured;
         private bool _isOccupied;
         private bool _isLocked;
@@ -261,6 +280,7 @@ namespace SnackyGo.Features.Gameplay
         /// <summary>Ẩn hoặc hiện hình tắc kè, giữ nguyên vòng lỗ và số đếm.</summary>
         public void SetGeckoVisible(bool visible)
         {
+            visible &= !_lightTheme; // theme sáng: lỗ chỉ có viền màu + lòng đen + số, không hiện đầu.
             Transform gecko = UsesEmerge ? emergeHead : curledGecko;
             if (gecko != null && gecko.gameObject.activeSelf != visible)
             {
@@ -289,7 +309,7 @@ namespace SnackyGo.Features.Gameplay
         /// <summary>Vị trí miệng đầu tắc kè trên khay (đích để các khối pixel chạy vào).</summary>
         public bool TryGetMouthWorldPosition(out Vector3 position)
         {
-            if (emergeHead != null)
+            if (emergeHead != null && !_lightTheme)
             {
                 float s = Mathf.Max(0.1f, transform.lossyScale.x);
                 position = emergeHead.position + (emergeHead.forward * (0.22f * s)) + (Vector3.up * (0.18f * s));
@@ -356,7 +376,7 @@ namespace SnackyGo.Features.Gameplay
                 seq.Insert(HoleOpenGrowDuration, coreTransform.DOScale(_holeCoreBaseScale, HoleOpenSettleDuration).SetEase(Ease.OutQuad));
             }
 
-            if (showHeadImmediately && emergeHead != null)
+            if (showHeadImmediately && !_lightTheme && emergeHead != null)
             {
                 emergeHead.gameObject.SetActive(true);
                 emergeHead.localPosition = _headBasePosition + new Vector3(0f, -0.04f, -HeadBackOffsetZ);
@@ -591,6 +611,8 @@ namespace SnackyGo.Features.Gameplay
             _holeBaseScale = trayHole != null ? trayHole.localScale : Vector3.one;
             _holeRingBaseScale = trayHoleRing != null ? trayHoleRing.transform.localScale : Vector3.one;
             _holeCoreBaseScale = trayHoleCore != null ? trayHoleCore.transform.localScale : Vector3.one;
+            _coreDarkScale = _holeCoreBaseScale;
+            _coreDarkPosition = trayHoleCore != null ? trayHoleCore.transform.localPosition : Vector3.zero;
             if (emergeHead != null)
             {
                 _headBasePosition = emergeHead.localPosition;
@@ -600,6 +622,8 @@ namespace SnackyGo.Features.Gameplay
             if (countText != null)
             {
                 _countBaseScale = countText.transform.localScale;
+                _countBasePosition = countText.transform.localPosition;
+                _countDarkFontSize = countText.fontSize;
             }
 
             _scalesCaptured = true;
@@ -737,7 +761,8 @@ namespace SnackyGo.Features.Gameplay
         {
             if (countText != null)
             {
-                countText.transform.localRotation = CameraFacingRotation;
+                // Quay thẳng về camera (như số trên thân rắn) để chữ không dẹt dưới camera nghiêng.
+                countText.transform.rotation = GeckoSkin.CameraFacingRotation;
             }
         }
 
@@ -962,9 +987,74 @@ namespace SnackyGo.Features.Gameplay
             target.SetPropertyBlock(_sharedPropBlock);
         }
 
+        /// <summary>Bật / tắt theme sáng: hố cam thay đế tối, màu trạng thái tô lên hố.</summary>
+        public void SetLightTheme(bool on)
+        {
+            CaptureBaseScalesIfNeeded();
+            _lightTheme = on;
+            if (countText != null && trayHole != null)
+            {
+                // Theme sáng không có đầu: số nằm sát trên lòng đen, giữa lỗ (đặt cao thì camera nghiêng làm lệch lên).
+                countText.transform.localPosition = on ? trayHole.localPosition + (Vector3.up * LightCountHeight) : _countBasePosition;
+                if (on)
+                {
+                    countText.transform.position += GeckoSkin.CameraFacingRotation * Vector3.back * LightCountTowardCamera;
+                }
+                countText.fontSize = on ? _countDarkFontSize * LightCountFontScale : _countDarkFontSize;
+                // Đậm như số trên thân rắn (prefab để Normal cho theme tối).
+                countText.fontStyle = on ? FontStyles.Bold : FontStyles.Normal;
+            }
+
+            if (trayHoleCore != null)
+            {
+                // Theme sáng: lòng đen nổi trên viền, phủ gần hết viền dày → chỉ còn rìa màu mỏng, đủ chỗ cho số.
+                _holeCoreBaseScale = on ? _coreDarkScale * LightCoreScale : _coreDarkScale;
+                trayHoleCore.transform.localScale = _holeCoreBaseScale;
+                trayHoleCore.transform.localPosition = on ? _coreDarkPosition + (Vector3.up * LightCoreLift) : _coreDarkPosition;
+            }
+
+            SetGeckoVisible(!on && _isOccupied);
+            if (baseRenderer != null)
+            {
+                baseRenderer.enabled = !on;
+            }
+
+            if (holeSprite != null)
+            {
+                holeSprite.gameObject.SetActive(on);
+            }
+
+            ApplyBaseColor(_lastBaseColor == default ? emptyBaseColor : _lastBaseColor);
+        }
+
+        // Theme sáng: quy màu đế tối ra tint của hố cam (khóa = xám, cảnh báo = đỏ theo mức nhấp nháy, còn lại = trắng).
+        private Color LightTintFor(Color baseColor)
+        {
+            if (baseColor == lockedBaseColor)
+            {
+                return lightLockedTint;
+            }
+
+            if (baseColor == occupiedBaseColor)
+            {
+                return Color.white;
+            }
+
+            Vector4 span = (Vector4)warningBaseColor - (Vector4)emptyBaseColor;
+            float lenSq = Vector4.Dot(span, span);
+            float t = lenSq > 1e-6f ? Mathf.Clamp01(Vector4.Dot((Vector4)baseColor - (Vector4)emptyBaseColor, span) / lenSq) : 0f;
+            return Color.Lerp(Color.white, lightWarningTint, t);
+        }
+
         // Ô khay nhìn thẳng từ trên xuống: tắt bóng loáng để màu chàm tối không bạc thành xám.
         private void ApplyBaseColor(Color color)
         {
+            _lastBaseColor = color;
+            if (_lightTheme && holeSprite != null)
+            {
+                holeSprite.color = LightTintFor(color);
+            }
+
             ApplyColor(baseRenderer, color);
             if (baseRenderer == null)
             {

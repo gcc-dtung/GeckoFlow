@@ -14,17 +14,17 @@ namespace SnackyGo.Features.Gameplay.Tests
     /// </summary>
     public class LevelDataTests
     {
-        [TestCase(15, 15, true)]
-        [TestCase(32, 32, true)]
-        [TestCase(15, 32, true)]
-        [TestCase(32, 15, true)]
+        [TestCase(20, 20, true)]
+        [TestCase(30, 32, true)]
+        [TestCase(20, 32, true)]
+        [TestCase(30, 20, true)]
         [TestCase(23, 27, true)]
         [TestCase(21, 14, true)]
+        [TestCase(15, 15, true)]
         [TestCase(14, 15, false)]
         [TestCase(15, 14, false)]
-        [TestCase(48, 32, true)]
-        [TestCase(49, 32, false)]
-        [TestCase(32, 33, false)]
+        [TestCase(31, 20, false)]
+        [TestCase(30, 33, false)]
         public void CheckStructure_PictureDimensions_RespectNewRangeAndLegacy(int width, int height, bool expected)
         {
             PictureData picture = CreateValid21x14Picture();

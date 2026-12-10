@@ -14,6 +14,10 @@ namespace SnackyGo.Features.Gameplay
         private readonly TrayModel _tray;
         private readonly WormConfig _config;
         private readonly WormPathfinder _pathfinder;
+        private readonly WormPlanner _planner;
+        private readonly List<WormPlanner.Request> _planRequests = new List<WormPlanner.Request>(TrayModel.MaxSlots);
+        private readonly int[] _plannedGecko = new int[TrayModel.MaxSlots];
+        private bool _planDirty;
         private readonly Worm[] _worms = new Worm[TrayModel.MaxSlots];
         private readonly Cell[] _doors = new Cell[TrayModel.MaxSlots];
         private readonly float[] _launchDelay = new float[TrayModel.MaxSlots];
@@ -89,6 +93,9 @@ namespace SnackyGo.Features.Gameplay
             _tray = tray ?? throw new ArgumentNullException(nameof(tray));
             _config = config ?? new WormConfig();
             _pathfinder = new WormPathfinder(picture, _config);
+            _planner = new WormPlanner(picture);
+            _pathfinder.SetPlan(_planner.Owner, _planner.Depth);
+            Array.Fill(_plannedGecko, -1);
 
             int segmentCapacity = Math.Max(1, _config.MaxVisibleSegments) + 1;
             int pathCapacity = (picture.Height + PictureModel.BottomCorridorRows - PictureModel.TopCorridorRow)
@@ -156,10 +163,57 @@ namespace SnackyGo.Features.Gameplay
                 return;
             }
 
+            ReplanIfTrayChanged();
             for (int i = 0; i < _worms.Length; i++)
             {
                 StepWorm(_worms[i], _tray.Slots[i], dt);
             }
+        }
+
+        /// <summary>Có tắc kè lên / rời khay hoặc 1 con vừa về khay: chia lại vùng ăn cho mọi con.</summary>
+        private void ReplanIfTrayChanged()
+        {
+            for (int i = 0; i < _plannedGecko.Length; i++)
+            {
+                TraySlot slot = _tray.Slots[i];
+                int gecko = slot.IsOccupied ? slot.GeckoId : -1;
+                if (gecko != _plannedGecko[i])
+                {
+                    _plannedGecko[i] = gecko;
+                    _planDirty = true;
+                }
+            }
+
+            if (!_planDirty)
+            {
+                return;
+            }
+
+            _planDirty = false;
+            _planRequests.Clear();
+            for (int i = 0; i < _worms.Length; i++)
+            {
+                TraySlot slot = _tray.Slots[i];
+                Worm worm = _worms[i];
+                if (!slot.IsOccupied || slot.Remaining <= 0)
+                {
+                    continue;
+                }
+
+                bool outside = worm.State != WormState.Home && worm.BodyList.Count > 0;
+                _planRequests.Add(new WormPlanner.Request
+                {
+                    Slot = i,
+                    Color = slot.Color,
+                    Quota = slot.Remaining,
+                    Start = outside ? worm.BodyList[0] : _doors[i],
+                    HasTarget = worm.State == WormState.Seek && worm.HasTarget,
+                    Target = worm.Target,
+                });
+            }
+
+            _planner.Plan(_planRequests);
+            _trafficRevision++;
         }
 
         /// <summary>Báo một khối chibi chạy đã chui vào miệng rắn ở ô khay <paramref name="slotIndex"/>.</summary>
@@ -421,12 +475,14 @@ namespace SnackyGo.Features.Gameplay
                 return false;
             }
 
+            ReplanIfTrayChanged();
             for (int i = 0; i < _worms.Length; i++)
             {
                 Worm worm = _worms[i];
                 TraySlot slot = _tray.Slots[i];
+                // Kiểm thắng / thua: pixel đã giao cho con khác đang nằm khay vẫn tính là ăn được.
                 if (worm.State == WormState.Home && slot.IsOccupied && slot.Remaining > 0
-                    && FindHomeTrip(worm, slot))
+                    && FindHomeTrip(worm, slot, allowSteal: true))
                 {
                     return true;
                 }
@@ -525,15 +581,17 @@ namespace SnackyGo.Features.Gameplay
             return false;
         }
 
-        private bool FindHomeTrip(Worm worm, TraySlot slot)
+        private bool FindHomeTrip(Worm worm, TraySlot slot, bool allowSteal = false)
         {
+            // Chờ quá lâu mà vùng mình chưa mở thì được lấy phần của con đang nằm khay.
+            allowSteal |= worm.TimeAtHome >= YieldAfterSeconds;
             if (worm.FailedAtPixels == _picture.PixelsLeft && worm.FailedAtTraffic == _trafficRevision
-                && worm.FailedGeckoId == slot.GeckoId && worm.FailedColor == slot.Color)
+                && worm.FailedGeckoId == slot.GeckoId && worm.FailedColor == slot.Color && worm.FailedSteal == allowSteal)
             {
                 return false;
             }
 
-            if (FindTrip(worm, slot.Color, _doors[worm.SlotIndex], 0))
+            if (FindTrip(worm, slot.Color, _doors[worm.SlotIndex], 0, allowSteal: allowSteal))
             {
                 return true;
             }
@@ -542,10 +600,11 @@ namespace SnackyGo.Features.Gameplay
             worm.FailedAtTraffic = _trafficRevision;
             worm.FailedGeckoId = slot.GeckoId;
             worm.FailedColor = slot.Color;
+            worm.FailedSteal = allowSteal;
             return false;
         }
 
-        private bool FindTrip(Worm worm, int color, Cell start, int heading, Worm ignored = null, int yieldSlot = -1)
+        private bool FindTrip(Worm worm, int color, Cell start, int heading, Worm ignored = null, int yieldSlot = -1, bool allowSteal = false)
         {
             _pathfinder.SetTraffic(_worms, worm, ignored);
             if (yieldSlot >= 0)
@@ -554,7 +613,7 @@ namespace SnackyGo.Features.Gameplay
             }
 
             return _pathfinder.FindTrip(start, heading, _doors[worm.SlotIndex], color, _tray.Slots[worm.SlotIndex].Remaining, worm.BodyList,
-                _outbound, _inbound, out _plannedTarget);
+                _outbound, _inbound, allowSteal, out _plannedTarget);
         }
 
         private int FindWormToYieldTo(Worm active)
@@ -755,6 +814,7 @@ namespace SnackyGo.Features.Gameplay
                 }
 
                 ResetToHome(worm);
+                _planDirty = true;
 
                 if (slot.IsOccupied && slot.Shown == 0 && slot.Remaining == 0)
                 {

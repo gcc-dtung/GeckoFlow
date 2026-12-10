@@ -1072,5 +1072,110 @@ namespace SnackyGo.Features.Gameplay
             target.SetTriangles(Triangles, 0, true);
             target.RecalculateBounds();
         }
+        /// <summary>
+        /// Khối ô tranh đầu bo tròn rộng (bo cả mép trên lẫn góc theo <paramref name="roundRatio"/> × nửa bề ngang),
+        /// chân vuông dần để 4 ô gặp nhau vẫn kín. Đáy 1 × 1 tâm ở gốc, cao từ y = 0 tới <paramref name="height"/>, không có mặt đáy.
+        /// </summary>
+        public static Mesh PictureCell(float height, float roundRatio, int bevelSegments, int cornerSegments, int wallSegments)
+        {
+            const float half = 0.5f;
+            float r = half * Mathf.Clamp(roundRatio, 0.05f, 1f);
+            height = Mathf.Max(r + MinExtent, height);
+            bevelSegments = Mathf.Max(1, bevelSegments);
+            cornerSegments = Mathf.Max(1, cornerSegments);
+            wallSegments = Mathf.Max(1, wallSegments);
+
+            // Chu vi: mỗi góc 1 cung 90°, giữa các góc là cạnh thẳng; (hướng pháp tuyến ngang, dấu góc).
+            var dirs = new List<Vector2>();
+            var signs = new List<Vector2>();
+            Vector2[] corners = { new Vector2(1, 1), new Vector2(-1, 1), new Vector2(-1, -1), new Vector2(1, -1) };
+            for (int c = 0; c < 4; c++)
+            {
+                for (int i = 0; i <= cornerSegments; i++)
+                {
+                    float a = (c * 90f + (90f * i / cornerSegments)) * Mathf.Deg2Rad;
+                    dirs.Add(new Vector2(Mathf.Cos(a), Mathf.Sin(a)));
+                    signs.Add(corners[c]);
+                }
+            }
+
+            int ringSize = dirs.Count;
+            // Mỗi vòng: (nửa bề ngang, bán kính góc, độ cao, góc vát). Thân: góc vuông ở chân → tròn sát mép bo.
+            var rings = new List<Vector4>();
+            for (int i = 0; i <= wallSegments; i++)
+            {
+                float t = (float)i / wallSegments;
+                rings.Add(new Vector4(half, r * t * t, (height - r) * t, 0f));
+            }
+
+            for (int i = 1; i <= bevelSegments; i++)
+            {
+                float a = i * Mathf.PI * 0.5f / bevelSegments;
+                float k = r * Mathf.Cos(a);
+                rings.Add(new Vector4(half - r + k, k, height - r + (r * Mathf.Sin(a)), a));
+            }
+
+            var verts = new List<Vector3>();
+            var normals = new List<Vector3>();
+            var uvs = new List<Vector2>();
+            foreach (Vector4 ring in rings)
+            {
+                for (int j = 0; j < ringSize; j++)
+                {
+                    Vector2 center = signs[j] * (ring.x - ring.y);
+                    Vector2 p = center + (dirs[j] * ring.y);
+                    verts.Add(new Vector3(p.x, ring.z, p.y));
+                    float cos = Mathf.Cos(ring.w);
+                    normals.Add(new Vector3(dirs[j].x * cos, Mathf.Sin(ring.w), dirs[j].y * cos).normalized);
+                    uvs.Add(new Vector2((float)j / ringSize, ring.z / height));
+                }
+            }
+
+            var tris = new List<int>();
+            for (int ri = 0; ri < rings.Count - 1; ri++)
+            {
+                int lo = ri * ringSize;
+                int hi = lo + ringSize;
+                for (int j = 0; j < ringSize; j++)
+                {
+                    int jn = (j + 1) % ringSize;
+                    AddOrientedTriangle(verts, normals, tris, lo + j, lo + jn, hi + jn);
+                    AddOrientedTriangle(verts, normals, tris, lo + j, hi + jn, hi + j);
+                }
+            }
+
+            // Nắp phẳng: quạt từ tâm tới vòng trên cùng.
+            int capCenter = verts.Count;
+            verts.Add(new Vector3(0f, height, 0f));
+            normals.Add(Vector3.up);
+            uvs.Add(new Vector2(0.5f, 1f));
+            int top = (rings.Count - 1) * ringSize;
+            for (int j = 0; j < ringSize; j++)
+            {
+                AddOrientedTriangle(verts, normals, tris, capCenter, top + j, top + ((j + 1) % ringSize));
+            }
+
+            var mesh = new Mesh { name = "Procedural_PictureCell" };
+            mesh.SetVertices(verts);
+            mesh.SetNormals(normals);
+            mesh.SetUVs(0, uvs);
+            var white = new List<Color>(verts.Count);
+            for (int i = 0; i < verts.Count; i++) white.Add(Color.white);
+            mesh.SetColors(white);
+            mesh.SetTriangles(tris, 0, true);
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        // Bỏ tam giác suy biến (góc vuông ở chân); đảo thứ tự đỉnh cho mặt trước cùng hướng pháp tuyến.
+        private static void AddOrientedTriangle(List<Vector3> verts, List<Vector3> normals, List<int> tris, int a, int b, int c)
+        {
+            Vector3 cross = Vector3.Cross(verts[b] - verts[a], verts[c] - verts[a]);
+            if (cross.sqrMagnitude < 1e-12f) return;
+            bool flip = Vector3.Dot(cross, normals[a] + normals[b] + normals[c]) < 0f;
+            tris.Add(a);
+            tris.Add(flip ? c : b);
+            tris.Add(flip ? b : c);
+        }
     }
 }

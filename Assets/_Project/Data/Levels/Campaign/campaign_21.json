@@ -117,7 +117,7 @@
                 "segs": [
                     {
                         "color": "B",
-                        "value": 112,
+                        "value": 41,
                         "len": 4
                     }
                 ],
@@ -185,7 +185,7 @@
                 "segs": [
                     {
                         "color": "B",
-                        "value": 169,
+                        "value": 62,
                         "len": 5
                     }
                 ],
@@ -281,7 +281,7 @@
                 "segs": [
                     {
                         "color": "B",
-                        "value": 169,
+                        "value": 62,
                         "len": 4
                     }
                 ],
@@ -309,7 +309,7 @@
                 "segs": [
                     {
                         "color": "B",
-                        "value": 169,
+                        "value": 62,
                         "len": 3
                     }
                 ],
@@ -337,7 +337,7 @@
                 "segs": [
                     {
                         "color": "W",
-                        "value": 192,
+                        "value": 189,
                         "len": 3
                     }
                 ],
@@ -369,7 +369,7 @@
                 "segs": [
                     {
                         "color": "K",
-                        "value": 200,
+                        "value": 198,
                         "len": 4
                     }
                 ],
@@ -397,7 +397,7 @@
                 "segs": [
                     {
                         "color": "Y",
-                        "value": 35,
+                        "value": 34,
                         "len": 3
                     }
                 ],
@@ -429,7 +429,7 @@
                 "segs": [
                     {
                         "color": "B",
-                        "value": 168,
+                        "value": 62,
                         "len": 4
                     }
                 ],
@@ -452,7 +452,7 @@
                 "n": 2,
                 "spec": {
                     "color": "B",
-                    "value": 56,
+                    "value": 20,
                     "len": 2
                 }
             }

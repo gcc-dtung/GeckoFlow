@@ -1,0 +1,56 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: M_BoardCellLight
+  m_Shader: {fileID: 4800000, guid: bcc42d4b8fa8c1143850e34f7a90efce, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 1
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _BaseMap:
+        m_Texture: {fileID: 2800000, guid: 823253568cae9df4bb50214c5fdd0e46, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _MatCapTex:
+        m_Texture: {fileID: 2800000, guid: db2546003c4c67840bc0ecc7cf7a1214, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _CellHalfSize: 0.62
+    - _GradientStrength: 0.9
+    - _GrooveShade: 0.16
+    - _MatCapStrength: 0.26
+    - _RampSmoothing: 0.6
+    - _RampThreshold: 0.74
+    - _ShadowFalloff: 1.4
+    - _SpecRoughness: 0.62
+    - _SpecStrength: 0.12
+    m_Colors:
+    - _Ambient: {r: 0.33, g: 0.31, b: 0.3, a: 1}
+    - _BaseColor: {r: 0.595, g: 0.5, b: 0.465, a: 1}
+    - _BevelSpecColor: {r: 0.56, g: 0.49, b: 0.47, a: 1}
+    - _HighlightColor: {r: 1, g: 1, b: 1, a: 1}
+    - _LightDir: {r: -0.14, g: 0.8, b: 0.58, a: 0}
+    - _MatCapColor: {r: 0.26, g: 0.22, b: 0.21, a: 1}
+    - _ShadowColor: {r: 0.53, g: 0.43, b: 0.4, a: 1}
+    - _ShadowReach: {r: 0.56, g: 0.36, b: 0.22, a: 0.12}
+    - _WallShadow: {r: 0, g: 0, b: 0, a: 0}
+    - _WallShadowColor: {r: 0.62, g: 0.47, b: 0.43, a: 0}
+  m_BuildTextureStacks: []

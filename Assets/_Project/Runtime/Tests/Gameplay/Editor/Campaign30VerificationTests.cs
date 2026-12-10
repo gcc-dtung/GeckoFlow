@@ -10,7 +10,7 @@ namespace SnackyGo.Features.Gameplay.Tests
     /// <summary>
     /// EditMode: kiểm chứng toàn diện bộ 30 màn chiến dịch (Phương án A) trong <see cref="LevelDatabase"/>:
     /// cấu trúc, bất biến màu, gắn cờ NEW cho đúng 9 cơ chế, mốc Hard (5, 10, 15, 20, 25, 30),
-    /// và chạy mô phỏng thật <see cref="LevelPlaytester.Verify"/> (<see cref="WormSim"/> 4 ô khay, ăn từ đáy tranh).
+    /// và chạy mô phỏng thật <see cref="LevelPlaytester.Verify"/> (<see cref="WormSim"/> 4 ô khay, ăn từ 4 mép khung).
     /// </summary>
     public class Campaign30VerificationTests
     {

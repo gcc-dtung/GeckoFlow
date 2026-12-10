@@ -219,8 +219,9 @@ namespace SnackyGo.Features.Gameplay.Tests
         [Test]
         public void ForceEatColor_AnDungSoPixel_UuTienLoVaAnDuocPixelBiBoc()
         {
-            // Hàng đáy là A, bên trong có B bị bọc kín bởi A, hàng trên cũng có B.
+            // B (2 ô) bị bọc kín giữa A; A phủ hết mép khung.
             PictureModel pic = BuildPicture(
+                "AAA",
                 "ABA",
                 "ABA",
                 "AAA"
@@ -233,29 +234,26 @@ namespace SnackyGo.Features.Gameplay.Tests
             Assert.AreEqual(0, pic.CountExposed(1));
             int eatenB = pic.ForceEatColor(1, 2);
             Assert.AreEqual(2, eatenB);
-            Assert.AreEqual(7, pic.PixelsLeft);
-            Assert.AreEqual(PictureModel.Empty, pic.ColorAt(0, 1));
+            Assert.AreEqual(10, pic.PixelsLeft);
             Assert.AreEqual(PictureModel.Empty, pic.ColorAt(1, 1));
+            Assert.AreEqual(PictureModel.Empty, pic.ColorAt(2, 1));
             Assert.AreEqual(2, eatenEvents.Count);
-            // Vì bị bọc kín bởi hàng đáy A, hai ô trống này chưa thông xuống đáy.
+            // Vẫn bị A bọc nên hai ô trống này chưa thông ra khung.
             Assert.IsFalse(pic.IsOpen(1, 1));
-            Assert.IsFalse(pic.IsOpen(0, 1));
+            Assert.IsFalse(pic.IsOpen(2, 1));
 
-            // Ăn 3 pixel màu A (0): phải ưu tiên 3 pixel đang lộ ở hàng đáy trước, mở thông toàn bộ cột giữa.
+            // Ăn 3 pixel A đang lộ (hàng đáy trước): vách vỡ, túi trống thông ra khung.
             int eatenA = pic.ForceEatColor(0, 3);
             Assert.AreEqual(3, eatenA);
-            Assert.AreEqual(4, pic.PixelsLeft);
-            Assert.AreEqual(PictureModel.Empty, pic.ColorAt(2, 0));
-            Assert.AreEqual(PictureModel.Empty, pic.ColorAt(2, 1));
-            Assert.AreEqual(PictureModel.Empty, pic.ColorAt(2, 2));
-            Assert.IsTrue(pic.IsOpen(1, 1), "Khi vách đáy vỡ, túi trống bên trên phải thông xuống đáy");
-            Assert.IsTrue(pic.IsOpen(0, 1));
+            Assert.AreEqual(7, pic.PixelsLeft);
+            Assert.IsTrue(pic.IsOpen(1, 1), "Khi vách vỡ, túi trống phải thông ra khung");
+            Assert.IsTrue(pic.IsOpen(2, 1));
 
-            // Yêu cầu ăn nhiều hơn số pixel còn lại -> chỉ ăn hết số hiện có (4 pixel A).
+            // Yêu cầu ăn nhiều hơn số pixel còn lại -> chỉ ăn hết số hiện có (7 pixel A).
             int restA = pic.ForceEatColor(0, 10);
-            Assert.AreEqual(4, restA);
+            Assert.AreEqual(7, restA);
             Assert.AreEqual(0, pic.PixelsLeft);
-            Assert.AreEqual(9, eatenEvents.Count);
+            Assert.AreEqual(12, eatenEvents.Count);
         }
 
         [Test]

@@ -162,7 +162,7 @@ namespace SnackyGo.Features.Gameplay
         /// Kiểm tra cấu trúc hợp lệ của màn chơi và tranh:
         /// bảng 1..9, các ô nằm trong biên, tắc kè là chuỗi kề 4 hướng, không chồng lấn,
         /// tổng độ dài đoạn bằng số ô thân, màu lỗ và tắc kè tồn tại trong bảng màu,
-        /// kích thước mỗi chiều của tranh là 15–32 (vẫn hỗ trợ tranh cũ 21×14).
+        /// tranh rộng 15–30, cao 15–32 (vẫn hỗ trợ tranh cũ 21×14).
         /// </summary>
         public static bool CheckStructure(LevelData level, PictureData picture, List<string> errors)
         {

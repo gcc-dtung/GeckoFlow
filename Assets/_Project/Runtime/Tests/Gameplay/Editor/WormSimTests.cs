@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 
 namespace SnackyGo.Features.Gameplay.Tests
@@ -152,6 +153,185 @@ namespace SnackyGo.Features.Gameplay.Tests
             Assert.AreEqual(0, sim.Worms[slotIndex].Body.Count);
             Assert.AreEqual(0, sim.Worms[slotIndex].Eaten);
             Assert.Greater(sim.Worms[slotIndex].Order, 0, "Order phải tăng khi rời khay và ăn pixel");
+        }
+
+        [Test]
+        public void UuTienVienNgoai_DuPixelVongTrongGanHon()
+        {
+            // (2,4) ở vòng 2 nằm sát đường vào; (0,0) ở góc mép, xa hơn: phải ăn góc mép trước.
+            PictureModel pic = BuildPicture(
+                "A........",
+                ".........",
+                "....A....",
+                ".........",
+                "........."
+            );
+            TrayModel tray = new TrayModel();
+            Assert.IsTrue(tray.TryPush(0, 2, 1, out int slotIndex));
+
+            WormSim sim = new WormSim(pic, tray);
+            List<Cell> eaten = new List<Cell>();
+            sim.WormAte += (_, cell) => eaten.Add(cell);
+
+            Assert.IsTrue(StepUntil(sim, 10f, () => !tray.Slots[slotIndex].IsOccupied && !sim.IsBusy));
+            Assert.AreEqual(2, eaten.Count);
+            Assert.AreEqual(new Cell(0, 0), eaten[0], "Pixel vòng ngoài phải được ăn trước pixel vòng trong");
+        }
+
+        [Test]
+        public void ChonOAn_LuonHetLopNgoaiTruoc_KhongDungVaoLopTrong()
+        {
+            // Lớp ngoài = mép khung (14 ô), lớp trong = (1,1)..(1,4). Con ăn 6 chỉ được ăn ô trên mép khung.
+            PictureModel pic = BuildPicture(
+                "AAAAAA",
+                "AAAAAA",
+                "AAAAAA"
+            );
+            TrayModel tray = new TrayModel();
+            Assert.IsTrue(tray.TryPush(0, 6, 1, out int slot));
+            WormSim sim = new WormSim(pic, tray);
+
+            Assert.IsTrue(StepUntil(sim, 30f, () => !tray.Slots[slot].IsOccupied && !sim.IsBusy));
+            Assert.AreEqual(12, pic.PixelsLeft);
+            for (int c = 1; c < 5; c++)
+            {
+                Assert.AreNotEqual(PictureModel.Empty, pic.ColorAt(1, c), $"Ô lớp trong (1,{c}) không được ăn");
+            }
+        }
+
+        [Test]
+        public void TranhSauVienDay_MauDoKhongAnTheoMang()
+        {
+            // Dải A 2 hàng ở đáy, phía trên là B. Con A ăn 8 ô chỉ ăn ô trên mép khung (hàng đáy + 2 đầu), không đào vào lõi.
+            PictureModel pic = BuildPicture(
+                "BBBBBBBB",
+                "AAAAAAAA",
+                "AAAAAAAA"
+            );
+            TrayModel tray = new TrayModel();
+            Assert.IsTrue(tray.TryPush(0, 8, 1, out int slot));
+            WormSim sim = new WormSim(pic, tray);
+            List<Cell> eaten = new List<Cell>();
+            sim.WormAte += (_, cell) => eaten.Add(cell);
+
+            Assert.IsTrue(StepUntil(sim, 30f, () => !tray.Slots[slot].IsOccupied && !sim.IsBusy));
+            Assert.AreEqual(8, eaten.Count);
+            Assert.IsTrue(eaten.All(cell => pic.EdgeDist(cell.R, cell.C) == 0),
+                $"Ăn vào lõi: [{string.Join(" ", eaten)}]");
+            Assert.GreaterOrEqual(eaten.Max(cell => cell.C) - eaten.Min(cell => cell.C), 6);
+        }
+
+        [Test]
+        public void HaiMangMepKhungTachRoi_AnHetMepCaHaiBenTruocKhiVaoLop2()
+        {
+            // A ở mép trái và mép phải, B chắn giữa: 2 mảng A chỉ nối nhau qua hành lang ngoài khung.
+            // Lớp ngoài A = 10 ô (cột 0 và cột 7), lớp 2 = (1..3, 1) và (1..3, 6). Con ăn 10 chỉ ăn mép khung.
+            PictureModel pic = BuildPicture(
+                "ABBBBBBA",
+                "AABBBBAA",
+                "AABBBBAA",
+                "AABBBBAA",
+                "ABBBBBBA"
+            );
+            TrayModel tray = new TrayModel();
+            Assert.IsTrue(tray.TryPush(0, 10, 1, out int slot));
+            WormSim sim = new WormSim(pic, tray);
+            List<Cell> eaten = new List<Cell>();
+            sim.WormAte += (_, cell) => eaten.Add(cell);
+
+            Assert.IsTrue(StepUntil(sim, 40f, () => !tray.Slots[slot].IsOccupied && !sim.IsBusy));
+            Assert.AreEqual(10, eaten.Count);
+            Assert.IsTrue(eaten.All(cell => pic.EdgeDist(cell.R, cell.C) == 0),
+                $"Ăn lớp 2 khi mép bên kia còn pixel: [{string.Join(" ", eaten)}]");
+        }
+
+        [Test]
+        public void ChiaLaiVungGiuaChung_LopHaiVanAnSauVienNgoai()
+        {
+            // Lớp ngoài của A: ô trên mép khung. Lớp 2: (1,1)..(1,6). Giữa chừng có con B lên khay
+            // (chia vùng lại): ô lớp 2 vừa lộ vẫn là lớp 2, không được ăn trước ô mép khung còn lại.
+            PictureModel pic = BuildPicture(
+                "BBBBBBBB",
+                "AAAAAAAA",
+                "AAAAAAAA"
+            );
+            TrayModel tray = new TrayModel();
+            Assert.IsTrue(tray.TryPush(0, 16, 1, out int slot));
+            WormSim sim = new WormSim(pic, tray);
+            List<Cell> eaten = new List<Cell>();
+            sim.WormAte += (eater, cell) =>
+            {
+                if (eater == slot)
+                {
+                    eaten.Add(cell);
+                }
+            };
+            bool pushed = false;
+
+            Assert.IsTrue(StepUntil(sim, 40f, () => !tray.Slots[slot].IsOccupied,
+                () =>
+                {
+                    if (!pushed && eaten.Count >= 3)
+                    {
+                        pushed = true;
+                        Assert.IsTrue(tray.TryPush(1, 1, 2, out _));
+                    }
+                }));
+
+            Assert.AreEqual(16, eaten.Count);
+            int lastOuter = eaten.FindLastIndex(cell => pic.EdgeDist(cell.R, cell.C) == 0);
+            int firstInner = eaten.FindIndex(cell => pic.EdgeDist(cell.R, cell.C) > 0);
+            Assert.Less(lastOuter, firstInner, $"Ăn lớp 2 trước khi hết viền: [{string.Join(" ", eaten)}]");
+        }
+
+        [TestCase(0f)]
+        [TestCase(0.5f)]
+        public void HaiConCungMau_ChiaVungAnHaiPhia_KeCaKhiConSauLenMuon(float secondDelay)
+        {
+            PictureModel pic = BuildPicture(
+                "AAAAAAAAAA",
+                "AAAAAAAAAA",
+                "AAAAAAAAAA"
+            );
+            TrayModel tray = new TrayModel();
+            Assert.IsTrue(tray.TryPush(0, 15, 1, out int first));
+            WormSim sim = new WormSim(pic, tray);
+            int second = -1;
+            int firstBeforeSecond = 0;
+            List<int>[] columns = { new List<int>(), new List<int>(), new List<int>(), new List<int>(), new List<int>() };
+            sim.WormAte += (slot, cell) => columns[slot].Add(cell.C);
+
+            int delayTicks = (int)(secondDelay / FixedDt);
+            bool finished = StepUntil(sim, 30f,
+                () => second >= 0 && !tray.Slots[first].IsOccupied && !tray.Slots[second].IsOccupied && !sim.IsBusy,
+                () =>
+                {
+                    if (second < 0 && --delayTicks <= 0)
+                    {
+                        Assert.IsTrue(tray.TryPush(0, 15, 2, out second));
+                        firstBeforeSecond = columns[first].Count;
+                    }
+                });
+
+            Assert.IsTrue(finished);
+            Assert.AreEqual(0, pic.PixelsLeft);
+            Assert.AreEqual(15, columns[first].Count);
+            Assert.AreEqual(15, columns[second].Count);
+            if (secondDelay > 0f)
+            {
+                // Con 2 lên muộn: con 1 đã bóc 1 phần vòng ngoài, 2 con chia nhau phần vòng còn lại (trên / dưới) chứ không
+                // chia trái / phải; chỉ cần ăn đủ, không trùng (PixelsLeft == 0 + đủ 15 mỗi con).
+                Assert.Greater(firstBeforeSecond, 0);
+                return;
+            }
+
+            // Lên cùng lúc: mỗi con 1 phía; chỗ giáp nhau lệch bậc thang tối đa 3 cột (2 con vào từ 2 hàng khác nhau,
+            // quãng tính Manhattan qua hành lang nên ranh giới chéo; lớp 2 ở giữa chia theo phần còn thiếu của mỗi con).
+            List<int> a = columns[first];
+            List<int> b = columns[second];
+            bool aLeft = a.Average() < b.Average();
+            int overlapColumns = aLeft ? a.Max() - b.Min() : b.Max() - a.Min();
+            Assert.LessOrEqual(overlapColumns, 3, $"Hai con ăn lẫn vào nhau: [{string.Join(",", a)}] / [{string.Join(",", b)}]");
         }
 
         [TestCase(1)]
@@ -367,8 +547,9 @@ namespace SnackyGo.Features.Gameplay.Tests
         }
 
         [Test]
-        public void HetCotTrai_TiepTucAnXuongCotKe()
+        public void OngDung3Cot_AnHetLopMepKhungTruoc_KhongVeKhay()
         {
+            // Ống A rộng 3 cột, bọc B: 14 ô A trên mép khung (cột 0 + đáy) ăn trước lõi, không về khay giữa chừng.
             PictureModel pic = BuildPicture(
                 "BBBB",
                 "AAAB", "AAAB", "AAAB", "AAAB", "AAAB", "AAAB",
@@ -383,11 +564,9 @@ namespace SnackyGo.Features.Gameplay.Tests
 
             Assert.IsTrue(StepUntil(sim, 8f, () => eaten.Count >= 14,
                 () => AssertClearOwnBody(sim.Worms[slot])));
-            int top = eaten.IndexOf(new Cell(1, 0));
-            Assert.GreaterOrEqual(top, 0);
-            Assert.Less(top + 2, eaten.Count);
-            Assert.AreEqual(new Cell(1, 1), eaten[top + 1]);
-            Assert.AreEqual(new Cell(1, 2), eaten[top + 2]);
+            Assert.IsTrue(eaten.Take(14).All(cell => pic.EdgeDist(cell.R, cell.C) == 0),
+                $"Ăn lõi trước khi hết mép khung: [{string.Join(" ", eaten)}]");
+
             Assert.AreEqual(0, returns);
         }
 
@@ -519,7 +698,7 @@ namespace SnackyGo.Features.Gameplay.Tests
 
         [TestCase(false)]
         [TestCase(true)]
-        public void TuongBenTraiVaPhai_KhongLachNgoaiTranh_DiVaoTuLoiMoBenTrong(bool rightSide)
+        public void PixelMepTren_BoVongHanhLangBen_KhongRaNgoaiHanhLang(bool rightSide)
         {
             PictureModel pic = BuildPicture(rightSide ? "B.A" : "A.B", "B.B", "B.B");
             int targetColumn = rightSide ? pic.Width - 1 : 0;
@@ -539,9 +718,7 @@ namespace SnackyGo.Features.Gameplay.Tests
                 if (worm.Body.Count > 0)
                 {
                     Cell head = worm.Body[0];
-                    Assert.GreaterOrEqual(head.C, 0, "Không được lách ra ngoài tường trái");
-                    Assert.Less(head.C, pic.Width, "Không được lách ra ngoài tường phải");
-                    Assert.GreaterOrEqual(head.R, 0, "Không được lách lên trên tường đỉnh");
+                    AssertInsideCorridor(pic, head);
                 }
             }));
 
@@ -550,7 +727,7 @@ namespace SnackyGo.Features.Gameplay.Tests
         }
 
         [Test]
-        public void TuongTren_KhongVuotBienTren_AnVaQuayDauXuongTrongKhe()
+        public void PixelMepTren_AnDuocTuHanhLangTren()
         {
             PictureModel pic = BuildPicture("BAB", "B.B", "B.B");
             TrayModel tray = new TrayModel();
@@ -569,16 +746,16 @@ namespace SnackyGo.Features.Gameplay.Tests
                 Worm worm = sim.Worms[slot];
                 if (worm.Body.Count > 0)
                 {
-                    Assert.GreaterOrEqual(worm.Body[0].R, 0, "Tường trên chặn kín: đầu rắn không được đi lên r < 0");
+                    AssertInsideCorridor(pic, worm.Body[0]);
                 }
             }));
             Assert.AreEqual(1, eaten);
         }
 
         [Test]
-        public void LoiMoBenTrai_DiQuaHanhLangTrongTranhDeAnPixelTrenCao()
+        public void PixelMepPhai_BoHanhLangPhaiDeAn()
         {
-            // Tường phải chặn kín nên rắn bắt buộc phải leo từ khe hở trong tranh ở cột 0 lên hàng 1 để ăn (1,6).
+            // (1,6) nằm trên mép phải: rắn bò lên hành lang phải (cột Width) để ăn, không phải leo khe trong tranh.
             PictureModel pic = BuildPicture(
                 "BBBBBBB",
                 "......A",
@@ -592,7 +769,7 @@ namespace SnackyGo.Features.Gameplay.Tests
             Assert.IsTrue(tray.TryPush(2, 1, 3, out _));
             Assert.IsTrue(tray.TryPush(0, 1, 4, out int slot));
             WormSim sim = new WormSim(pic, tray);
-            bool usedInnerLeftTunnel = false;
+            bool usedRightCorridor = false;
 
             Assert.IsTrue(StepUntil(sim, 8f, () => !tray.Slots[slot].IsOccupied, () =>
             {
@@ -600,17 +777,15 @@ namespace SnackyGo.Features.Gameplay.Tests
                 if (worm.Body.Count > 0)
                 {
                     Cell head = worm.Body[0];
-                    Assert.GreaterOrEqual(head.C, 0, "Không được lách ra ngoài tường trái");
-                    Assert.Less(head.C, pic.Width, "Không được lách ra ngoài tường phải");
-                    Assert.GreaterOrEqual(head.R, 0, "Không được lách lên trên tường đỉnh");
-                    if (head.C == 0 && head.R == 2)
+                    AssertInsideCorridor(pic, head);
+                    if (head.C == pic.Width && head.R < pic.Height)
                     {
-                        usedInnerLeftTunnel = true;
+                        usedRightCorridor = true;
                     }
                 }
             }));
 
-            Assert.IsTrue(usedInnerLeftTunnel, "Rắn phải đi qua khe hở bên trong tranh ở cột 0 để ăn pixel trên cao");
+            Assert.IsTrue(usedRightCorridor, "Rắn phải bò hành lang phải để ăn pixel trên mép phải");
             Assert.AreEqual(PictureModel.Empty, pic.ColorAt(1, 6));
         }
 
@@ -688,6 +863,14 @@ namespace SnackyGo.Features.Gameplay.Tests
 
             Assert.IsTrue(finished);
             Assert.IsTrue(bothOut, "Hai tuyến rời nhau được chạy đồng thời");
+        }
+
+        // Đầu rắn chỉ được ở trong tranh hoặc 1 ô hành lang quanh khung (trái / trên / phải) và hành lang đáy.
+        private static void AssertInsideCorridor(PictureModel pic, Cell head)
+        {
+            Assert.GreaterOrEqual(head.C, PictureModel.LeftCorridorColumn, "Ra ngoài hành lang trái");
+            Assert.Less(head.C, pic.Width + PictureModel.SideCorridorWidth, "Ra ngoài hành lang phải");
+            Assert.GreaterOrEqual(head.R, PictureModel.TopCorridorRow, "Ra ngoài hành lang trên");
         }
 
         private static void AssertClearOwnBody(Worm worm)

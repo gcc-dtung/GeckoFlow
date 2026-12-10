@@ -61,7 +61,7 @@ namespace SnackyGo.Features.Gameplay.Tests
         }
 
         [Test]
-        public void LoPixel_HangDuoiCungLo_PixelBenTrongVaCanhBiTuongChanKhongLo()
+        public void LoPixel_Mep4PhiaLo_PixelBenTrongKhongLo()
         {
             PictureModel pic = BuildPicture(
                 "AAA",
@@ -73,17 +73,15 @@ namespace SnackyGo.Features.Gameplay.Tests
             Assert.AreEqual(3, pic.Height);
             Assert.AreEqual(9, pic.PixelsLeft);
 
-            // Chỉ toàn bộ hàng dưới cùng (r = 2) lộ ra ban đầu (3 cạnh trái/trên/phải có tường chặn).
-            for (int c = 0; c < pic.Width; c++)
+            // Mọi pixel trên mép khung (trái / trên / phải / dưới) lộ ra ngay vì có hành lang bao quanh.
+            for (int r = 0; r < pic.Height; r++)
             {
-                Assert.IsTrue(pic.IsExposed(2, c), $"Ô hàng dưới (2,{c}) phải lộ");
+                for (int c = 0; c < pic.Width; c++)
+                {
+                    bool onFrame = r == 0 || r == pic.Height - 1 || c == 0 || c == pic.Width - 1;
+                    Assert.AreEqual(onFrame, pic.IsExposed(r, c), $"Ô ({r},{c})");
+                }
             }
-
-            // Các hàng trên và hai cạnh bên bị tường chắn nên chưa lộ.
-            Assert.IsFalse(pic.IsExposed(1, 1), "Pixel giữa không được lộ");
-            Assert.IsFalse(pic.IsExposed(0, 0), "Pixel góc trên trái không được lộ");
-            Assert.IsFalse(pic.IsExposed(1, 0), "Pixel cạnh trái (không ở hàng đáy) không được lộ");
-            Assert.IsFalse(pic.IsExposed(1, 2), "Pixel cạnh phải (không ở hàng đáy) không được lộ");
 
             // Ngoài biên trả về false / Empty.
             Assert.IsFalse(pic.InBounds(-1, 0));
@@ -104,20 +102,19 @@ namespace SnackyGo.Features.Gameplay.Tests
                 "AAAAA"
             );
 
-            // Mọi ô trống bên trong túi đều không thông xuống mép dưới.
+            // Mọi ô trống bên trong túi đều không thông ra khung.
             Assert.IsFalse(pic.IsOpen(1, 1));
             Assert.IsFalse(pic.IsOpen(1, 2));
             Assert.IsFalse(pic.IsOpen(2, 1));
             Assert.IsFalse(pic.IsOpen(3, 2));
 
-            // Pixel B nằm giữa túi và các vách trên/trái/phải bị tường chặn đều chưa lộ.
+            // Pixel B giữa túi chưa lộ; vách ngoài nằm trên mép khung nên lộ.
             Assert.IsFalse(pic.IsExposed(2, 2), "Pixel nằm trong túi kín không được lộ");
-            Assert.IsFalse(pic.IsExposed(0, 2), "Vách trên của túi kín không được lộ");
-            Assert.IsFalse(pic.IsExposed(2, 0), "Vách trái của túi kín không được lộ");
-            Assert.IsFalse(pic.IsExposed(2, 4), "Vách phải của túi kín không được lộ");
+            Assert.IsTrue(pic.IsExposed(0, 2), "Vách trên nằm trên mép khung phải lộ");
+            Assert.IsTrue(pic.IsExposed(2, 0), "Vách trái nằm trên mép khung phải lộ");
 
-            // Chỉ 5 pixel hàng đáy lộ.
-            Assert.AreEqual(5, pic.CountExposed(0));
+            // 16 pixel A trên mép khung lộ.
+            Assert.AreEqual(16, pic.CountExposed(0));
             Assert.AreEqual(0, pic.CountExposed(1));
         }
 
@@ -149,8 +146,6 @@ namespace SnackyGo.Features.Gameplay.Tests
             Assert.IsTrue(pic.IsExposed(0, 3));
             Assert.IsTrue(pic.IsExposed(2, 2));
             Assert.IsTrue(pic.IsExposed(3, 2));
-            Assert.IsFalse(pic.IsExposed(0, 0));
-            Assert.IsFalse(pic.IsExposed(0, 4));
         }
 
         [Test]
@@ -169,7 +164,6 @@ namespace SnackyGo.Features.Gameplay.Tests
             };
 
             Assert.IsFalse(pic.EatPixel(1, 1), "Không được ăn pixel bị bọc kín chưa lộ");
-            Assert.IsFalse(pic.EatPixel(0, 1), "Không được ăn pixel hàng trên bị tường chặn chưa lộ");
             Assert.IsFalse(pic.EatPixel(-1, 0), "Ngoài biên phải trả về false");
 
             Assert.AreEqual(1, pic.ColorAt(1, 1));
@@ -193,7 +187,6 @@ namespace SnackyGo.Features.Gameplay.Tests
             Assert.IsFalse(pic.IsOpen(3, 2));
             Assert.IsFalse(pic.IsOpen(1, 1));
             Assert.IsFalse(pic.IsExposed(2, 2));
-            Assert.IsFalse(pic.IsExposed(0, 2));
 
             // Ăn ô vách đáy (4,2) ngay dưới túi trống.
             Assert.IsTrue(pic.EatPixel(4, 2));
@@ -212,9 +205,6 @@ namespace SnackyGo.Features.Gameplay.Tests
 
             // Pixel B ở giữa túi và vách quanh túi đều trở thành lộ.
             Assert.IsTrue(pic.IsExposed(2, 2));
-            Assert.IsTrue(pic.IsExposed(0, 2));
-            Assert.IsFalse(pic.IsExposed(0, 0));
-            Assert.IsFalse(pic.IsExposed(0, 4));
 
             // Ăn lại ô vừa ăn trả về false.
             Assert.IsFalse(pic.EatPixel(4, 2));
@@ -224,9 +214,9 @@ namespace SnackyGo.Features.Gameplay.Tests
         public void EatPixel_CapNhatPixelsLeftCountExposed_VaPhatSuKienPixelEaten()
         {
             PictureModel pic = BuildPicture(
-                "AAB",
-                "ABB",
-                "BAB"
+                "BBBBB",
+                "BABAB",
+                "BBBBB"
             );
 
             List<(Cell Cell, int Color)> events = new List<(Cell, int)>();
@@ -235,35 +225,33 @@ namespace SnackyGo.Features.Gameplay.Tests
                 events.Add((cell, color));
             };
 
-            Assert.AreEqual(9, pic.PixelsLeft);
-            Assert.AreEqual(1, pic.CountExposed(0), "Ban đầu chỉ (2,1) màu A ở hàng đáy lộ");
-            Assert.AreEqual(2, pic.CountExposed(1), "Ban đầu (2,0) và (2,2) màu B ở hàng đáy lộ");
+            Assert.AreEqual(15, pic.PixelsLeft);
+            Assert.AreEqual(0, pic.CountExposed(0), "A nằm trong, chưa lộ");
+            Assert.AreEqual(12, pic.CountExposed(1), "12 pixel B trên mép khung lộ");
 
-            // Ăn (2,1) màu A -> lộ thêm (1,1) màu B.
+            // Ăn (2,1) màu B -> lộ thêm (1,1) màu A.
             Assert.IsTrue(pic.EatPixel(2, 1));
-            Assert.AreEqual(8, pic.PixelsLeft);
-            Assert.AreEqual(0, pic.CountExposed(0));
-            Assert.AreEqual(3, pic.CountExposed(1));
+            Assert.AreEqual(14, pic.PixelsLeft);
+            Assert.AreEqual(1, pic.CountExposed(0));
+            Assert.AreEqual(11, pic.CountExposed(1));
 
-            // Ăn (1,1) màu B -> lộ thêm (0,1) màu A, (1,0) màu A, (1,2) màu B.
+            // Ăn (1,1) màu A -> lộ thêm (1,2) màu B.
             Assert.IsTrue(pic.EatPixel(1, 1));
-            Assert.AreEqual(7, pic.PixelsLeft);
-            Assert.AreEqual(2, pic.CountExposed(0));
-            Assert.AreEqual(3, pic.CountExposed(1));
+            Assert.AreEqual(13, pic.PixelsLeft);
+            Assert.AreEqual(0, pic.CountExposed(0));
+            Assert.AreEqual(12, pic.CountExposed(1));
 
-            // Kiểm tra sự kiện phát đúng thứ tự, tọa độ và màu.
             Assert.AreEqual(2, events.Count);
             Assert.AreEqual(new Cell(2, 1), events[0].Cell);
-            Assert.AreEqual(0, events[0].Color);
+            Assert.AreEqual(1, events[0].Color);
             Assert.AreEqual(new Cell(1, 1), events[1].Cell);
-            Assert.AreEqual(1, events[1].Color);
+            Assert.AreEqual(0, events[1].Color);
 
-            // Kiểm tra GetExposed xóa dữ liệu cũ trước khi điền.
+            // GetExposed xóa dữ liệu cũ trước khi điền.
             List<Cell> exposed = new List<Cell> { new Cell(99, 99) };
-            pic.GetExposed(0, exposed);
-            Assert.AreEqual(2, exposed.Count);
-            Assert.Contains(new Cell(0, 1), exposed);
-            Assert.Contains(new Cell(1, 0), exposed);
+            pic.GetExposed(1, exposed);
+            Assert.AreEqual(12, exposed.Count);
+            Assert.Contains(new Cell(1, 2), exposed);
         }
 
         [Test]

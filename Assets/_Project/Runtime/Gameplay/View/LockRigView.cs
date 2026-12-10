@@ -226,12 +226,14 @@ namespace SnackyGo.Features.Gameplay
         public void Place(Vector3 headBaseWorldPos, Vector3 headForward, float cellSize)
         {
             _lastCellSize = cellSize;
-            headForward.y = 0f;
-            Vector3 backDir = headForward.sqrMagnitude > 1e-6f ? -headForward.normalized : Vector3.forward;
+            // Nằm theo mặt bảng (bảng nghiêng theo camera): pháp tuyến = trục lên của cha.
+            Vector3 up = transform.parent != null ? transform.parent.up : Vector3.up;
+            headForward = Vector3.ProjectOnPlane(headForward, up);
+            Vector3 backDir = headForward.sqrMagnitude > 1e-6f ? -headForward.normalized : Vector3.ProjectOnPlane(Vector3.forward, up).normalized;
 
             // Đặt gốc rig trùng đầu tắc kè (đẩy lùi nhẹ 0,04 ô): vòng xích ôm quanh đầu/cổ, ổ khóa nằm gọn sau đầu không che mắt.
             transform.position = headBaseWorldPos + (backDir * (cellSize * NeckBackOffset));
-            transform.rotation = Quaternion.LookRotation(backDir, Vector3.up);
+            transform.rotation = Quaternion.LookRotation(backDir, up);
             _baseScale = Vector3.one * (cellSize * RigScaleFactor);
 
             if (!_isOpening && (_punchTween == null || !_punchTween.IsActive()))

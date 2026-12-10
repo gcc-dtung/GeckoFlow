@@ -6,7 +6,7 @@ Mỗi tranh:
 1. Lấp nền trong suốt '.' bằng 1 màu nền (tranh cần kín khung).
 2. Bỏ chấm ký hiệu vật cản của game gốc: cụm cùng màu <= 9 pixel chỉ giáp màu nền hoặc mép tranh.
 3. Cắt hàng / cột toàn màu nền ở mép (giữ 1 hàng / cột lề) cho chủ thể to hơn.
-4. Đệm 2 bên: mép hàng là mảng phong cảnh dày (>= 4 ô cùng màu) thì kéo dài, còn lại màu nền; tới tỉ lệ ~TARGET_ASPECT (tối đa 48 cột) để tranh kín bề ngang khung.
+4. Đệm 2 bên: mép hàng là mảng phong cảnh dày (>= 4 ô cùng màu) thì kéo dài, còn lại màu nền; tới tỉ lệ ~TARGET_ASPECT (tối đa 30 cột, rộng hơn thì cắt lề) để tranh kín bề ngang khung.
 5. Ghi Assets/_Project/Data/Pictures/ColorBlast/cb_0NN.json và ảnh xem trước Temp/levelresearch/final30.png.
 
 shortcut: nguồn là Temp/levelresearch/cb_pics (git-ignore), xuất lại bằng Temp/levelresearch/extract_colorblast_all.py nếu mất.
@@ -26,7 +26,7 @@ PICKS = [4103, 2051, 1533, 4626, 1238, 1168, 127, 4571, 2161, 4731,
          12124, 3324, 4587, 4985, 3191, 5123, 4510, 193, 4738, 5090]
 
 TARGET_ASPECT = 1.65
-MAX_W, MAX_H = 48, 32
+MAX_W, MAX_H = 30, 32  # T-081: rộng tối đa 30 (PictureData.MaxWidth)
 MARKER_MAX = 9
 
 # Màu khối theo ColorBlastPalette.cs (Pink / Brown dùng mã đang lưu trong game).
@@ -116,6 +116,8 @@ def crop_and_pad(grid, bg):
     while len(grid[0]) > 16 and col_bg(len(grid[0]) - 1) and col_bg(len(grid[0]) - 2):
         grid = [row[:-1] for row in grid]
     assert len(grid) <= MAX_H, f"cao {len(grid)} > {MAX_H}"
+    while len(grid[0]) > MAX_W:  # T-081: cắt lề xen kẽ 2 bên cho vừa bề ngang
+        grid = [row[1:] for row in grid] if len(grid[0]) % 2 else [row[:-1] for row in grid]
 
     h, w = len(grid), len(grid[0])
     target = min(MAX_W, max(w, round(h * TARGET_ASPECT)))

@@ -38,6 +38,8 @@ namespace SnackyGo.Features.Gameplay
         private const float TileBoxHeight = 0.16f;
         private const float TileBevelRadius = 0.015f; // gần như phẳng: bo lớn làm mép ô tối như đổ bóng
         private const float TileTopY = TileY + 0.06f;
+        // Mesh ô HoleOut (LevelPrefabBuilder.SavedBoardCellMesh): đáy loe 0,506 ô mỗi phía nên các ô khít nhau, khe chỉ là rãnh vát.
+        private const float TileShapeHalfExtentRatio = 0.506f;
         private const float FloorPlateThickness = 0.02f;
         private const float BorderThicknessRatio = 0.2f;
         private const int PlinthCornerSegments = 4;
@@ -46,6 +48,10 @@ namespace SnackyGo.Features.Gameplay
 
         [SerializeField] private Transform container;
         [SerializeField] private Renderer tileTemplate;
+        [Tooltip("Mesh ô sàn bo góc vát mép của HoleOut (BoardCellTile, cỡ ~1 đơn vị, mặt trên y = 0). Trống thì dùng hộp bo tròn thủ tục.")]
+        [SerializeField] private Mesh tileShapeMesh;
+        [Tooltip("Material ô sàn theme sáng (shader SnackyGo/Board Cell chép từ HoleOut: gradient mép vát, rãnh tối, matcap). Trống thì dùng material của tileTemplate.")]
+        [SerializeField] private Material lightTileMaterial;
         [SerializeField] private HoleView holeTemplate;
         [SerializeField] private GeckoView geckoTemplate;
         [SerializeField] private Transform borderTemplate;
@@ -97,6 +103,19 @@ namespace SnackyGo.Features.Gameplay
         private const float TileShadowStrength = 0.55f;
         [SerializeField] private Color floorLineColor = new Color(147f / 255f, 175f / 255f, 198f / 255f, 1f);
 
+        [Header("Theme sáng")]
+        [Tooltip("Khung kem 9-slice quanh bảng khi bật theme sáng (thay khung mảnh + bệ tối).")]
+        [SerializeField] private SpriteRenderer lightFrame;
+        [SerializeField, Min(0f)] private float lightFramePadding = 0.35f;
+        [Tooltip("Phóng viền 9-slice của khung kem (HoleOut 1,32): viền dày hơn mà không đổi cỡ khung.")]
+        [SerializeField, Min(0.01f)] private float lightFrameBorderScale = 1f;
+        [SerializeField] private Color lightTileColor = new Color(0.91f, 0.82f, 0.70f, 1f);
+        [SerializeField] private Color lightTileColorAlt = new Color(0.87f, 0.76f, 0.63f, 1f);
+        [Tooltip("Material tô theo màu đỉnh (M_PicturePixel) cho khối trên ô chặn; trống thì dùng màu mờ như ô sàn.")]
+        [SerializeField] private Material blockMaterial;
+        [SerializeField] private Color lightFloorLineColor = new Color(0.80f, 0.67f, 0.53f, 1f);
+        private bool _lightTheme;
+
         private readonly List<Renderer> _tilePool = new List<Renderer>();
         private readonly List<MeshFilter> _tileFilterPool = new List<MeshFilter>();
         private Gecko _highlightGecko;
@@ -113,6 +132,20 @@ namespace SnackyGo.Features.Gameplay
         private readonly List<Color> _tileTrailColor = new List<Color>();
         private readonly List<Tween> _tileTrailTweens = new List<Tween>();
         private readonly List<Cell> _activeTileCells = new List<Cell>();
+
+        // Ô chặn (tường trong lưới): khối bo tròn nổi lên thay cho ô trống lộ nền.
+        private const float BlockSizeRatio = 0.9f;
+        private const float BlockHeightRatio = 0.5f;
+        private const float BlockBevelRatio = 0.18f;
+        private const int BlockCornerSegments = 3;
+        private static readonly Color DarkBlockColor = new Color(0.36f, 0.31f, 0.56f, 1f);
+        private static readonly Color LightBlockColor = new Color(0.85f, 0.60f, 0.39f, 1f);
+        private bool _blockMeshLight;
+        private readonly List<Renderer> _blockPool = new List<Renderer>();
+        private readonly List<MeshFilter> _blockFilterPool = new List<MeshFilter>();
+        private readonly List<Cell> _blockCells = new List<Cell>();
+        private Mesh _blockMesh;
+        private float _blockMeshSize;
         private readonly List<Transform> _borderPool = new List<Transform>();
         private readonly List<MeshFilter> _wallPool = new List<MeshFilter>();
         private Mesh _pictureWallCorner;
@@ -217,7 +250,6 @@ namespace SnackyGo.Features.Gameplay
 
             if (_layout != null)
             {
-                _layout.SetBoardSize(_board.Rows, _board.Cols);
                 _layout.Changed += HandleLayoutChanged;
             }
 
@@ -226,27 +258,63 @@ namespace SnackyGo.Features.Gameplay
             BuildTiles();
             BuildWallsOrBorders();
             UpdatePlinthAndShadow();
+            ApplyThemeVisuals();
             BuildHoles();
             BuildGeckos();
             PrewarmNestedUnderlays();
         }
 
-        /// <summary>Chuyển tọa độ ô lưới sang tọa độ thế giới tâm ô ở độ cao <paramref name="y"/>.</summary>
+        /// <summary>Chuyển tọa độ ô lưới sang tọa độ thế giới tâm ô ở độ cao <paramref name="y"/> (đã tính bảng nghiêng).</summary>
         public Vector3 CellToWorld(Cell c, float y = 0f)
+        {
+            return GetContainer().TransformPoint(CellToBoard(c, y));
+        }
+
+        /// <summary>
+        /// Tọa độ ô trong mặt phẳng bảng (= tọa độ cục bộ của <c>container</c>): XZ phẳng như khi bảng chưa nghiêng.
+        /// Dùng để đặt <c>localPosition</c> cho con của bảng.
+        /// </summary>
+        internal Vector3 CellToBoard(Cell c, float y = 0f)
         {
             return BoardGeometry.CellToWorld(_metrics, c, y);
         }
 
-        /// <summary>Chuyển tọa độ thế giới XZ sang ô lưới; trả về <c>false</c> nếu nằm ngoài bảng.</summary>
+        /// <summary>
+        /// Bắn tia từ màn hình vào mặt phẳng bảng (đã nghiêng) ở độ cao cục bộ <paramref name="boardY"/>; trả về điểm thế giới
+        /// nằm trên sàn bảng (độ cao cục bộ 0).
+        /// </summary>
+        public bool TryScreenToBoard(Camera cam, Vector2 screenPos, float boardY, out Vector3 world)
+        {
+            world = default;
+            if (cam == null)
+            {
+                return false;
+            }
+
+            Transform root = GetContainer();
+            Plane plane = new Plane(root.up, root.TransformPoint(new Vector3(0f, boardY, 0f)));
+            Ray ray = cam.ScreenPointToRay(screenPos);
+            if (!plane.Raycast(ray, out float enter))
+            {
+                return false;
+            }
+
+            Vector3 local = root.InverseTransformPoint(ray.GetPoint(enter));
+            local.y = 0f;
+            world = root.TransformPoint(local);
+            return true;
+        }
+
+        /// <summary>Chuyển tọa độ thế giới sang ô lưới; trả về <c>false</c> nếu nằm ngoài bảng.</summary>
         public bool TryWorldToCell(Vector3 world, out Cell c)
         {
-            return BoardGeometry.TryWorldToCell(_metrics, world, out c);
+            return BoardGeometry.TryWorldToCell(_metrics, WorldToContainerLocal(world), out c);
         }
 
         /// <summary>Chuyển tọa độ thế giới XZ sang ô lưới gần nhất trong biên bảng.</summary>
         public bool TryWorldToClampedCell(Vector3 world, out Cell c)
         {
-            return BoardGeometry.TryWorldToClampedCell(_metrics, world, out c);
+            return BoardGeometry.TryWorldToClampedCell(_metrics, WorldToContainerLocal(world), out c);
         }
 
         /// <summary>Lấy <see cref="GeckoView"/> theo mã <paramref name="geckoId"/> (O(1), không cấp phát).</summary>
@@ -414,11 +482,26 @@ namespace SnackyGo.Features.Gameplay
                 : LayoutMath.Compute(LayoutMath.DesignWidth / LayoutMath.DesignHeight).Board;
 
             _metrics = BoardGeometry.Compute(boardRect, _board.Rows, _board.Cols);
+            ApplyTilt(boardRect);
+        }
+
+        /// <summary>
+        /// Xoay cả bảng quanh tâm vùng bảng để mặt bảng vuông góc hướng nhìn của camera nghiêng (nhìn phẳng như 2D).
+        /// Con của bảng đặt bằng tọa độ mặt phẳng bảng (<see cref="CellToBoard"/>), nên chỉ cần xoay gốc.
+        /// </summary>
+        private void ApplyTilt(Rect boardRect)
+        {
+            float pitch = _layout != null ? _layout.CameraPitch : 90f;
+            Quaternion tilt = Quaternion.Euler(-(90f - pitch), 0f, 0f);
+            Vector3 pivot = new Vector3(boardRect.center.x, 0f, boardRect.center.y);
+            Transform root = GetContainer();
+            root.SetPositionAndRotation(pivot - (tilt * pivot), tilt);
         }
 
         private void BuildTiles()
         {
             _activeTileCells.Clear();
+            _blockCells.Clear();
             if (tileTemplate == null)
             {
                 return;
@@ -435,13 +518,14 @@ namespace SnackyGo.Features.Gameplay
                     Cell cell = new Cell(r, c);
                     if (_board.IsWall(cell))
                     {
+                        _blockCells.Add(cell);
                         continue;
                     }
 
                     Renderer tile = GetOrCreateTile(tileIndex, parent);
                     tile.gameObject.SetActive(true);
                     PlaceTile(tile, cell);
-                    ApplyMatteColor(tile, BaseTileColor(cell), TileShadowStrength);
+                    PaintTile(tile, cell);
                     _activeTileCells.Add(cell);
                     tileIndex++;
                 }
@@ -453,6 +537,79 @@ namespace SnackyGo.Features.Gameplay
                 {
                     _tilePool[i].gameObject.SetActive(false);
                 }
+            }
+
+            PlaceBlocks();
+        }
+
+        // Màu đỉnh như khối tranh: mặt phẳng trên sáng, mép vát tối, mép hướng lên màn hình có vạch sáng.
+        private void PaintBlockMesh(Color top)
+        {
+            Vector3[] normals = _blockMesh.normals;
+            Color edge = new Color(top.r * 0.72f, top.g * 0.66f, top.b * 0.66f, 1f);
+            Color highlight = Color.Lerp(top, Color.white, 0.3f);
+            bool linear = QualitySettings.activeColorSpace == ColorSpace.Linear;
+            Color[] colors = new Color[normals.Length];
+            for (int i = 0; i < normals.Length; i++)
+            {
+                Vector3 n = normals[i];
+                Color c = Color.Lerp(edge, top, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.8f, 0.97f, n.y)));
+                c = Color.Lerp(c, highlight, Mathf.Clamp01(2f * Mathf.Clamp01(n.z) * Mathf.Clamp01(n.y)));
+                colors[i] = linear ? c.linear : c;
+            }
+
+            _blockMesh.colors = colors;
+        }
+
+        // Khối bo tròn trên mỗi ô chặn; màu theo theme. Gọi lại khi dựng màn / đổi bố cục / đổi theme.
+        private void PlaceBlocks()
+        {
+            Transform parent = GetContainer();
+            float size = _metrics.CellSize * BlockSizeRatio;
+            bool rebuild = _blockMesh == null || !Mathf.Approximately(_blockMeshSize, size);
+            if (rebuild)
+            {
+                EnsureProceduralMesh(ref _blockMesh, null, "BoardBlockMesh");
+                ProceduralMeshes.FillRoundedBox(_blockMesh, new Vector3(size, size * BlockHeightRatio, size), size * BlockBevelRatio, BlockCornerSegments);
+                _blockMeshSize = size;
+            }
+
+            if (blockMaterial != null && (rebuild || _blockMeshLight != _lightTheme))
+            {
+                PaintBlockMesh(_lightTheme ? LightBlockColor : DarkBlockColor);
+                _blockMeshLight = _lightTheme;
+            }
+
+            for (int i = 0; i < _blockCells.Count; i++)
+            {
+                while (_blockPool.Count <= i)
+                {
+                    Renderer created = Instantiate(tileTemplate, parent);
+                    created.name = "Block";
+                    _blockPool.Add(created);
+                    // Lấy 1 lần lúc tạo pool, như ô sàn.
+                    _blockFilterPool.Add(created.GetComponent<MeshFilter>());
+                }
+
+                Renderer block = _blockPool[i];
+                _blockFilterPool[i].sharedMesh = _blockMesh;
+                block.gameObject.SetActive(true);
+                block.transform.localPosition = CellToBoard(_blockCells[i], TileTopY - TileBoxHeight);
+                block.transform.localRotation = Quaternion.identity;
+                block.transform.localScale = Vector3.one;
+                if (blockMaterial != null)
+                {
+                    block.sharedMaterial = blockMaterial;
+                }
+                else
+                {
+                    ApplyMatteColor(block, _lightTheme ? LightBlockColor : DarkBlockColor, TileShadowStrength);
+                }
+            }
+
+            for (int i = _blockCells.Count; i < _blockPool.Count; i++)
+            {
+                _blockPool[i].gameObject.SetActive(false);
             }
         }
 
@@ -466,15 +623,56 @@ namespace SnackyGo.Features.Gameplay
             }
 
             EnsureProceduralMesh(ref _tileMesh, null, "BoardTileMesh");
-            ProceduralMeshes.FillRoundedBox(_tileMesh, new Vector3(tileSize, TileBoxHeight, tileSize), TileBevelRadius, PlinthCornerSegments);
+            if (tileShapeMesh != null)
+            {
+                FillTileFromShape(_metrics.CellSize);
+            }
+            else
+            {
+                ProceduralMeshes.FillRoundedBox(_tileMesh, new Vector3(tileSize, TileBoxHeight, tileSize), TileBevelRadius, PlinthCornerSegments);
+            }
+
             _tileMeshSize = tileSize;
+        }
+
+        // Co mesh ô HoleOut theo cỡ ô như HoleOut làm; mặt trên đặt ở y = TileBoxHeight để PlaceTile giữ độ cao cũ.
+        private void FillTileFromShape(float cellSize)
+        {
+            Vector3[] vertices = tileShapeMesh.vertices;
+            float maxXZ = 0f;
+            float maxY = float.NegativeInfinity;
+            for (int i = 0; i < vertices.Length; i++)
+            {
+                maxXZ = Mathf.Max(maxXZ, Mathf.Max(Mathf.Abs(vertices[i].x), Mathf.Abs(vertices[i].z)));
+                maxY = Mathf.Max(maxY, vertices[i].y);
+            }
+
+            float scaleXZ = cellSize * TileShapeHalfExtentRatio / Mathf.Max(maxXZ, 1e-4f);
+            for (int i = 0; i < vertices.Length; i++)
+            {
+                Vector3 v = vertices[i];
+                vertices[i] = new Vector3(v.x * scaleXZ, ((v.y - maxY) * cellSize) + TileBoxHeight, v.z * scaleXZ);
+            }
+
+            _tileMesh.Clear();
+            _tileMesh.vertices = vertices;
+            _tileMesh.normals = tileShapeMesh.normals;
+            _tileMesh.uv = tileShapeMesh.uv;
+            _tileMesh.triangles = tileShapeMesh.triangles;
+            _tileMesh.RecalculateBounds();
+        }
+
+        private void PaintTile(Renderer tile, Cell cell)
+        {
+            tile.sharedMaterial = _lightTheme && lightTileMaterial != null ? lightTileMaterial : tileTemplate.sharedMaterial;
+            ApplyMatteColor(tile, BaseTileColor(cell), TileShadowStrength);
         }
 
         private void PlaceTile(Renderer tile, Cell cell)
         {
             Transform tileTransform = tile.transform;
             // Hộp bo tròn có đáy ở y = 0: hạ xuống để mặt trên giữ đúng độ cao cũ của ô.
-            tileTransform.localPosition = WorldToContainerLocal(CellToWorld(cell, TileTopY - TileBoxHeight));
+            tileTransform.localPosition = CellToBoard(cell, TileTopY - TileBoxHeight);
             tileTransform.localRotation = Quaternion.identity;
             tileTransform.localScale = Vector3.one;
         }
@@ -494,13 +692,13 @@ namespace SnackyGo.Features.Gameplay
             }
 
             floorPlate.gameObject.SetActive(true);
-            floorPlate.position = new Vector3(
+            floorPlate.localPosition = new Vector3(
                 gridRect.center.x,
                 FloorPlateTopY - (FloorPlateThickness * 0.5f),
                 gridRect.center.y);
             floorPlate.localRotation = Quaternion.identity;
             floorPlate.localScale = new Vector3(gridRect.width, FloorPlateThickness, gridRect.height);
-            ApplyMatteColor(floorPlateRenderer, floorLineColor, TileShadowStrength);
+            ApplyMatteColor(floorPlateRenderer, _lightTheme ? lightFloorLineColor : floorLineColor, TileShadowStrength);
         }
 
         // Camera nhìn thẳng xuống: bóng loáng phủ đều cả mặt làm màu tối bạc thành xám, nên tắt spec / rim.
@@ -586,7 +784,7 @@ namespace SnackyGo.Features.Gameplay
 
             Transform t = _slimFrameFilter.transform;
             Vector3 worldPos = new Vector3(gridRect.center.x, FloorPlateTopY, gridRect.center.y);
-            t.localPosition = t.parent != null ? t.parent.InverseTransformPoint(worldPos) : worldPos;
+            t.localPosition = worldPos;
             t.localRotation = Quaternion.identity;
             t.localScale = Vector3.one;
             _slimFrameFilter.gameObject.SetActive(true);
@@ -625,7 +823,7 @@ namespace SnackyGo.Features.Gameplay
                         continue;
                     }
 
-                    Vector3 position = CellToWorld(cell, FloorPlateTopY);
+                    Vector3 position = CellToBoard(cell, FloorPlateTopY);
                     float width = CellSize;
                     float depth = CellSize;
                     if (c < 0 || c >= cols)
@@ -642,7 +840,7 @@ namespace SnackyGo.Features.Gameplay
 
                     // Thu phần tường nằm ngoài lưới về trong lề, giữ nguyên cạnh tiếp giáp với ô chơi.
                     MeshFilter wall = GetOrCreateWall(_wallPool, wallIndex, parent);
-                    PlaceWall(wall, wallMesh, wallRotation, position, new Vector3(width, wallScaleY, depth));
+                    PlaceWall(wall, wallMesh, wallRotation, parent.TransformPoint(position), new Vector3(width, wallScaleY, depth));
                     wallIndex++;
                 }
             }
@@ -735,9 +933,7 @@ namespace SnackyGo.Features.Gameplay
 
                     Transform plinthTransform = plinthMeshFilter.transform;
                     Vector3 plinthWorldPos = new Vector3(plinthRect.center.x, plinthBottomY, plinthRect.center.y);
-                    plinthTransform.localPosition = plinthTransform.parent != null
-                        ? plinthTransform.parent.InverseTransformPoint(plinthWorldPos)
-                        : plinthWorldPos;
+                    plinthTransform.localPosition = plinthWorldPos;
                     plinthTransform.localRotation = Quaternion.identity;
                     plinthTransform.localScale = Vector3.one;
                     plinthMeshFilter.gameObject.SetActive(true);
@@ -763,9 +959,7 @@ namespace SnackyGo.Features.Gameplay
                         shadowBaseY - ShadowYOffset,
                         shadowRect.center.y);
 
-                    boardShadow.localPosition = boardShadow.parent != null
-                        ? boardShadow.parent.InverseTransformPoint(shadowWorldPos)
-                        : shadowWorldPos;
+                    boardShadow.localPosition = shadowWorldPos;
                     // Quad của Unity nằm trên mặt XY nên xoay +90° quanh X để nằm trên mặt XZ hướng mặt lên (+Y).
                     boardShadow.localRotation = Quaternion.Euler(90f, 0f, 0f);
                     boardShadow.localScale = new Vector3(shadowRect.width, shadowRect.height, 1f);
@@ -894,7 +1088,7 @@ namespace SnackyGo.Features.Gameplay
                         continue;
                     }
 
-                    Vector3 center = CellToWorld(cell, FloorPlateTopY);
+                    Vector3 center = CellToBoard(cell, FloorPlateTopY);
 
                     // Mép trên (+Z) ứng với hàng r - 1.
                     if (IsEmptyOrWall(r - 1, c))
@@ -957,7 +1151,7 @@ namespace SnackyGo.Features.Gameplay
         {
             Transform piece = GetOrCreateBorder(borderIndex, parent);
             piece.gameObject.SetActive(true);
-            piece.localPosition = WorldToContainerLocal(worldPos);
+            piece.localPosition = worldPos;
             piece.localRotation = Quaternion.identity;
             piece.localScale = scale;
             borderIndex++;
@@ -996,7 +1190,7 @@ namespace SnackyGo.Features.Gameplay
         private void PlaceHole(HoleView view, Hole hole)
         {
             Transform holeTransform = view.transform;
-            holeTransform.localPosition = WorldToContainerLocal(CellToWorld(hole.Cell, HoleY));
+            holeTransform.localPosition = CellToBoard(hole.Cell, HoleY);
             holeTransform.localRotation = Quaternion.identity;
             holeTransform.localScale = Vector3.one * _metrics.CellSize;
         }
@@ -1100,11 +1294,120 @@ namespace SnackyGo.Features.Gameplay
 
             _highlightGecko = gecko;
             RefreshDragTiles(stagger: false);
+            RefreshHoleHints();
+        }
+
+        // Đang cầm tắc kè: lỗ nhận được màu đầu / đuôi hiện viền dày cùng màu. Tắc kè ẩn màu thì không gợi ý để khỏi lộ màu.
+        private void RefreshHoleHints()
+        {
+            if (_board == null)
+            {
+                return;
+            }
+
+            Gecko gecko = _highlightGecko;
+            bool active = gecko != null && !gecko.IsGone;
+            if (active)
+            {
+                GeckoView geckoView = GetGeckoView(gecko.Id);
+                active = geckoView == null || !geckoView.HidesColor;
+            }
+
+            IReadOnlyList<Hole> holes = _board.Holes;
+            int count = Mathf.Min(holes.Count, _activeHoleCount);
+            for (int i = 0; i < count; i++)
+            {
+                Hole hole = holes[i];
+                HoleView view = _holePool[i];
+                if (view == null)
+                {
+                    continue;
+                }
+
+                bool match = active && !hole.IsGone && !hole.IsUsed && hole.CurrentColor >= 0
+                    && (hole.CurrentColor == gecko.HeadColor || hole.CurrentColor == gecko.TailColor);
+                view.SetDragHint(match);
+            }
         }
 
         private Color BaseTileColor(Cell cell)
         {
-            return ((cell.R + cell.C) & 1) == 0 ? tileColor : tileColorAlt;
+            bool even = ((cell.R + cell.C) & 1) == 0;
+            if (_lightTheme)
+            {
+                return even ? lightTileColor : lightTileColorAlt;
+            }
+
+            return even ? tileColor : tileColorAlt;
+        }
+
+        /// <summary>Bật / tắt theme sáng: ô màu kem, khung kem thay khung mảnh + bệ tối.</summary>
+        public void SetLightTheme(bool on)
+        {
+            _lightTheme = on;
+            if (_board == null)
+            {
+                ApplyThemeVisuals();
+                return;
+            }
+
+            UpdateFloorPlate();
+            int count = Mathf.Min(_activeTileCells.Count, _tilePool.Count);
+            for (int i = 0; i < count; i++)
+            {
+                if (_tilePool[i] != null)
+                {
+                    PaintTile(_tilePool[i], _activeTileCells[i]);
+                }
+            }
+
+            PlaceBlocks();
+
+            if (!on)
+            {
+                // Về tối: dựng lại khung mảnh + bệ như cũ.
+                if (useSlimFrame)
+                {
+                    UpdateSlimFrame();
+                }
+
+                UpdatePlinthAndShadow();
+            }
+
+            ApplyThemeVisuals();
+        }
+
+        // Theme sáng: tắt khung mảnh, bệ, bóng; đặt khung kem quanh lưới.
+        private void ApplyThemeVisuals()
+        {
+            if (_lightTheme)
+            {
+                if (_slimFrameFilter != null) _slimFrameFilter.gameObject.SetActive(false);
+                if (plinthMeshFilter != null) plinthMeshFilter.gameObject.SetActive(false);
+                if (boardShadow != null) boardShadow.gameObject.SetActive(false);
+            }
+
+            if (lightFrame == null)
+            {
+                return;
+            }
+
+            Rect gridRect = _metrics.GridRect;
+            bool show = _lightTheme && gridRect.width > 0f && gridRect.height > 0f;
+            lightFrame.gameObject.SetActive(show);
+            if (!show)
+            {
+                return;
+            }
+
+            float pad = lightFramePadding;
+            lightFrame.drawMode = SpriteDrawMode.Sliced;
+            float k = lightFrameBorderScale;
+            lightFrame.size = new Vector2((gridRect.width + (pad * 2f)) / k, (gridRect.height + (pad * 2f)) / k);
+            Transform t = lightFrame.transform;
+            t.localPosition = new Vector3(gridRect.center.x, FloorPlateTopY - 0.01f, gridRect.center.y);
+            t.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            t.localScale = new Vector3(k, k, 1f);
         }
 
         // Pha màu tắc kè vào sàn; tắc kè ẩn màu dùng xám để không lộ màu thật.
@@ -1403,8 +1706,10 @@ namespace SnackyGo.Features.Gameplay
                 }
             }
 
+            PlaceBlocks();
             BuildWallsOrBorders();
             UpdatePlinthAndShadow();
+            ApplyThemeVisuals();
 
             IReadOnlyList<Hole> holes = _board.Holes;
             int holeCount = Mathf.Min(holes.Count, _activeHoleCount);

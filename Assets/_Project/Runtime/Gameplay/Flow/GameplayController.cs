@@ -996,6 +996,7 @@ namespace SnackyGo.Features.Gameplay
             WormSim nextSim = new WormSim(nextPicture, nextTray);
             nextSim.WormAte += HandleWormAte;
             nextSim.WormSegmentEnteringTray += HandleWormSegmentEnteringTray;
+            ColorBlastPalette.ApplyPendingTones();
             Color[] nextPalette = PaletteColors.FromPicture(pictureData);
 
             if (nextBoard.TryGetMechanic(out FrozenGeckoMechanic fg))

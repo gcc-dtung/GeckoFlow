@@ -84,7 +84,7 @@ namespace SnackyGo.Features.Gameplay.Tests
             float rows = 20 + PictureModel.BottomCorridorRows - PictureModel.TopCorridorRow;
             float aspect = (20 + (2 * perSide) + (2 * PictureModel.SideCorridorWidth)) / rows;
             Assert.AreEqual(PictureWiden.TargetAspect, aspect, 0.1f);
-            Assert.LessOrEqual(40 + (2 * PictureWiden.SuggestColumnsPerSide(40, 32)), PictureData.MaxWidth);
+            Assert.LessOrEqual(24 + (2 * PictureWiden.SuggestColumnsPerSide(24, 32)), PictureData.MaxWidth);
         }
     }
 }

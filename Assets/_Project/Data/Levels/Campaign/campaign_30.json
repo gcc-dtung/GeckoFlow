@@ -169,7 +169,7 @@
                 "segs": [
                     {
                         "color": "B",
-                        "value": 99,
+                        "value": 29,
                         "len": 4
                     }
                 ],
@@ -233,7 +233,7 @@
                 "segs": [
                     {
                         "color": "B",
-                        "value": 99,
+                        "value": 29,
                         "len": 4
                     }
                 ],
@@ -244,7 +244,7 @@
                 "inner": [
                     {
                         "color": "B",
-                        "value": 49
+                        "value": 15
                     }
                 ]
             },
@@ -302,7 +302,7 @@
                 "segs": [
                     {
                         "color": "B",
-                        "value": 100,
+                        "value": 30,
                         "len": 4
                     }
                 ],
@@ -313,7 +313,7 @@
                 "inner": [
                     {
                         "color": "B",
-                        "value": 49
+                        "value": 15
                     }
                 ]
             },
@@ -360,7 +360,7 @@
                     },
                     {
                         "color": "B",
-                        "value": 25,
+                        "value": 8,
                         "len": 4
                     }
                 ],
@@ -465,7 +465,7 @@
                 "segs": [
                     {
                         "color": "B",
-                        "value": 100,
+                        "value": 30,
                         "len": 4
                     }
                 ],
@@ -508,7 +508,7 @@
                 "inner": [
                     {
                         "color": "B",
-                        "value": 25
+                        "value": 7
                     }
                 ]
             },
@@ -574,7 +574,7 @@
                 "segs": [
                     {
                         "color": "B",
-                        "value": 99,
+                        "value": 29,
                         "len": 4
                     }
                 ],
@@ -646,7 +646,7 @@
                 "segs": [
                     {
                         "color": "B",
-                        "value": 50,
+                        "value": 15,
                         "len": 5
                     }
                 ],
@@ -678,7 +678,7 @@
                 "segs": [
                     {
                         "color": "B",
-                        "value": 99,
+                        "value": 29,
                         "len": 4
                     }
                 ],

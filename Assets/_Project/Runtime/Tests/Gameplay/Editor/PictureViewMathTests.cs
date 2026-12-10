@@ -23,6 +23,45 @@ namespace SnackyGo.Features.Gameplay.Tests
         }
 
         [Test]
+        public void PictureGeometry_GianHang_RowPitchVaDoiNguocO()
+        {
+            var rect = new Rect(-5f, -8f, 10f, 16f);
+            PictureGeometry.FitResult fit = PictureGeometry.Fit(rect, 20, 20, 0.1f, 1.5f);
+            Assert.AreEqual(fit.PixelSize * 1.5f, fit.RowPitch, Epsilon);
+            Assert.AreEqual(fit.RowPitch * 20, fit.GridHeight, Epsilon);
+            Assert.AreEqual(fit.RowPitch, PictureGeometry.CellToWorld(fit, 3, 4).z - PictureGeometry.CellToWorld(fit, 4, 4).z, Epsilon);
+            Assert.LessOrEqual(fit.GridHeight, rect.height);
+            Assert.IsTrue(PictureGeometry.TryWorldToCell(fit, PictureGeometry.CellToWorld(fit, 17, 2), out int r, out int c));
+            Assert.AreEqual(17, r);
+            Assert.AreEqual(2, c);
+        }
+
+        [TestCase(38f)]
+        [TestCase(62f)]
+        public void LayoutMath_GianHang_KhungTranhVuaCaHaiChieu(float pitch)
+        {
+            float sin = Mathf.Sin(pitch * Mathf.Deg2Rad);
+            float stretch = Mathf.Lerp(1f, 1f / sin, 0.75f);
+            Rect rect = LayoutMath.Compute(9f / 19.5f, 0.05f, 0.03f, 30, 30, 7, 10, sin, stretch).Picture;
+            int columns = 30 + (2 * PictureModel.SideCorridorWidth);
+            int rows = 30 + PictureModel.BottomCorridorRows - PictureModel.TopCorridorRow;
+            float byWidth = rect.width / columns;
+            float byHeight = rect.height / (rows * stretch);
+            // Khung tranh khớp tỉ lệ tranh đã giãn: ô không bị chiều nào bóp nhỏ hơn hẳn chiều kia.
+            Assert.AreEqual(byWidth, byHeight, byWidth * 0.01f);
+        }
+
+        [Test]
+        public void LayoutMath_KhungCoDinh_KhongDoiTheoTranhVaBang()
+        {
+            float sin = Mathf.Sin(38f * Mathf.Deg2Rad);
+            Rect a = LayoutMath.Compute(9f / 19.5f, 0.05f, 0.03f, 15, 15, 5, 7, sin, 1.47f, 0.32f).Picture;
+            Rect b = LayoutMath.Compute(9f / 19.5f, 0.05f, 0.03f, 30, 20, 9, 11, sin, 1.47f, 0.32f).Picture;
+            Assert.AreEqual(a, b);
+            Assert.AreEqual(LayoutMath.FixedPictureWidthPx / LayoutMath.PxPerUnit, a.width, Epsilon);
+        }
+
+        [Test]
         public void PictureGeometry_Tranh30x20_VuaKhungVaCanGiua()
         {
             LayoutMath.LayoutResult layout = LayoutMath.Compute(LayoutMath.DesignWidth / LayoutMath.DesignHeight);

@@ -45,7 +45,7 @@
                 "r": 0,
                 "c": 0,
                 "colors": [
-                    "T"
+                    "G"
                 ],
                 "kind": "normal",
                 "frozen": 0
@@ -86,7 +86,7 @@
                     "9",
                     "F",
                     "9",
-                    "T",
+                    "G",
                     "9"
                 ],
                 "kind": "normal",
@@ -143,7 +143,7 @@
                 "segs": [
                     {
                         "color": "F",
-                        "value": 74,
+                        "value": 10,
                         "len": 6
                     }
                 ],
@@ -182,8 +182,8 @@
                 ],
                 "segs": [
                     {
-                        "color": "T",
-                        "value": 15,
+                        "color": "G",
+                        "value": 10,
                         "len": 6
                     }
                 ],
@@ -215,7 +215,7 @@
                 "segs": [
                     {
                         "color": "F",
-                        "value": 149,
+                        "value": 21,
                         "len": 4
                     }
                 ],
@@ -247,7 +247,7 @@
                 "segs": [
                     {
                         "color": "F",
-                        "value": 148,
+                        "value": 21,
                         "len": 4
                     }
                 ],
@@ -357,8 +357,8 @@
                 "hidden": 0,
                 "inner": [
                     {
-                        "color": "T",
-                        "value": 14
+                        "color": "G",
+                        "value": 9
                     }
                 ]
             },
@@ -384,7 +384,7 @@
                 "segs": [
                     {
                         "color": "W",
-                        "value": 140,
+                        "value": 139,
                         "len": 4
                     }
                 ],
@@ -448,7 +448,7 @@
                 "segs": [
                     {
                         "color": "G",
-                        "value": 60,
+                        "value": 41,
                         "len": 4
                     }
                 ],
@@ -496,7 +496,7 @@
                 "inner": [
                     {
                         "color": "F",
-                        "value": 74
+                        "value": 10
                     }
                 ]
             },
@@ -522,7 +522,7 @@
                 "segs": [
                     {
                         "color": "F",
-                        "value": 148,
+                        "value": 21,
                         "len": 4
                     }
                 ],

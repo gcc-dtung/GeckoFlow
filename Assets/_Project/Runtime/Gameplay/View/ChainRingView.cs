@@ -106,14 +106,16 @@ namespace SnackyGo.Features.Gameplay
         /// <summary>Đặt vòng xích tại ô thân với mặt phẳng vòng vuông góc theo tiếp tuyến <paramref name="bodyTangent"/>.</summary>
         public void Place(Vector3 floorWorldPos, Vector3 bodyTangent, float cellSize)
         {
-            bodyTangent.y = 0f;
+            // Nằm theo mặt bảng (bảng nghiêng theo camera): pháp tuyến = trục lên của cha.
+            Vector3 up = transform.parent != null ? transform.parent.up : Vector3.up;
+            bodyTangent = Vector3.ProjectOnPlane(bodyTangent, up);
             if (bodyTangent.sqrMagnitude > 1e-6f)
             {
                 _lastTangent = bodyTangent.normalized;
             }
 
             transform.position = floorWorldPos;
-            transform.rotation = Quaternion.LookRotation(_lastTangent, Vector3.up);
+            transform.rotation = Quaternion.LookRotation(_lastTangent, up);
             _baseScale = Vector3.one * (cellSize * RingScaleFactor);
 
             if (!_isBreaking)

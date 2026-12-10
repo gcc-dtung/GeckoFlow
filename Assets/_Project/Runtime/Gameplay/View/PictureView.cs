@@ -52,6 +52,9 @@ namespace SnackyGo.Features.Gameplay
             /// <summary>Số hàng của tranh (không tính hàng hành lang).</summary>
             public readonly int Height;
 
+            /// <summary>Khoảng cách 2 hàng theo trục Z (= PixelSize × hệ số giãn hàng bù camera nghiêng).</summary>
+            public readonly float RowPitch;
+
             /// <summary>Khởi tạo kết quả khớp lưới tranh.</summary>
             public FitResult(
                 float pixelSize,
@@ -62,7 +65,8 @@ namespace SnackyGo.Features.Gameplay
                 float centerX,
                 float centerZ,
                 int width,
-                int height)
+                int height,
+                float rowPitch)
             {
                 PixelSize = pixelSize;
                 OriginX = originX;
@@ -73,6 +77,7 @@ namespace SnackyGo.Features.Gameplay
                 CenterZ = centerZ;
                 Width = width;
                 Height = height;
+                RowPitch = rowPitch;
             }
         }
 
@@ -80,7 +85,9 @@ namespace SnackyGo.Features.Gameplay
         /// Tính kích thước ô pixel và căn giữa tranh cùng các hành lang
         /// bên trong hình chữ nhật <paramref name="pictureRect"/> sau khi trừ lề <paramref name="border"/> mỗi phía.
         /// </summary>
-        public static FitResult Fit(Rect pictureRect, int width, int height, float border = DefaultBorder)
+        /// <param name="rowStretch">Giãn khoảng cách hàng theo Z để tranh không bẹp dưới camera nghiêng (1 = không giãn).</param>
+        /// <param name="centerOffsetZ">Dời cả lưới theo Z (không đổi cỡ ô), để căn phần nhìn thấy của tranh.</param>
+        public static FitResult Fit(Rect pictureRect, int width, int height, float border = DefaultBorder, float rowStretch = 1f, float centerOffsetZ = 0f)
         {
             int safeWidth = width > 0 ? width : 1;
             int safeHeight = height > 0 ? height : 1;
@@ -91,13 +98,15 @@ namespace SnackyGo.Features.Gameplay
 
             int corridorColumns = 2 * PictureModel.SideCorridorWidth;
             int corridorRows = PictureModel.BottomCorridorRows - PictureModel.TopCorridorRow;
-            float pixelSize = Mathf.Min(innerWidth / (safeWidth + corridorColumns), innerHeight / (safeHeight + corridorRows));
+            float stretch = rowStretch > 0.01f ? rowStretch : 1f;
+            float pixelSize = Mathf.Min(innerWidth / (safeWidth + corridorColumns), innerHeight / ((safeHeight + corridorRows) * stretch));
+            float rowPitch = pixelSize * stretch;
             float gridWidth = pixelSize * safeWidth;
-            float gridHeight = pixelSize * safeHeight;
+            float gridHeight = rowPitch * safeHeight;
 
             float centerX = pictureRect.center.x;
-            float centerZ = pictureRect.center.y
-                + ((PictureModel.BottomCorridorRows + PictureModel.TopCorridorRow) * pixelSize * 0.5f);
+            float centerZ = pictureRect.center.y + centerOffsetZ
+                + ((PictureModel.BottomCorridorRows + PictureModel.TopCorridorRow) * rowPitch * 0.5f);
             float originX = centerX - (gridWidth * 0.5f);
             float originZ = centerZ + (gridHeight * 0.5f);
 
@@ -110,7 +119,8 @@ namespace SnackyGo.Features.Gameplay
                 centerX,
                 centerZ,
                 safeWidth,
-                safeHeight);
+                safeHeight,
+                rowPitch);
         }
 
         /// <summary>
@@ -120,7 +130,7 @@ namespace SnackyGo.Features.Gameplay
         public static Vector3 CellToWorld(in FitResult fit, int r, int c, float y = PixelHeight)
         {
             float x = fit.OriginX + ((c + 0.5f) * fit.PixelSize);
-            float z = fit.OriginZ - ((r + 0.5f) * fit.PixelSize);
+            float z = fit.OriginZ - ((r + 0.5f) * fit.RowPitch);
             return new Vector3(x, y, z);
         }
 
@@ -141,7 +151,7 @@ namespace SnackyGo.Features.Gameplay
             float localZFromTop = fit.OriginZ - world.z;
 
             int col = Mathf.FloorToInt(localX / fit.PixelSize);
-            int row = Mathf.FloorToInt(localZFromTop / fit.PixelSize);
+            int row = Mathf.FloorToInt(localZFromTop / fit.RowPitch);
 
             if (row < 0 || row >= fit.Height || col < 0 || col >= fit.Width)
             {
@@ -170,6 +180,12 @@ namespace SnackyGo.Features.Gameplay
         private const int MaxUInt16Vertices = 65535;
         private const float GapFraction = 0.01f;
         private const float SideDarkenFactor = 0.86f;
+        // Tông ô tranh: mặt trước = viền × FrontShade; mức vệt sáng sau / viền bên / vạch lóe trước.
+        private const float FrontShade = 0.72f;
+        private const float BackRim = 0.45f;
+        private const float SideShade = 0.55f;
+        private const float GlintWidth = 0.68f;
+        private const float GlintStrength = 0.85f;
         private const float PixelBottomY = 0.05f;
         private const float FrameThickness = 0.05f;
         private const float FrameCornerRadius = 0.45f;
@@ -181,6 +197,11 @@ namespace SnackyGo.Features.Gameplay
         private const float BackPlateHeight = 0.04f;
         private const int BackPlateCornerSegments = FrameCornerSegments;
         private const float BackPlateY = -0.05f;
+
+        private bool _lightTheme;
+        private bool _hasPlacedFrame;
+        private Rect _lastPictureRect;
+        private Rect _themeFrameRect;
         private const float ShadowYOffset = 0.02f;
         private const float HighlightPulseDuration = 0.45f;
         private const float HighlightStrength = 0.65f;
@@ -215,11 +236,21 @@ namespace SnackyGo.Features.Gameplay
         [SerializeField] private bool seamlessPixels = true;
         [SerializeField] private float innerBorder = PictureGeometry.DefaultBorder;
         [SerializeField] private float frameBorder = 0.15f;
+        [Tooltip("Bề sâu khối theo Z so với khoảng cách hàng: < 1 để lộ dải mặt trước giữa 2 hàng.")]
+        [SerializeField, Range(0.5f, 1f)] private float cellDepthRatio = 0.87f;
 
         [Header("Frame")]
         [SerializeField] private bool slimPictureFrame = true;
         [Tooltip("Dựng tường chữ U bao kín 3 cạnh Trái - Trên - Phải áp sát lưới tranh và mở đáy cho rắn bò vào.")]
         [SerializeField] private bool openBottomWall = true;
+
+        [Header("Theme sáng")]
+        [Tooltip("Khung kem 9-slice thay cho tường / tấm nền tối khi bật theme sáng (GameplayTheme).")]
+        [SerializeField] private SpriteRenderer lightFrame;
+        [Tooltip("Lề khung quanh vùng tranh cố định của bố cục, đơn vị màn hình: x = trái / phải, y = trên, z = dưới.")]
+        [SerializeField] private Vector3 lightFrameMargin = new Vector3(0.35f, 0.4f, 0.35f);
+        [Tooltip("Tỉ lệ phần viền 9-slice (1 = đúng pixel / đơn vị của sprite). Lớn hơn = viền và bo góc dày hơn.")]
+        [SerializeField, Min(0.01f)] private float lightFrameBorderScale = 1.3f;
 
         [Header("Shadow")]
         [Tooltip("Quad nằm ngang trên mặt phẳng XZ hiển thị bóng đổ mềm dưới khung tranh (để trống nếu không dùng).")]
@@ -273,6 +304,9 @@ namespace SnackyGo.Features.Gameplay
         private Tween _standUpTween;
         private int[] _colorCounts = new int[0];
         private readonly List<PixelPop> _pops = new List<PixelPop>();
+        /// <summary>Pixel đang bị rắn hút về miệng: chỉ số pixel → frame được kéo gần nhất.</summary>
+        private readonly Dictionary<int, int> _pulls = new Dictionary<int, int>();
+        private readonly List<int> _pullsStale = new List<int>();
 
         private struct PixelPop
         {
@@ -303,8 +337,13 @@ namespace SnackyGo.Features.Gameplay
         private Vector2[] _templateUvs;
         private int[] _templateTriangles;
         // Tỉ lệ pha màu mặt trên (1) → màu cạnh (0) theo pháp tuyến, chuyển mượt qua phần bo cạnh.
-        private float[] _templateTopBlend;
-        private float[] _templateHighlight;
+        // Tô 4 tông theo vị trí trên khối (mặt trên / vệt sáng mép sau / viền 2 bên / mặt trước), không phụ thuộc đèn.
+        private float[] _templateBack;
+        private float[] _templateSide;
+        private float[] _templateGlint;
+        private float[] _templateWall;
+        private float[] _templateWallHeight;
+        private bool[] _templateFrontWall;
         private float _templateHeight = 1f;
 
         /// <summary>Kích thước một ô pixel hiện tại (đơn vị thế giới).</summary>
@@ -312,6 +351,16 @@ namespace SnackyGo.Features.Gameplay
 
         /// <summary>Thông số khớp hình học hiện tại của tranh.</summary>
         public PictureGeometry.FitResult CurrentFit => _fit;
+
+        /// <summary>cot(góc nghiêng camera): 1 đơn vị cao hơn mặt bàn hiện lệch lên màn hình bằng chừng này đơn vị Z.</summary>
+        public float TiltCot
+        {
+            get
+            {
+                float rad = (_layout != null ? _layout.CameraPitch : 90f) * Mathf.Deg2Rad;
+                return Mathf.Sin(rad) > 0.01f ? Mathf.Cos(rad) / Mathf.Sin(rad) : 0f;
+            }
+        }
         public float SurfaceY => PixelBottomY + (pixelMesh != null
             ? _fit.PixelSize * (seamlessPixels ? 1f : 1f - GapFraction) * _templateHeight
             : PictureGeometry.PixelHeight);
@@ -348,7 +397,6 @@ namespace SnackyGo.Features.Gameplay
             }
 
             InitColorCounts();
-            _layout.SetPictureSize(_picture.Width, _picture.Height);
 
             _picture.PixelEaten += OnPixelEaten;
             _layout.Changed += OnLayoutChanged;
@@ -989,8 +1037,86 @@ namespace SnackyGo.Features.Gameplay
             }
         }
 
+        /// <summary>
+        /// Thu nhỏ khối pixel sắp bị ăn và kéo về miệng rắn theo <paramref name="t"/> (0 → 1 = tiến độ bước bò vào ô).
+        /// Gọi mỗi frame; frame sau không gọi nữa mà pixel chưa bị ăn thì khối trả về chỗ cũ.
+        /// </summary>
+        public void PullPixelToMouth(Cell cell, Vector3 mouthWorld, float t)
+        {
+            if (_picture == null || _mesh == null)
+            {
+                return;
+            }
+
+            int idx = (cell.R * _picture.Width) + cell.C;
+            if (idx < 0 || idx >= _pixelVertexStart.Length)
+            {
+                return;
+            }
+
+            int vertStart = _pixelVertexStart[idx];
+            if (vertStart < 0 || vertStart + _vertsPerPixel > _vertices.Count)
+            {
+                return;
+            }
+
+            Vector3 world = CellToWorld(cell.R, cell.C);
+            Vector3 center = new Vector3(world.x - _fit.CenterX, (PixelBottomY + SurfaceY) * 0.5f, world.z - _fit.CenterZ);
+            Vector3 mouth = new Vector3(mouthWorld.x - _fit.CenterX, mouthWorld.y, mouthWorld.z - _fit.CenterZ);
+            // InQuad: khối co dần rồi bị hút nhanh khi miệng tới sát.
+            float k = Mathf.Clamp01(t);
+            k *= k;
+            Vector3 pos = Vector3.LerpUnclamped(center, mouth, k);
+            float scale = 1f - k;
+            for (int i = 0; i < _vertsPerPixel; i++)
+            {
+                _vertices[vertStart + i] = pos + ((_baseVertices[vertStart + i] - center) * scale);
+            }
+
+            _pulls[idx] = Time.frameCount;
+            _verticesDirty = true;
+        }
+
+        private void ReleaseStalePulls()
+        {
+            if (_pulls.Count == 0)
+            {
+                return;
+            }
+
+            int lastFrame = Time.frameCount - 1;
+            _pullsStale.Clear();
+            foreach (KeyValuePair<int, int> pull in _pulls)
+            {
+                if (pull.Value < lastFrame || _pixelVertexStart[pull.Key] < 0)
+                {
+                    _pullsStale.Add(pull.Key);
+                }
+            }
+
+            for (int p = 0; p < _pullsStale.Count; p++)
+            {
+                int idx = _pullsStale[p];
+                _pulls.Remove(idx);
+                int vertStart = _pixelVertexStart[idx];
+                if (vertStart < 0)
+                {
+                    continue;
+                }
+
+                // Bước bò bị hủy (không ăn): trả khối về chỗ cũ.
+                for (int i = 0; i < _vertsPerPixel; i++)
+                {
+                    _vertices[vertStart + i] = _baseVertices[vertStart + i];
+                }
+
+                _verticesDirty = true;
+            }
+        }
+
         private void Update()
         {
+            ReleaseStalePulls();
             if (_pops.Count == 0)
             {
                 return;
@@ -1186,11 +1312,17 @@ namespace SnackyGo.Features.Gameplay
         private void RebuildMesh()
         {
             _pops.Clear();
+            _pulls.Clear();
             Rect pictureRect = _layout.Current.Picture;
             int width = _picture.Width;
             int height = _picture.Height;
 
-            _fit = PictureGeometry.Fit(pictureRect, width, height, innerBorder);
+            _fit = PictureGeometry.Fit(pictureRect, width, height, innerBorder, _layout.PictureRowStretch);
+            bool useTemplate = ResolveTemplate();
+            // Tâm phần nhìn thấy của tranh (lưới + đỉnh khối nhô lên màn hình do camera nghiêng) trùng tâm khung kem.
+            float visibleCenterZ = _fit.OriginZ - (_fit.GridHeight * 0.5f) + (SurfaceY * TiltCot * 0.5f);
+            float offsetZ = LightFrameCenterZ(pictureRect) - visibleCenterZ;
+            _fit = PictureGeometry.Fit(pictureRect, width, height, innerBorder, _layout.PictureRowStretch, offsetZ);
 
             if (meshFilter != null)
             {
@@ -1200,7 +1332,6 @@ namespace SnackyGo.Features.Gameplay
                 meshTransform.localScale = Vector3.one;
             }
 
-            bool useTemplate = ResolveTemplate();
             PlaceFrame(pictureRect);
             _vertsPerPixel = useTemplate ? _templateVertices.Length : FallbackVertsPerPixel;
             _indicesPerPixel = useTemplate ? _templateTriangles.Length : FallbackIndicesPerPixel;
@@ -1289,7 +1420,7 @@ namespace SnackyGo.Features.Gameplay
 
                     if (useTemplate)
                     {
-                        AppendPixelTemplate(cx, cz, pixelSpan, templateScaleY, bottomY, topColor, sideColor, highlightColor);
+                        AppendPixelTemplate(cx, cz, pixelSpan, _fit.RowPitch * cellDepthRatio, templateScaleY, bottomY, topColor, sideColor, highlightColor);
                     }
                     else
                     {
@@ -1338,7 +1469,86 @@ namespace SnackyGo.Features.Gameplay
             _colorsDirty = false;
         }
 
+        /// <summary>Bật / tắt theme sáng: khung kem thay cho tường và tấm nền tối.</summary>
+        public void SetLightTheme(bool on)
+        {
+            _lightTheme = on;
+            if (_hasPlacedFrame)
+            {
+                // Dựng lại khung để theme tối bật lại đúng tường / tấm nền như cũ.
+                PlaceFrame(_lastPictureRect);
+            }
+            else
+            {
+                ApplyThemeVisuals();
+            }
+        }
+
         private void PlaceFrame(Rect pictureRect)
+        {
+            _lastPictureRect = pictureRect;
+            _hasPlacedFrame = true;
+            PlaceFrameCore(pictureRect);
+            ApplyThemeVisuals();
+        }
+
+        // Theme sáng: tắt tường + tấm nền, đặt khung kem phủ vùng _themeFrameRect (tọa độ XZ).
+        private void ApplyThemeVisuals()
+        {
+            Transform frameTransform = frame != null ? frame : frameMeshFilter != null ? frameMeshFilter.transform : null;
+            if (_lightTheme)
+            {
+                if (frameTransform != null) frameTransform.gameObject.SetActive(false);
+                HideWalls();
+                HideShadow();
+            }
+
+            if (backPlateMeshFilter != null)
+            {
+                backPlateMeshFilter.gameObject.SetActive(!_lightTheme);
+            }
+
+            bool show = _lightTheme && _themeFrameRect.width > 0f && _themeFrameRect.height > 0f;
+            if (lightFrame == null)
+            {
+                return;
+            }
+
+            lightFrame.gameObject.SetActive(show);
+            if (!show)
+            {
+                return;
+            }
+
+            // Khung nằm phẳng dưới camera nghiêng: trục Z (lề trên / dưới, viền 9-slice) chia sin để dày đều, góc tròn trên màn hình.
+            float sin = Mathf.Sin((_layout != null ? _layout.CameraPitch : 90f) * Mathf.Deg2Rad);
+            float zStretch = sin > 0.01f ? 1f / sin : 1f;
+            // Khung cố định theo vùng tranh của bố cục (không theo cỡ tranh); tranh co giãn bên trong.
+            Rect area = _layout != null ? _layout.Current.Picture : _themeFrameRect;
+            Rect r = Rect.MinMaxRect(
+                area.xMin - lightFrameMargin.x,
+                area.yMin - (lightFrameMargin.z * zStretch),
+                area.xMax + lightFrameMargin.x,
+                area.yMax + (lightFrameMargin.y * zStretch));
+            float scaleX = lightFrameBorderScale;
+            float scaleZ = lightFrameBorderScale * zStretch;
+            lightFrame.drawMode = SpriteDrawMode.Sliced;
+            lightFrame.size = new Vector2(r.width / scaleX, r.height / scaleZ);
+            Transform t = lightFrame.transform;
+            t.position = new Vector3(r.center.x, BackPlateY, r.center.y);
+            t.rotation = Quaternion.Euler(90f, 0f, 0f);
+            t.localScale = new Vector3(scaleX, scaleZ, 1f);
+        }
+
+        // Tâm Z của khung kem: vùng tranh của bố cục nới lề trên / dưới (đơn vị màn hình, chia sin góc nghiêng).
+        private float LightFrameCenterZ(Rect area)
+        {
+            float sin = Mathf.Sin((_layout != null ? _layout.CameraPitch : 90f) * Mathf.Deg2Rad);
+            float zStretch = sin > 0.01f ? 1f / sin : 1f;
+            return area.center.y + ((lightFrameMargin.y - lightFrameMargin.z) * zStretch * 0.5f);
+        }
+
+        private void PlaceFrameCore(Rect pictureRect)
         {
             float safeFrameBorder = frameBorder > 0f ? frameBorder : 0f;
             float safeInnerBorder = innerBorder > 0f ? innerBorder : 0f;
@@ -1369,6 +1579,7 @@ namespace SnackyGo.Features.Gameplay
                 }
             }
 
+            _themeFrameRect = panelRect;
             float inset = safeInnerBorder * 0.5f;
             float border = slimPictureFrame ? Mathf.Max(0.08f, safeFrameBorder) : (safeFrameBorder + inset);
             Rect opening = Rect.MinMaxRect(
@@ -1455,11 +1666,18 @@ namespace SnackyGo.Features.Gameplay
             HideShadow();
 
             const float wallClearance = 0.03f;
-            float bottomCorridorHeight = PictureModel.BottomCorridorRows * _fit.PixelSize;
-            float innerMinX = _fit.OriginX - wallClearance;
-            float innerMaxX = _fit.OriginX + _fit.GridWidth + wallClearance;
-            float innerMaxZ = _fit.OriginZ + wallClearance;
+            float bottomCorridorHeight = PictureModel.BottomCorridorRows * _fit.RowPitch;
+            // Chừa hành lang trái / phải / trên để tắc kè bò vòng quanh khung.
+            float sideCorridor = PictureModel.SideCorridorWidth * _fit.PixelSize;
+            float innerMinX = _fit.OriginX - sideCorridor - wallClearance;
+            float innerMaxX = _fit.OriginX + _fit.GridWidth + sideCorridor + wallClearance;
+            float innerMaxZ = _fit.OriginZ - (PictureModel.TopCorridorRow * _fit.RowPitch) + wallClearance;
             float innerMinZ = _fit.OriginZ - _fit.GridHeight - bottomCorridorHeight;
+            // Khung kem theme sáng chỉ ôm lưới tranh (hành lang đáy nằm trong lề khung, khay ngoài khung như ảnh mẫu).
+            // Camera nghiêng làm mặt trên khối nhô lên màn hình SurfaceY * cot(pitch): cộng vào mép trên cho lề trên / dưới đều nhau.
+            float pitchRad = (_layout != null ? _layout.CameraPitch : 90f) * Mathf.Deg2Rad;
+            float topLift = Mathf.Sin(pitchRad) > 0.01f ? SurfaceY * Mathf.Cos(pitchRad) / Mathf.Sin(pitchRad) : 0f;
+            Rect pictureOnlyRect = Rect.MinMaxRect(innerMinX, _fit.OriginZ - _fit.GridHeight, innerMaxX, innerMaxZ + topLift);
             if (_layout != null)
             {
                 // Khung tranh ôm luôn dải khay ngay dưới tranh (bố cục SnakyLayout), rộng ít nhất bằng dải khay dù tranh hẹp.
@@ -1470,6 +1688,7 @@ namespace SnackyGo.Features.Gameplay
             }
 
             Rect innerRect = Rect.MinMaxRect(innerMinX, innerMinZ, innerMaxX, innerMaxZ);
+            _themeFrameRect = pictureOnlyRect;
 
             // Phủ tường cổng vòm kín hết 2 bên trái/phải và đỉnh màn hình (phía sau HUD) giống Pixelora Flow.
             float ortho = _layout != null && _layout.Current.OrthoSize > 0.1f ? _layout.Current.OrthoSize : 14f;
@@ -1591,8 +1810,7 @@ namespace SnackyGo.Features.Gameplay
                 _templateNormals = null;
                 _templateUvs = null;
                 _templateTriangles = null;
-                _templateTopBlend = null;
-                _templateHighlight = null;
+                _templateBack = null;
                 _templateHeight = 1f;
                 return false;
             }
@@ -1648,22 +1866,8 @@ namespace SnackyGo.Features.Gameplay
                     }
                 }
 
-                _templateTopBlend = new float[vertCount];
-                for (int i = 0; i < vertCount; i++)
-                {
-                    float up = Mathf.Clamp01(_templateNormals[i].y);
-                    _templateTopBlend[i] = up * up * (3f - (2f * up));
-                }
-
-                // Vạch sáng: mép vát hướng lên màn hình (+Z, camera nhìn thẳng xuống), mạnh nhất ở góc vát 45°.
-                _templateHighlight = new float[vertCount];
-                for (int i = 0; i < vertCount; i++)
-                {
-                    Vector3 n = _templateNormals[i];
-                    _templateHighlight[i] = Mathf.Clamp01(2f * Mathf.Clamp01(n.z) * Mathf.Clamp01(n.y));
-                }
-
                 _templateHeight = size.y / span;
+                ComputeToneWeights(vertCount);
             }
 
             return _templateVertices != null
@@ -1675,31 +1879,40 @@ namespace SnackyGo.Features.Gameplay
         private void AppendPixelTemplate(
             float cx,
             float cz,
-            float scaleXZ,
+            float scaleX,
+            float scaleZ,
             float scaleY,
             float bottomY,
             Color topColor,
-            Color sideColor,
+            Color edgeColor,
             Color highlightColor)
         {
             int vertStart = _vertices.Count;
             int vertCount = _templateVertices.Length;
-            float invScaleXZ = scaleXZ > 1e-6f ? 1f / scaleXZ : 1f;
+            float invScaleX = scaleX > 1e-6f ? 1f / scaleX : 1f;
+            float invScaleZ = scaleZ > 1e-6f ? 1f / scaleZ : 1f;
             float invScaleY = scaleY > 1e-6f ? 1f / scaleY : 1f;
+            Color frontColor = edgeColor * FrontShade;
+            frontColor.a = 1f;
 
             for (int i = 0; i < vertCount; i++)
             {
                 Vector3 src = _templateVertices[i];
                 Vector3 n = _templateNormals[i];
                 _vertices.Add(new Vector3(
-                    cx + (src.x * scaleXZ),
+                    cx + (src.x * scaleX),
                     bottomY + (src.y * scaleY),
-                    cz + (src.z * scaleXZ)));
-                // Mesh bị co giãn không đều (XZ theo cỡ pixel, Y theo PixelHeight): hiệu chỉnh pháp tuyến để phần bo cạnh đổ bóng đúng.
-                _normals.Add(new Vector3(n.x * invScaleXZ, n.y * invScaleY, n.z * invScaleXZ).normalized);
+                    cz + (src.z * scaleZ)));
+                // Mesh co giãn không đều theo 3 trục: hiệu chỉnh pháp tuyến cho phần bo.
+                _normals.Add(new Vector3(n.x * invScaleX, n.y * invScaleY, n.z * invScaleZ).normalized);
                 _uvs.Add(_templateUvs[i]);
-                Color shaded = Color.LerpUnclamped(sideColor, topColor, _templateTopBlend[i]);
-                _colors.Add(Color.LerpUnclamped(shaded, highlightColor, _templateHighlight[i]));
+                Color c = Color.LerpUnclamped(topColor, highlightColor, _templateBack[i]);
+                c = Color.LerpUnclamped(c, edgeColor, _templateSide[i]);
+                c = Color.LerpUnclamped(c, highlightColor, _templateGlint[i]);
+                Color wall = _templateFrontWall[i]
+                    ? Color.LerpUnclamped(frontColor, edgeColor, _templateWallHeight[i])
+                    : edgeColor;
+                _colors.Add(Color.LerpUnclamped(c, wall, _templateWall[i]));
             }
 
             int indexCount = _templateTriangles.Length;
@@ -1707,6 +1920,44 @@ namespace SnackyGo.Features.Gameplay
             {
                 _triangles.Add(vertStart + _templateTriangles[i]);
             }
+        }
+
+        /// <summary>
+        /// Trọng số tô màu từng đỉnh mẫu (tọa độ đã chuẩn hóa: đáy 1 × 1, -Z là mặt hướng camera):
+        /// vệt sáng mép sau, viền tối 2 bên, vạch lóe sát mép trước mặt trên, thân đứng (mặt trước tối hơn viền).
+        /// </summary>
+        private void ComputeToneWeights(int vertCount)
+        {
+            _templateBack = new float[vertCount];
+            _templateSide = new float[vertCount];
+            _templateGlint = new float[vertCount];
+            _templateWall = new float[vertCount];
+            _templateWallHeight = new float[vertCount];
+            _templateFrontWall = new bool[vertCount];
+            float height = Mathf.Max(1e-4f, _templateHeight);
+            for (int i = 0; i < vertCount; i++)
+            {
+                Vector3 v = _templateVertices[i];
+                Vector3 n = _templateNormals[i];
+                float px = v.x * 2f;
+                float pz = v.z * 2f;
+                float py = Mathf.Clamp01(v.y / height);
+                _templateBack[i] = Smooth(0.6f, 0.95f, pz) * BackRim;
+                _templateSide[i] = Smooth(0.7f, 1f, Mathf.Abs(px)) * SideShade;
+                float band = Smooth(-1f, -0.9f, pz) * (1f - Smooth(-0.74f, -0.6f, pz));
+                float span = 1f - Smooth(GlintWidth - 0.15f, GlintWidth, Mathf.Abs(px));
+                _templateGlint[i] = band * span * Smooth(0.75f, 0.9f, py) * GlintStrength;
+                _templateWall[i] = 1f - Smooth(0.35f, 0.8f, Mathf.Clamp01(n.y));
+                _templateWallHeight[i] = py;
+                _templateFrontWall[i] = n.z < -0.4f;
+            }
+        }
+
+        // smoothstep của shader (Mathf.SmoothStep là nội suy, khác nghĩa).
+        private static float Smooth(float edge0, float edge1, float x)
+        {
+            float t = Mathf.Clamp01((x - edge0) / (edge1 - edge0));
+            return t * t * (3f - (2f * t));
         }
 
         private void AppendPixelBox(

@@ -34,7 +34,10 @@ namespace SnackyGo.Features.Gameplay
 
         /// <summary>Đầu được nhích tối đa bao nhiêu ô về phía bị chặn (không xuyên tường / tắc kè khác).</summary>
         private const float BlockedWiggle = 0.12f;
-        private const float RayDirectionEpsilon = 1e-5f;
+
+        /// <summary>Vùng nhận lỗ nở thêm bấy nhiêu ô ra 4 hướng (0.5 = nửa ô) để thả hụt vẫn ăn.</summary>
+        private const float HoleReach = 0.5f;
+        private static readonly (int r, int c)[] HoleNeighborDeltas = { (-1, 0), (1, 0), (0, -1), (0, 1) };
 
         [SerializeField] private Camera cam;
 
@@ -43,6 +46,9 @@ namespace SnackyGo.Features.Gameplay
         private bool _enabled = true;
 
         private Gecko _dragGecko;
+
+        // Thiết bị bắt đầu kéo: thả tay trên thiết bị này thì phải kết thúc kéo, không lấy trạng thái thiết bị khác thay vào.
+        private InputDevice _dragDevice;
         private GeckoEnd _dragEnd;
         private bool _hasReportedBlockCell;
         private Cell _lastReportedBlockCell;
@@ -149,7 +155,7 @@ namespace SnackyGo.Features.Gameplay
                 return;
             }
 
-            if (!TryReadPointer(out Vector2 screenPos, out bool isDown, out bool isHeld, out bool isUp))
+            if (!TryReadPointer(out Vector2 screenPos, out bool isDown, out bool isHeld, out bool isUp, out InputDevice device))
             {
                 if (_dragGecko != null)
                 {
@@ -166,13 +172,15 @@ namespace SnackyGo.Features.Gameplay
                     EndDrag();
                 }
 
+                _dragDevice = device;
                 TryBeginDrag(screenPos);
                 return;
             }
 
             if (_dragGecko != null)
             {
-                if (isUp || !isHeld)
+                // Simulator / máy có cả cảm ứng lẫn chuột: cảm ứng thả rồi mà chuột còn báo giữ thì kéo bị kẹt.
+                if (isUp || !isHeld || device != _dragDevice)
                 {
                     EndDrag();
                     return;
@@ -381,7 +389,10 @@ namespace SnackyGo.Features.Gameplay
                 return;
             }
 
-            Vector3 fingerDelta = worldPoint - _lastFingerWorld;
+            target = SnapToNearbyHole(target, worldPoint);
+
+            // Hướng tay tính trong mặt phẳng bảng (bảng nghiêng theo camera).
+            Vector3 fingerDelta = _boardView.WorldToContainerLocal(worldPoint) - _boardView.WorldToContainerLocal(_lastFingerWorld);
             fingerDelta.y = 0f;
             if (fingerDelta.sqrMagnitude > 1e-6f)
             {
@@ -390,7 +401,7 @@ namespace SnackyGo.Features.Gameplay
 
             _lastFingerWorld = worldPoint;
 
-            _stepBudget = Mathf.Min(_stepBudget + (Time.deltaTime * StepsPerSecond), MaxStepBudget);
+            _stepBudget =Mathf.Min(_stepBudget + (Time.deltaTime * StepsPerSecond), MaxStepBudget);
 
             int steps = 0;
             while (steps < MaxStepsPerFrame && _stepBudget >= 1f)
@@ -594,12 +605,52 @@ namespace SnackyGo.Features.Gameplay
         }
 
         /// <summary>Vị trí ngón tay đổi sang tọa độ ô dạng số thực (hàng tăng theo -Z), lấy ô <paramref name="reference"/> làm mốc.</summary>
+        /// <summary>
+        /// Ngón tay thả hụt sát lỗ: nếu ngón tay nằm trong vùng lỗ nở thêm <see cref="HoleReach"/> ô về 4 hướng
+        /// (hình dấu cộng) thì coi như đang chỉ vào lỗ, miễn lỗ đó mở và đúng màu đầu / đuôi đang kéo.
+        /// </summary>
+        private Cell SnapToNearbyHole(Cell target, Vector3 worldPoint)
+        {
+            if (_board.HoleIdAt(target) >= 0)
+            {
+                return target;
+            }
+
+            for (int i = 0; i < HoleNeighborDeltas.Length; i++)
+            {
+                Cell hole = new Cell(target.R + HoleNeighborDeltas[i].r, target.C + HoleNeighborDeltas[i].c);
+                if (!_board.InBounds(hole))
+                {
+                    continue;
+                }
+
+                int holeId = _board.HoleIdAt(hole);
+                Hole h = holeId >= 0 && holeId < _board.Holes.Count ? _board.Holes[holeId] : null;
+                if (h == null || h.IsGone || !_board.IsHoleOpen(h) || h.CurrentColor != _dragGecko.EndColor(_dragEnd))
+                {
+                    continue;
+                }
+
+                FingerCellCoords(hole, worldPoint, out float fr, out float fc);
+                float dr = Mathf.Abs(fr - hole.R);
+                float dc = Mathf.Abs(fc - hole.C);
+                bool inPlus = (dr <= 0.5f + HoleReach && dc <= 0.5f) || (dc <= 0.5f + HoleReach && dr <= 0.5f);
+                if (inPlus)
+                {
+                    return hole;
+                }
+            }
+
+            return target;
+        }
+
         private void FingerCellCoords(Cell reference, Vector3 worldPoint, out float r, out float c)
         {
-            Vector3 refWorld = _boardView.CellToWorld(reference);
+            Vector3 refLocal = _boardView.CellToBoard(reference);
+            Vector3 fingerLocal = _boardView.WorldToContainerLocal(worldPoint);
             float size = _boardView.CellSize > 1e-5f ? _boardView.CellSize : 1f;
-            c = reference.C + ((worldPoint.x - refWorld.x) / size);
-            r = reference.R - ((worldPoint.z - refWorld.z) / size);
+            c = reference.C + ((fingerLocal.x - refLocal.x) / size);
+            r = reference.R - ((fingerLocal.z - refLocal.z) / size);
         }
 
         /// <summary>
@@ -829,32 +880,16 @@ namespace SnackyGo.Features.Gameplay
 
         private bool TryScreenToBoardPlane(Vector2 screenPos, out Vector3 worldPoint)
         {
-            Ray ray = cam.ScreenPointToRay(screenPos);
-            if (Mathf.Abs(ray.direction.y) < RayDirectionEpsilon)
-            {
-                worldPoint = default;
-                return false;
-            }
-
-            // Pick at the gecko joint height, otherwise an angled camera shifts
-            // the hit towards a neighboring row on the floor plane.
-            float t = (BoardView.GeckoY - ray.origin.y) / ray.direction.y;
-            if (t < 0f)
-            {
-                worldPoint = default;
-                return false;
-            }
-
-            worldPoint = ray.origin + (ray.direction * t);
-            worldPoint.y = 0f;
-            return true;
+            // Bắt ở độ cao khớp tắc kè (camera nghiêng sẽ lệch sang hàng kế nếu bắt ở sàn), trả về điểm trên sàn bảng.
+            return _boardView.TryScreenToBoard(cam, screenPos, BoardView.GeckoY, out worldPoint);
         }
 
         private static bool TryReadPointer(
             out Vector2 screenPos,
             out bool isDown,
             out bool isHeld,
-            out bool isUp)
+            out bool isUp,
+            out InputDevice device)
         {
             Touchscreen touchscreen = Touchscreen.current;
             if (touchscreen != null)
@@ -864,6 +899,7 @@ namespace SnackyGo.Features.Gameplay
                 if (press.wasPressedThisFrame || press.isPressed || press.wasReleasedThisFrame)
                 {
                     screenPos = touch.position.ReadValue();
+                    device = touchscreen;
                     isDown = press.wasPressedThisFrame;
                     isHeld = press.isPressed;
                     isUp = press.wasReleasedThisFrame;
@@ -878,6 +914,7 @@ namespace SnackyGo.Features.Gameplay
                 if (left.wasPressedThisFrame || left.isPressed || left.wasReleasedThisFrame)
                 {
                     screenPos = mouse.position.ReadValue();
+                    device = mouse;
                     isDown = left.wasPressedThisFrame;
                     isHeld = left.isPressed;
                     isUp = left.wasReleasedThisFrame;
@@ -892,6 +929,7 @@ namespace SnackyGo.Features.Gameplay
                 if (press.wasPressedThisFrame || press.isPressed || press.wasReleasedThisFrame)
                 {
                     screenPos = pointer.position.ReadValue();
+                    device = pointer;
                     isDown = press.wasPressedThisFrame;
                     isHeld = press.isPressed;
                     isUp = press.wasReleasedThisFrame;
@@ -900,6 +938,7 @@ namespace SnackyGo.Features.Gameplay
             }
 
             screenPos = default;
+            device = null;
             isDown = false;
             isHeld = false;
             isUp = false;

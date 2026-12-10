@@ -31,6 +31,18 @@ namespace SnackyGo.Features.Gameplay
             float x = trayRect.xMin + ((clampedSlot + 0.5f) * step);
             return new Vector3(x, y, trayRect.center.y);
         }
+
+        /// <summary>
+        /// Tâm ô thứ <paramref name="slot"/> khi chỉ hiện <paramref name="visibleCount"/> ô (ô khóa ẩn): bước giữ như khi đủ
+        /// <paramref name="maxSlots"/> ô, cả hàng căn giữa <paramref name="trayRect"/>.
+        /// </summary>
+        public static Vector3 CenteredSlotPosition(int slot, int visibleCount, int maxSlots, Rect trayRect, float y = TrayHeight)
+        {
+            int count = Mathf.Max(1, visibleCount);
+            float step = SlotStep(maxSlots, trayRect);
+            float x = trayRect.center.x + ((slot - ((count - 1) * 0.5f)) * step);
+            return new Vector3(x, y, trayRect.center.y);
+        }
     }
 
     /// <summary>
@@ -82,7 +94,14 @@ namespace SnackyGo.Features.Gameplay
         private GameplayLayout _layout;
 
         private TraySlotView[] _slotViews;
+        private bool _lightTheme;
         private readonly Vector3[] _slotPositions = new Vector3[TrayModel.MaxSlots];
+        private readonly Tween[] _slotMoveTweens = new Tween[TrayModel.MaxSlots];
+        private int _placedVisibleCount = -1;
+        private const float SlotShiftDuration = 0.35f;
+
+        // Ô khóa không hiện: chỉ các ô đã mở, căn giữa hàng.
+        private int VisibleSlotCount => _tray != null ? Mathf.Clamp(_tray.UnlockedCount, 1, TrayModel.MaxSlots) : TrayModel.MaxSlots;
         private readonly int[] _lastShown = new int[TrayModel.MaxSlots];
         private readonly bool[] _slotInFlight = new bool[TrayModel.MaxSlots];
         private readonly Sequence[] _slotArrivalSequences = new Sequence[TrayModel.MaxSlots];
@@ -101,6 +120,24 @@ namespace SnackyGo.Features.Gameplay
         /// Gắn model khay, bảng màu và bố cục màn chơi; tạo/tái dùng <see cref="TrayModel.MaxSlots"/> ô khay,
         /// đặt đều trong vùng <see cref="LayoutMath.LayoutResult.Tray"/> và đăng ký sự kiện.
         /// </summary>
+        /// <summary>Bật / tắt theme sáng cho mọi ô khay (ô tạo sau cũng nhận cờ này).</summary>
+        public void SetLightTheme(bool on)
+        {
+            _lightTheme = on;
+            if (_slotViews == null)
+            {
+                return;
+            }
+
+            for (int i = 0; i < _slotViews.Length; i++)
+            {
+                if (_slotViews[i] != null)
+                {
+                    _slotViews[i].SetLightTheme(on);
+                }
+            }
+        }
+
         public void Init(TrayModel tray, Color[] palette, GameplayLayout layout, WormSim sim = null, PictureModel picture = null)
         {
             CancelAllCometArrivals();
@@ -148,7 +185,7 @@ namespace SnackyGo.Features.Gameplay
             int clamped = Mathf.Clamp(slot, 0, TrayModel.MaxSlots - 1);
             if (_layout != null)
             {
-                return TrayGeometry.SlotWorldPosition(clamped, TrayModel.MaxSlots, _layout.Current.Tray)
+                return TrayGeometry.CenteredSlotPosition(clamped, VisibleSlotCount, TrayModel.MaxSlots, _layout.Current.Tray)
                     + (Vector3.forward * upwardOffset);
             }
 
@@ -193,6 +230,11 @@ namespace SnackyGo.Features.Gameplay
             if (_tray == null || _slotViews == null)
             {
                 return;
+            }
+
+            if (_layout != null && VisibleSlotCount != _placedVisibleCount)
+            {
+                PlaceSlots();
             }
 
             IReadOnlyList<TraySlot> slots = _tray.Slots;
@@ -277,11 +319,22 @@ namespace SnackyGo.Features.Gameplay
         private void OnDisable()
         {
             CancelAllCometArrivals();
+            KillSlotMoveTweens();
+        }
+
+        private void KillSlotMoveTweens()
+        {
+            for (int i = 0; i < _slotMoveTweens.Length; i++)
+            {
+                _slotMoveTweens[i]?.Kill();
+                _slotMoveTweens[i] = null;
+            }
         }
 
         private void OnDestroy()
         {
             CancelAllCometArrivals();
+            KillSlotMoveTweens();
             if (_cometCoreMesh != null) Destroy(_cometCoreMesh);
             if (_cometHaloMesh != null) Destroy(_cometHaloMesh);
             if (_cometCoreMaterial != null) Destroy(_cometCoreMaterial);
@@ -433,12 +486,17 @@ namespace SnackyGo.Features.Gameplay
                 TraySlotView instance = Instantiate(slotTemplate, parent);
                 instance.gameObject.SetActive(true);
                 _slotViews[i] = instance;
+                instance.SetLightTheme(_lightTheme);
                 _lastShown[i] = -1;
             }
         }
 
         private void PlaceSlots()
         {
+            int visible = VisibleSlotCount;
+            // Vừa mở thêm ô trong ván: các ô cũ trượt sang vị trí mới cho cả hàng luôn cách đều, căn giữa.
+            bool animate = _placedVisibleCount > 0 && visible != _placedVisibleCount && isActiveAndEnabled;
+            _placedVisibleCount = visible;
             for (int i = 0; i < TrayModel.MaxSlots; i++)
             {
                 Vector3 pos = SlotWorldPosition(i);
@@ -446,7 +504,25 @@ namespace SnackyGo.Features.Gameplay
 
                 if (_slotViews != null && i < _slotViews.Length && _slotViews[i] != null)
                 {
-                    _slotViews[i].transform.position = pos;
+                    TraySlotView view = _slotViews[i];
+                    bool show = i < visible;
+                    bool wasShown = view.gameObject.activeSelf;
+                    view.gameObject.SetActive(show);
+                    _slotMoveTweens[i]?.Kill();
+                    _slotMoveTweens[i] = null;
+                    if (animate && show && wasShown)
+                    {
+                        _slotMoveTweens[i] = view.transform.DOMove(pos, SlotShiftDuration).SetEase(Ease.OutBack).SetLink(view.gameObject);
+                    }
+                    else
+                    {
+                        view.transform.position = pos;
+                        if (animate && show)
+                        {
+                            view.Punch();
+                        }
+                    }
+
                     float slotScale = Mathf.Min(1f, _layout.Current.Tray.height / 1.35f,
                         TrayGeometry.SlotStep(TrayModel.MaxSlots, _layout.Current.Tray) / 1.75f);
                     _slotViews[i].SetLayoutScale(slotScale);

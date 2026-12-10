@@ -23,7 +23,7 @@
                 "r": 1,
                 "c": 4,
                 "colors": [
-                    "F"
+                    "9"
                 ],
                 "kind": "normal",
                 "frozen": 0
@@ -32,7 +32,7 @@
                 "r": 4,
                 "c": 7,
                 "colors": [
-                    "W"
+                    "R"
                 ],
                 "kind": "normal",
                 "frozen": 0
@@ -41,7 +41,7 @@
                 "r": 0,
                 "c": 8,
                 "colors": [
-                    "I"
+                    "G"
                 ],
                 "kind": "normal",
                 "frozen": 0
@@ -50,7 +50,7 @@
                 "r": 6,
                 "c": 0,
                 "colors": [
-                    "O"
+                    "M"
                 ],
                 "kind": "normal",
                 "frozen": 0
@@ -96,8 +96,8 @@
                 ],
                 "segs": [
                     {
-                        "color": "F",
-                        "value": 75,
+                        "color": "9",
+                        "value": 22,
                         "len": 3
                     }
                 ],
@@ -125,7 +125,7 @@
                 "segs": [
                     {
                         "color": "T",
-                        "value": 173,
+                        "value": 12,
                         "len": 3
                     }
                 ],
@@ -153,7 +153,7 @@
                 "segs": [
                     {
                         "color": "T",
-                        "value": 174,
+                        "value": 12,
                         "len": 3
                     }
                 ],
@@ -184,8 +184,8 @@
                 ],
                 "segs": [
                     {
-                        "color": "I",
-                        "value": 56,
+                        "color": "G",
+                        "value": 10,
                         "len": 4
                     }
                 ],
@@ -213,7 +213,7 @@
                 "segs": [
                     {
                         "color": "T",
-                        "value": 173,
+                        "value": 12,
                         "len": 3
                     }
                 ],
@@ -241,7 +241,7 @@
                 "segs": [
                     {
                         "color": "T",
-                        "value": 174,
+                        "value": 12,
                         "len": 3
                     }
                 ],
@@ -276,8 +276,8 @@
                 ],
                 "segs": [
                     {
-                        "color": "O",
-                        "value": 207,
+                        "color": "M",
+                        "value": 46,
                         "len": 5
                     }
                 ],
@@ -308,8 +308,8 @@
                 ],
                 "segs": [
                     {
-                        "color": "W",
-                        "value": 135,
+                        "color": "R",
+                        "value": 35,
                         "len": 4
                     }
                 ],
@@ -337,7 +337,7 @@
                 "segs": [
                     {
                         "color": "T",
-                        "value": 173,
+                        "value": 11,
                         "len": 3
                     }
                 ],
@@ -365,7 +365,7 @@
                 "segs": [
                     {
                         "color": "K",
-                        "value": 100,
+                        "value": 53,
                         "len": 3
                     }
                 ],

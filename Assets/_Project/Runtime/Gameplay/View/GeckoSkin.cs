@@ -61,10 +61,18 @@ namespace SnackyGo.Features.Gameplay
 
         /// <summary>Độ dày viền khi chọn, tính theo cỡ ô.</summary>
         private const float SelectOutlineCells = 0.08f;
-        private static readonly Quaternion CameraFacingRotation = Quaternion.Euler(90f, 0f, 0f);
+        /// <summary>Hướng số trên thân = hướng camera để chữ không dẹt dưới camera nghiêng (GameplayLayout đặt khi chỉnh camera).</summary>
+        public static Quaternion CameraFacingRotation { get; set; } = Quaternion.Euler(90f, 0f, 0f);
+        /// <summary>
+        /// Model đầu dựng mũi chếch lên ~45° cho camera nhìn thẳng xuống (bảng). Rắn trên tranh (camera nghiêng 38°)
+        /// bật cờ này để cúi mũi xuống, đầu nằm phẳng thay vì ngửa lên.
+        /// </summary>
+        public bool HeadLiesFlat { get; set; }
+        private const float FlatHeadPitch = 40f;
         private static Material _sharedValueMaterial;
         private static TMP_FontAsset _sharedValueMaterialFont;
         private float _mysteryAmount;
+        private const float MysteryHidesValue = 0.5f;
 
         [Header("References")]
         [SerializeField] private MeshFilter bodyFilter;
@@ -512,6 +520,12 @@ namespace SnackyGo.Features.Gameplay
             if (Mathf.Approximately(_mysteryAmount, amount))
             {
                 return;
+            }
+
+            // Qua ngưỡng ẩn / lộ màu: dựng lại để ẩn / hiện số giá trị (nhãn "? N" đứng thay chỗ số).
+            if ((_mysteryAmount >= MysteryHidesValue) != (amount >= MysteryHidesValue))
+            {
+                _dirty = true;
             }
 
             _mysteryAmount = amount;
@@ -2173,7 +2187,7 @@ namespace SnackyGo.Features.Gameplay
 
         private void UpdateValueText(float maxBodyLength, float yFlatten)
         {
-            if (!showValue || _value <= 0 || maxBodyLength <= DuplicateEpsilon || _centerline.Count < 2)
+            if (!showValue || _value <= 0 || _mysteryAmount >= MysteryHidesValue || maxBodyLength <= DuplicateEpsilon || _centerline.Count < 2)
             {
                 SetValueActive(false);
                 return;
@@ -2638,12 +2652,19 @@ namespace SnackyGo.Features.Gameplay
                 _smoothedHeadForward = SlerpPlanarDirection(_smoothedHeadForward, targetDir, rotT);
             }
 
-            headModel.localRotation = Quaternion.LookRotation(_smoothedHeadForward, Vector3.up);
+            headModel.localRotation = HeadRotation(_smoothedHeadForward);
             headModel.localScale = Vector3.one * (_cellSize * headModelScale * scaleFactor * _headBounceScale);
             if (_hasPendingHeadSync)
             {
                 ApplyPendingHeadSync();
             }
+        }
+
+        /// <summary>Hướng đầu theo <paramref name="forward"/>; bật <see cref="HeadLiesFlat"/> thì cúi mũi theo trục ngang của đầu.</summary>
+        private Quaternion HeadRotation(Vector3 forward)
+        {
+            Quaternion look = Quaternion.LookRotation(forward, Vector3.up);
+            return HeadLiesFlat ? look * Quaternion.Euler(FlatHeadPitch, 0f, 0f) : look;
         }
 
         private void TickSmoothHeadRotation()
@@ -2660,7 +2681,7 @@ namespace SnackyGo.Features.Gameplay
 
             float rotT = 1f - Mathf.Exp(-HeadRotateRate * Time.deltaTime);
             _smoothedHeadForward = SlerpPlanarDirection(_smoothedHeadForward, _targetHeadForward, rotT);
-            headModel.localRotation = Quaternion.LookRotation(_smoothedHeadForward, Vector3.up);
+            headModel.localRotation = HeadRotation(_smoothedHeadForward);
         }
 
         private static Vector3 SlerpPlanarDirection(Vector3 current, Vector3 target, float t)

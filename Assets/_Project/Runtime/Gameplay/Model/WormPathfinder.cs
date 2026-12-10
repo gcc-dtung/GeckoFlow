@@ -19,8 +19,9 @@ namespace SnackyGo.Features.Gameplay
     }
 
     /// <summary>
-    /// Tìm đường ăn pixel tối ưu (theo cơ chế tường 3 cạnh Trái - Trên - Phải của Pixelora Flow):
-    /// - Rắn chỉ đi vào từ hành lang đáy và xuyên qua các ô trống đã mở thông xuống đáy bên trong lưới tranh (không lách ra 2 bên hay vòng lên đỉnh).
+    /// Tìm đường ăn pixel tối ưu:
+    /// - Rắn ra từ hành lang đáy, bò vòng hành lang trái / trên / phải quanh khung và xuyên qua các ô trống đã thông ra khung;
+    ///   ăn được pixel ở cả 4 mép, lớp xa tâm (<see cref="PictureModel.EdgeDist(int, int)"/> nhỏ) trước, cùng lớp thì đường ngắn.
     /// - Nhiều rắn có thể ăn đồng thời và cắt ngang nhau theo lớp độ cao 3D; chỉ giữ chỗ ô mục tiêu đang nhắm để không tranh cùng 1 pixel.
     /// - Ưu tiên đường lượn mượt không quay 180° / không chồng thân ở vùng rộng; tự động mở fallback quay đầu trong ngách hẹp 1 ô
     ///   để không bao giờ bỏ sót khối có đường vào.
@@ -30,6 +31,9 @@ namespace SnackyGo.Features.Gameplay
         private const int StepCost = 8;
         private const int TurnCost = 2;
         private const int ReverseCost = 10;
+        private const int DeadEndCost = 5;
+        // Mỗi vòng sâu hơn đắt hơn mọi quãng đường: trong các ô đã giao, ăn hết vòng ngoài rồi mới vào trong.
+        private const int DepthCost = 1 << 20;
         private readonly PictureModel _picture;
         private readonly int _columns;
         private readonly bool[] _reservedTargets;
@@ -39,6 +43,19 @@ namespace SnackyGo.Features.Gameplay
         private readonly List<Cell> _arrivalBody = new List<Cell>();
         private readonly int _edgeWeight;
         private readonly int _maxSegments;
+        private int[] _owner;
+        private int[] _depth;
+        private Worm[] _worms;
+        private int _self = -1;
+        private TargetMode _mode;
+
+        /// <summary>Lần lượt: pixel được giao cho mình → pixel chưa giao cho ai → (khi cho phép) pixel của con đang nằm trong khay.</summary>
+        private enum TargetMode
+        {
+            Own,
+            Unowned,
+            Steal,
+        }
 
         private sealed class Search
         {
@@ -72,8 +89,17 @@ namespace SnackyGo.Features.Gameplay
             _inbound = new Search(totalCells * 4);
         }
 
+        /// <summary>Gắn bảng chủ pixel và vòng của <see cref="WormPlanner"/> (null: không chia vùng / không xếp vòng).</summary>
+        public void SetPlan(int[] owner, int[] depth = null)
+        {
+            _owner = owner;
+            _depth = depth;
+        }
+
         public void SetTraffic(Worm[] worms, Worm self, Worm ignored = null)
         {
+            _worms = worms;
+            _self = self.SlotIndex;
             System.Array.Clear(_reservedTargets, 0, _reservedTargets.Length);
             foreach (Worm worm in worms)
             {
@@ -108,7 +134,7 @@ namespace SnackyGo.Features.Gameplay
         }
 
         public bool FindTrip(Cell start, int heading, Cell door, int color, int remaining,
-            IReadOnlyList<Cell> body, List<WormStep> outbound, List<WormStep> inbound, out Cell target)
+            IReadOnlyList<Cell> body, List<WormStep> outbound, List<WormStep> inbound, bool allowSteal, out Cell target)
         {
             target = default;
             if (remaining <= 0 || _picture.CountExposed(color) == 0)
@@ -116,14 +142,71 @@ namespace SnackyGo.Features.Gameplay
                 return false;
             }
 
-            // Vòng 1: ưu tiên đường lượn mượt không đè thân / không quay 180° đột ngột.
-            if (TryFindTrip(start, heading, door, color, body, outbound, inbound, allowRelaxed: false, out target))
+            for (_mode = TargetMode.Own; _mode <= TargetMode.Steal; _mode++)
             {
-                return true;
+                if ((_mode == TargetMode.Steal && !allowSteal) || !HasModeTarget(color))
+                {
+                    continue;
+                }
+
+                // Vòng 1: ưu tiên đường lượn mượt không đè thân / không quay 180° đột ngột.
+                // Vòng 2: cho phép quay đầu trong ngách hẹp 1 ô để đảm bảo mọi khối có đường vào đều ăn được.
+                if (TryFindTrip(start, heading, door, color, body, outbound, inbound, allowRelaxed: false, out target))
+                {
+                    // Thân tự chặn lối tới ô viền (vd. vừa chui vào khe mép khung): cho quay đầu nếu nhờ đó ăn được vòng ngoài hơn.
+                    int depth = DepthAt(target);
+                    if (depth > 0)
+                    {
+                        if (TryFindTrip(start, heading, door, color, body, outbound, inbound, allowRelaxed: true, out Cell outer)
+                            && DepthAt(outer) < depth)
+                        {
+                            target = outer;
+                            return true;
+                        }
+
+                        TryFindTrip(start, heading, door, color, body, outbound, inbound, allowRelaxed: false, out target);
+                    }
+
+                    return true;
+                }
+
+                if (TryFindTrip(start, heading, door, color, body, outbound, inbound, allowRelaxed: true, out target))
+                {
+                    return true;
+                }
             }
 
-            // Vòng 2: cho phép quay đầu trong ngách hẹp 1 ô để đảm bảo mọi khối có đường vào đều ăn được.
-            return TryFindTrip(start, heading, door, color, body, outbound, inbound, allowRelaxed: true, out target);
+            return false;
+        }
+
+        private bool HasModeTarget(int color)
+        {
+            for (int r = 0; r < _picture.Height; r++)
+            {
+                for (int c = 0; c < _picture.Width; c++)
+                {
+                    if (_picture.ColorAt(r, c) == color && OwnerAllows(r, c))
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        private bool OwnerAllows(int r, int c)
+        {
+            int owner = _owner == null ? -1 : _owner[(r * _picture.Width) + c];
+            switch (_mode)
+            {
+                case TargetMode.Own:
+                    return owner == _self;
+                case TargetMode.Unowned:
+                    return owner < 0;
+                default:
+                    return owner >= 0 && owner != _self && _worms[owner].State == WormState.Home;
+            }
         }
 
         private bool TryFindTrip(Cell start, int heading, Cell door, int color, IReadOnlyList<Cell> body,
@@ -144,6 +227,7 @@ namespace SnackyGo.Features.Gameplay
             int bestCandidate = -1;
 
             // Chọn ứng viên tốt nhất theo điểm đường đi ngắn + ít rẽ (+ ưu tiên gần mép nhẹ khi mới ra khay).
+            // Ô nào được ăn đã do WormPlanner chọn; ở đây vẫn ăn theo vòng (ngoài trước) để nhìn thấy bóc từng lớp, cùng vòng thì đường ngắn.
             for (int i = 0; i < _candidates.Count; i++)
             {
                 int candidate = _candidates[i];
@@ -208,10 +292,33 @@ namespace SnackyGo.Features.Gameplay
         private int Score(int state, Cell pixel, bool leavingTray)
         {
             int edgeCost = leavingTray ? System.Math.Max(0, _edgeWeight) : 1;
-            return (_outbound.Distance[state] * StepCost)
+            return (DepthAt(pixel) * DepthCost)
+                + (_outbound.Distance[state] * StepCost)
                 + (_outbound.Turns[state] * TurnCost)
                 + (_outbound.Reverses[state] * ReverseCost)
-                + (_picture.EdgeDist(pixel.R, pixel.C) * edgeCost);
+                + (_picture.EdgeDist(pixel.R, pixel.C) * edgeCost)
+                + (SameColorNeighbors(pixel) * DeadEndCost);
+        }
+
+        private int DepthAt(Cell pixel) => _depth == null || !_picture.InBounds(pixel.R, pixel.C)
+            ? 0
+            : _depth[(pixel.R * _picture.Width) + pixel.C];
+
+        // Ăn ô cụt (ít ô cùng màu kề) trước để không bỏ sót pixel lẻ rồi phải quay lại.
+        private int SameColorNeighbors(Cell pixel)
+        {
+            int color = _picture.ColorAt(pixel.R, pixel.C);
+            int count = 0;
+            for (int d = 0; d < 4; d++)
+            {
+                Cell n = pixel.Offset(Cell.Dirs4[d]);
+                if (_picture.InBounds(n.R, n.C) && _picture.ColorAt(n.R, n.C) == color)
+                {
+                    count++;
+                }
+            }
+
+            return count;
         }
 
         private int FindReturn(int approach, Cell door, Cell pixel)
@@ -316,7 +423,8 @@ namespace SnackyGo.Features.Gameplay
                 return false;
             }
 
-            return _picture.ColorAt(cell.R, cell.C) == color && _picture.IsExposed(cell.R, cell.C);
+            return _picture.ColorAt(cell.R, cell.C) == color && _picture.IsExposed(cell.R, cell.C)
+                && OwnerAllows(cell.R, cell.C);
         }
 
         private bool OccupiesOwnBody(Search search, int state, Cell cell, IReadOnlyList<Cell> body)

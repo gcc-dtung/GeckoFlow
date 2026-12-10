@@ -12,7 +12,7 @@ namespace SnackyGo.Features.Gameplay.Tests
         private const float Epsilon = 1e-4f;
 
         [Test]
-        public void Compute_Bang9x9TrongVungChuan_VuaChuaLeVaCanGiua()
+        public void Compute_Bang9x9TrongVungChuan_VuaChuaLeVaBamMepTren()
         {
             float designAspect = LayoutMath.DesignWidth / LayoutMath.DesignHeight;
             Rect boardRect = LayoutMath.Compute(designAspect).Board;
@@ -26,12 +26,12 @@ namespace SnackyGo.Features.Gameplay.Tests
             Assert.AreEqual(expectedCellSize, metrics.CellSize, Epsilon);
             Assert.LessOrEqual(metrics.CellSize, BoardGeometry.MaxCellSize + Epsilon);
             Assert.AreEqual(boardRect.center.x, metrics.GridRect.center.x, Epsilon);
-            Assert.AreEqual(boardRect.center.y, metrics.GridRect.center.y, Epsilon);
+            Assert.AreEqual(boardRect.yMax - BoardGeometry.DefaultMargin, metrics.GridRect.yMax, Epsilon);
             AssertFitsInsideWithMargin(metrics.GridRect, boardRect, BoardGeometry.DefaultMargin);
         }
 
         [Test]
-        public void Compute_Bang9x9TrongVungNho_CoCellSizeChuaLeVaCanGiua()
+        public void Compute_Bang9x9TrongVungNho_CoCellSizeChuaLeVaBamMepTren()
         {
             Rect smallRect = new Rect(-4f, -6f, 8f, 8f);
 
@@ -41,12 +41,12 @@ namespace SnackyGo.Features.Gameplay.Tests
             Assert.AreEqual(expectedCellSize, metrics.CellSize, Epsilon);
             Assert.Less(metrics.CellSize, 1f);
             Assert.AreEqual(smallRect.center.x, metrics.GridRect.center.x, Epsilon);
-            Assert.AreEqual(smallRect.center.y, metrics.GridRect.center.y, Epsilon);
+            Assert.AreEqual(smallRect.yMax - BoardGeometry.DefaultMargin, metrics.GridRect.yMax, Epsilon);
             AssertFitsInsideWithMargin(metrics.GridRect, smallRect, BoardGeometry.DefaultMargin);
         }
 
         [Test]
-        public void Compute_Bang3x7TrongVungRongVaVungHep_FitDungChanTranMaxCellSizeVaCanGiua()
+        public void Compute_Bang3x7TrongVungRongVaVungHep_FitDungChanTranMaxCellSizeVaBamMepTren()
         {
             // Trường hợp 1: vùng đủ rộng -> chặn trần ở MaxCellSize (2.2) và căn giữa.
             Rect largeRect = new Rect(-9f, -5f, 18f, 10f);
@@ -56,7 +56,7 @@ namespace SnackyGo.Features.Gameplay.Tests
             Assert.AreEqual(7f * BoardGeometry.MaxCellSize, largeMetrics.GridRect.width, Epsilon);
             Assert.AreEqual(3f * BoardGeometry.MaxCellSize, largeMetrics.GridRect.height, Epsilon);
             Assert.AreEqual(largeRect.center.x, largeMetrics.GridRect.center.x, Epsilon);
-            Assert.AreEqual(largeRect.center.y, largeMetrics.GridRect.center.y, Epsilon);
+            Assert.AreEqual(largeRect.yMax - BoardGeometry.DefaultMargin, largeMetrics.GridRect.yMax, Epsilon);
             AssertFitsInsideWithMargin(largeMetrics.GridRect, largeRect, BoardGeometry.DefaultMargin);
 
             // Trường hợp 2: vùng hẹp theo bề ngang -> co theo 7 cột và chừa lề mặc định (0.45) mỗi bên.
@@ -66,7 +66,7 @@ namespace SnackyGo.Features.Gameplay.Tests
             float expectedCellSize = (6f - (BoardGeometry.DefaultMargin * 2f)) / 7f;
             Assert.AreEqual(expectedCellSize, narrowMetrics.CellSize, Epsilon);
             Assert.AreEqual(narrowRect.center.x, narrowMetrics.GridRect.center.x, Epsilon);
-            Assert.AreEqual(narrowRect.center.y, narrowMetrics.GridRect.center.y, Epsilon);
+            Assert.AreEqual(narrowRect.yMax - BoardGeometry.DefaultMargin, narrowMetrics.GridRect.yMax, Epsilon);
             AssertFitsInsideWithMargin(narrowMetrics.GridRect, narrowRect, BoardGeometry.DefaultMargin);
         }
 

@@ -26,6 +26,8 @@ namespace SnackyGo.Features.Gameplay.Tests
                 serialized.FindProperty("meshFilter").objectReferenceValue = filter;
                 serialized.FindProperty("pixelMesh").objectReferenceValue = source;
                 serialized.FindProperty("seamlessPixels").boolValue = true;
+                // Bề sâu khối = khoảng hàng để kiểm mesh nguồn chỉ bị phóng đều (mặc định 0,87 chừa dải mặt trước).
+                serialized.FindProperty("cellDepthRatio").floatValue = 1f;
                 serialized.ApplyModifiedPropertiesWithoutUndo();
                 var model = new PictureModel(size, size, new int[size * size]);
                 view.Init(model, new[] { Color.yellow }, layout);
