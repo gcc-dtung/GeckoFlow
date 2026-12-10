@@ -156,7 +156,9 @@ namespace SnackyGo.Features.Gameplay
             KillPopupDelay();
 
             Tween delay = null;
-            delay = DOVirtual.DelayedCall(ResultPopupDelaySeconds, () => OpenResultPopup(outcome), ignoreTimeScale: true)
+            // Thắng: đợi tranh ráp lại xong (PictureView.PlayWinReveal) rồi mới mở popup.
+            float wait = ResultPopupDelaySeconds + (outcome == GameOutcome.Won ? _controller.WinRevealSeconds : 0f);
+            delay = DOVirtual.DelayedCall(wait, () => OpenResultPopup(outcome), ignoreTimeScale: true)
                 .SetLink(gameObject)
                 .OnKill(() =>
                 {

@@ -371,6 +371,8 @@ namespace SnackyGo.Features.Gameplay
         public void Init(PictureModel picture, Color[] palette, GameplayLayout layout, BoardView wallSource = null)
         {
             StopIntro();
+            StopWinReveal();
+            _revealing = false;
             ClearHighlightState(restoreMeshColors: false);
             ClearRippleState(restoreVertices: false);
             ClearStandUpState(restoreVertices: false);
@@ -397,6 +399,7 @@ namespace SnackyGo.Features.Gameplay
             }
 
             InitColorCounts();
+            CaptureOriginalColors();
 
             _picture.PixelEaten += OnPixelEaten;
             _layout.Changed += OnLayoutChanged;
@@ -1206,6 +1209,7 @@ namespace SnackyGo.Features.Gameplay
         private void OnDisable()
         {
             StopIntro();
+            StopWinReveal();
             FinishPops();
             ClearHighlightState(restoreMeshColors: true);
             ClearRippleState(restoreVertices: true);
@@ -1215,6 +1219,7 @@ namespace SnackyGo.Features.Gameplay
         private void OnDestroy()
         {
             StopIntro();
+            StopWinReveal();
             ClearHighlightState(restoreMeshColors: false);
             ClearRippleState(restoreVertices: false);
             ClearStandUpState(restoreVertices: false);
@@ -1225,6 +1230,7 @@ namespace SnackyGo.Features.Gameplay
         private void OnLayoutChanged()
         {
             StopIntro();
+            StopWinReveal();
             if (_picture == null || _layout == null)
             {
                 return;
@@ -1347,7 +1353,7 @@ namespace SnackyGo.Features.Gameplay
                 _pixelVertexStart[i] = -1;
             }
 
-            int nonEmptyCount = _picture.PixelsLeft;
+            int nonEmptyCount = MeshPixelCount;
             int requiredVerts = nonEmptyCount * _vertsPerPixel;
             int requiredIndices = nonEmptyCount * _indicesPerPixel;
 
@@ -1384,7 +1390,7 @@ namespace SnackyGo.Features.Gameplay
                 int rowOffset = r * width;
                 for (int c = 0; c < width; c++)
                 {
-                    int colorIndex = _picture.ColorAt(r, c);
+                    int colorIndex = MeshColorAt(r, c);
                     if (colorIndex == PictureModel.Empty)
                     {
                         continue;

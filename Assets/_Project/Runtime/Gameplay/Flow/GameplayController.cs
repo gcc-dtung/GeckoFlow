@@ -195,6 +195,9 @@ namespace SnackyGo.Features.Gameplay
         /// <summary>View bức tranh pixel của màn hiện tại.</summary>
         public PictureView PictureView => pictureView;
 
+        /// <summary>Thời gian (giây thật) hiệu ứng ráp tranh của lần thắng gần nhất; popup thắng đợi hết rồi mới mở.</summary>
+        public float WinRevealSeconds { get; private set; }
+
         /// <summary>View khay chờ của màn hiện tại.</summary>
         public TrayView TrayView => trayView;
 
@@ -1360,12 +1363,14 @@ namespace SnackyGo.Features.Gameplay
 
             bool won = outcome == GameOutcome.Won;
             _lastWinStars = StarRules.Compute(won, _usedBooster, _maxTrayOccupied);
+            WinRevealSeconds = 0f;
 
             if (won)
             {
                 AudioManager.Play(SoundId.Win);
                 AudioManager.Vibrate(HapticType.Medium);
                 PlayWinSlowMo();
+                WinRevealSeconds = pictureView != null ? pictureView.PlayWinReveal() : 0f;
             }
             else if (outcome == GameOutcome.TrayFull)
             {
