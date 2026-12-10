@@ -20,6 +20,14 @@ namespace SnackyGo.Features.Gameplay
         // Độ cao nhún, tính theo cỡ pixel.
         private const float IntroBounceHeight = 0.45f;
         private const float IntroTailPad = 0.15f;
+        // Camera lướt vào màn (GameplayLayout.PlayCameraSwoop): bản đầy đủ cho người mới (màn 1–3), bản ngắn từ màn 4.
+        private const int IntroFullCameraLevels = 3;
+        private const float IntroCameraDuration = 1.1f;
+        private const float IntroCameraPitchOffset = 22f;
+        private const float IntroCameraZoomIn = 0.78f;
+        private const float IntroCameraShortDuration = 0.45f;
+        private const float IntroCameraShortPitchOffset = 8f;
+        private const float IntroCameraShortZoomIn = 0.93f;
 
         private Tween _introTween;
         private Action _introDone;
@@ -44,6 +52,14 @@ namespace SnackyGo.Features.Gameplay
             float maxDelay = BoardView.WaveDelay(new Cell(0, 0), height, width, IntroWaveStep);
             _introPictureEnd = maxDelay + IntroPopDuration + IntroBounceDuration;
             _introSettled = false;
+
+            bool fullCamera = context.LevelIndex < IntroFullCameraLevels;
+            float cameraDuration = fullCamera ? IntroCameraDuration : IntroCameraShortDuration;
+            _layout.PlayCameraSwoop(
+                cameraDuration,
+                fullCamera ? IntroCameraPitchOffset : IntroCameraShortPitchOffset,
+                fullCamera ? IntroCameraZoomIn : IntroCameraShortZoomIn);
+            _introPictureEnd = Mathf.Max(_introPictureEnd, cameraDuration);
 
             // Rắn pop cùng lúc sóng tranh bắt đầu.
             float snakeEnd = _wallSource != null ? _wallSource.PlaySnakeIntro(0f) : 0f;
@@ -185,6 +201,11 @@ namespace SnackyGo.Features.Gameplay
             if (_wallSource != null)
             {
                 _wallSource.StopIntro();
+            }
+
+            if (_layout != null)
+            {
+                _layout.KillCameraSwoop();
             }
         }
     }

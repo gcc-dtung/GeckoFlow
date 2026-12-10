@@ -1,4 +1,5 @@
 using System;
+using DG.Tweening;
 using UnityEngine;
 
 namespace SnackyGo.Features.Gameplay
@@ -25,6 +26,7 @@ namespace SnackyGo.Features.Gameplay
         private int _lastScreenHeight;
         private Rect _lastSafeArea;
         private bool _hasCalculated;
+        private Tween _swoopTween;
         /// <summary>Kết quả bố cục hiện tại trên mặt phẳng thế giới XZ.</summary>
         public LayoutMath.LayoutResult Current => _current;
 
@@ -106,7 +108,8 @@ namespace SnackyGo.Features.Gameplay
             // Khung tranh không đổi theo cỡ tranh hay bảng của màn, tranh tự co giãn bên trong (PictureGeometry.Fit).
             _current = LayoutMath.Compute(aspect, safeTopFraction, safeBottomFraction, 0, 0, 0, 0,
                 sinPitch, PictureRowStretch, pictureScreenShare);
-            ApplyCamera(_current.OrthoSize);
+            KillCameraSwoop();
+            ApplyCamera(_current.OrthoSize, cameraPitch);
             Changed?.Invoke();
         }
 
@@ -130,7 +133,49 @@ namespace SnackyGo.Features.Gameplay
             }
         }
 
-        private void ApplyCamera(float orthoSize)
+        /// <summary>
+        /// Camera lướt vào màn: bắt đầu nhìn dốc hơn <paramref name="pitchOffset"/> độ và gần hơn (ortho × <paramref name="zoomIn"/>),
+        /// rồi hạ dần về góc + cỡ thật trong <paramref name="duration"/> giây. Chỉ xoay quanh tâm cảnh, không tính lại bố cục.
+        /// Nhìn dốc hơn + gần hơn thì phần mặt bàn thấy được nhỏ hơn khung cuối nên không lộ mép nền.
+        /// </summary>
+        public void PlayCameraSwoop(float duration, float pitchOffset, float zoomIn)
+        {
+            KillCameraSwoop();
+            if (gameplayCamera == null || duration <= 0f)
+            {
+                return;
+            }
+
+            float endOrtho = _current.OrthoSize;
+            float startPitch = Mathf.Min(89f, cameraPitch + pitchOffset);
+            Tween tween = null;
+            tween = DOTween.To(() => 0f, t => ApplyCamera(Mathf.LerpUnclamped(endOrtho * zoomIn, endOrtho, t), Mathf.LerpUnclamped(startPitch, cameraPitch, t)), 1f, duration)
+                .SetEase(Ease.OutCubic)
+                .SetLink(gameObject)
+                .OnKill(() =>
+                {
+                    if (_swoopTween == tween)
+                    {
+                        _swoopTween = null;
+                        ApplyCamera(endOrtho, cameraPitch);
+                    }
+                });
+            _swoopTween = tween;
+            ApplyCamera(endOrtho * zoomIn, startPitch);
+        }
+
+        /// <summary>Dừng camera lướt (nếu đang chạy) và đặt camera về góc + cỡ thật.</summary>
+        public void KillCameraSwoop()
+        {
+            _swoopTween?.Kill();
+        }
+
+        private void OnDisable()
+        {
+            KillCameraSwoop();
+        }
+
+        private void ApplyCamera(float orthoSize, float pitch)
         {
             if (gameplayCamera == null)
             {
@@ -143,9 +188,10 @@ namespace SnackyGo.Features.Gameplay
             gameplayCamera.farClipPlane = CameraFarClip;
 
             Transform camTransform = gameplayCamera.transform;
-            camTransform.rotation = Quaternion.Euler(cameraPitch, 0f, 0f);
-            GeckoSkin.CameraFacingRotation = camTransform.rotation;
-            float distance = CameraHeight / Mathf.Sin(cameraPitch * Mathf.Deg2Rad);
+            camTransform.rotation = Quaternion.Euler(pitch, 0f, 0f);
+            // Đầu rắn luôn hướng theo góc camera thật (không đổi theo góc lướt lúc vào màn).
+            GeckoSkin.CameraFacingRotation = Quaternion.Euler(cameraPitch, 0f, 0f);
+            float distance = CameraHeight / Mathf.Sin(pitch * Mathf.Deg2Rad);
             camTransform.position = -(camTransform.forward * distance);
         }
 
