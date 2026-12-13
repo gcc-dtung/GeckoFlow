@@ -340,9 +340,6 @@ namespace SnackyGo.Features.Gameplay
                 case BoosterType.ClearColor:
                     return TryFindClearColorTargetWorld(controller, out worldPos);
 
-                case BoosterType.Hammer:
-                    return TryFindHammerTargetWorld(controller, out worldPos);
-
                 default:
                     return false;
             }
@@ -483,83 +480,16 @@ namespace SnackyGo.Features.Gameplay
             return true;
         }
 
-        private static bool TryFindHammerTargetWorld(GameplayController controller, out Vector3 worldPos)
-        {
-            worldPos = Vector3.zero;
-            BoardModel board = controller.Board;
-            BoardView boardView = controller.BoardView;
-            if (board == null || boardView == null)
-            {
-                return false;
-            }
-
-            BoardModel probe = board.Clone();
-
-            // 1. Ưu tiên rắn đang bị băng / khóa.
-            IReadOnlyList<Gecko> geckos = board.Geckos;
-            for (int i = 0; i < geckos.Count; i++)
-            {
-                Gecko g = geckos[i];
-                if (g == null || g.IsGone || g.Cells.Count == 0)
-                {
-                    continue;
-                }
-
-                GeckoView gv = boardView.GetGeckoView(g.Id);
-                if (gv != null && gv.IsExiting)
-                {
-                    continue;
-                }
-
-                for (int c = 0; c < g.Cells.Count; c++)
-                {
-                    if (probe.TryHammer(g.Cells[c]))
-                    {
-                        worldPos = boardView.CellToWorld(g.Cells[c], BoardView.GeckoY);
-                        return true;
-                    }
-                }
-            }
-
-            // 2. Sau đó tìm ô đá chưa vỡ.
-            if (board.TryGetMechanic(out RockMechanic rocks))
-            {
-                IReadOnlyList<RockState> list = rocks.Rocks;
-                for (int i = 0; i < list.Count; i++)
-                {
-                    if (!list[i].IsBroken)
-                    {
-                        worldPos = boardView.CellToWorld(list[i].Cell, BoardView.TileY);
-                        return true;
-                    }
-                }
-            }
-
-            // 3. Dự phòng: lỗ đóng băng.
-            IReadOnlyList<Hole> holes = board.Holes;
-            for (int i = 0; i < holes.Count; i++)
-            {
-                Hole hole = holes[i];
-                if (hole != null && !hole.IsGone && probe.TryHammer(hole.Cell))
-                {
-                    worldPos = boardView.CellToWorld(hole.Cell, BoardView.HoleY);
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
         private static string Step1MessageFor(BoosterType type)
         {
             switch (type)
             {
                 case BoosterType.Pull:
-                    return "Rắn bị kẹt? Dùng Chui lỗ để đưa nó thẳng vào lỗ!";
+                    return "Snake stuck? Pull sends it straight home!";
                 case BoosterType.ClearColor:
-                    return "Xóa màu: chọn 1 màu trên tranh, mọi rắn màu đó biến mất!";
-                case BoosterType.Hammer:
-                    return "Búa phá băng, đá và khóa!";
+                    return "Paint: tap a colour to finish it!";
+                case BoosterType.TraySlot:
+                    return "+1 hole: more room for snakes!";
                 default:
                     return string.Empty;
             }

@@ -55,12 +55,6 @@ namespace SnackyGo.Features.Gameplay
         /// <summary>Gọi khi tắc kè bị xóa thẳng khỏi bảng không qua lỗ (booster Xóa màu).</summary>
         void OnGeckoRemoved(BoardModel board, Gecko gecko);
 
-        /// <summary>
-        /// Xử lý booster Búa đánh vào ô <paramref name="cell"/>: phá ngay 1 lớp vật cản / trạng thái nếu có
-        /// và trả về <c>true</c>; ngược lại không làm gì và trả về <c>false</c>.
-        /// </summary>
-        bool TryHammer(BoardModel board, Cell cell);
-
         /// <summary>Tạo bản sao độc lập của cơ chế để dùng khi nhân bản <see cref="BoardModel"/>.</summary>
         IBoardMechanic Clone();
     }
@@ -147,12 +141,6 @@ namespace SnackyGo.Features.Gameplay
         /// <inheritdoc />
         public virtual void OnGeckoRemoved(BoardModel board, Gecko gecko)
         {
-        }
-
-        /// <inheritdoc />
-        public virtual bool TryHammer(BoardModel board, Cell cell)
-        {
-            return false;
         }
 
         /// <inheritdoc />

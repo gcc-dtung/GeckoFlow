@@ -86,23 +86,6 @@ namespace SnackyGo.Features.Gameplay
         }
 
         /// <inheritdoc />
-        public override bool TryHammer(BoardModel board, Cell cell)
-        {
-            for (int i = 0; i < _rocks.Count; i++)
-            {
-                RockState rock = _rocks[i];
-                if (!rock.IsBroken && rock.Cell == cell)
-                {
-                    _rocks[i] = new RockState(rock.Cell, 0);
-                    Changed?.Invoke(i);
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
-        /// <inheritdoc />
         public override IBoardMechanic Clone()
         {
             List<RockState> copy = new List<RockState>(_rocks.Count);

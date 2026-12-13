@@ -176,6 +176,52 @@ namespace SnackyGo.Features.Gameplay
             return count;
         }
 
+        /// <summary>
+        /// Ảnh nhỏ của tranh (1 pixel / ô, lọc Point) cho huy chương popup Thắng / Thua; ô trống và ký tự lạ trong suốt.
+        /// Bên gọi giữ và tự <c>Destroy</c> texture cũ. <paramref name="saturation"/>: 1 = đủ màu, 0 = xám hoàn toàn.
+        /// </summary>
+        public Texture2D ToTexture(float saturation = 1f)
+        {
+            int w = Mathf.Max(1, width);
+            int h = Mathf.Max(1, height);
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false)
+            {
+                name = "PictureThumb_" + id,
+                filterMode = FilterMode.Point,
+                wrapMode = TextureWrapMode.Clamp,
+                hideFlags = HideFlags.HideAndDontSave,
+            };
+
+            int paletteCount = palette != null ? palette.Count : 0;
+            var colors = new Color32[paletteCount];
+            for (int i = 0; i < paletteCount; i++)
+            {
+                Color c = Color.clear;
+                if (palette[i] != null && ColorUtility.TryParseHtmlString(palette[i].color, out Color parsed))
+                {
+                    float grey = (parsed.r * 0.299f) + (parsed.g * 0.587f) + (parsed.b * 0.114f);
+                    c = Color.Lerp(new Color(grey, grey, grey, 1f), parsed, Mathf.Clamp01(saturation));
+                }
+
+                colors[i] = c;
+            }
+
+            var pixels = new Color32[w * h];
+            for (int r = 0; r < h; r++)
+            {
+                string row = rows != null && r < rows.Count ? rows[r] : null;
+                for (int x = 0; x < w; x++)
+                {
+                    int idx = row != null && x < row.Length ? PaletteIndexOf(row[x]) : -1;
+                    pixels[((h - 1 - r) * w) + x] = idx >= 0 ? colors[idx] : new Color32(0, 0, 0, 0); // hàng 0 ở trên cùng
+                }
+            }
+
+            tex.SetPixels32(pixels);
+            tex.Apply(false, false);
+            return tex;
+        }
+
         /// <summary>Giải mã <see cref="PictureData"/> từ chuỗi JSON.</summary>
         public static PictureData FromJson(string json)
         {

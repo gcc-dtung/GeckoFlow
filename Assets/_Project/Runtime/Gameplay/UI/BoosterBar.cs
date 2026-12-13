@@ -15,7 +15,7 @@ namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Dải 3 nút booster phía dưới bảng (GDD mục 7.1):
-    /// 0 = Chui lỗ (mở màn 1), 1 = Xóa màu (mở màn 7), 2 = Búa (mở màn 9).
+    /// 0 = Chui lỗ (mở màn 1), 1 = Xóa màu (mở màn 7), 2 = +1 lỗ (mở màn 9).
     /// Quản lý quà tặng mở khóa, trạng thái khóa / số lượt / giá coin, banner chọn mục tiêu,
     /// gợi ý mục tiêu hợp lệ, icon bay khi dùng Xóa màu, chế độ tutorial và mua bằng coin khi hết lượt.
     /// </summary>
@@ -200,7 +200,7 @@ namespace SnackyGo.Features.Gameplay
                 {
                     if (slot.lockLabel != null)
                     {
-                        slot.lockLabel.SetText($"Level {BoosterRules.UnlockLevelIndex(type) + 1}");
+                        slot.lockLabel.SetText($"Lv {BoosterRules.UnlockLevelIndex(type) + 1}");
                     }
 
                     if (slot.countBadge != null)
@@ -472,7 +472,7 @@ namespace SnackyGo.Features.Gameplay
 
             if (!BoosterRules.IsUnlocked(type, levelIndex))
             {
-                ShowToast($"Mở ở Level {BoosterRules.UnlockLevelIndex(type) + 1}");
+                ShowToast($"Unlocks at Level {BoosterRules.UnlockLevelIndex(type) + 1}");
                 AudioManager.Play(SoundId.MoveBlocked);
                 AudioManager.Vibrate(HapticType.Warning);
                 return;
@@ -481,6 +481,15 @@ namespace SnackyGo.Features.Gameplay
             if (_selected.HasValue && _selected.Value == type)
             {
                 CancelSelectionInternal(notifyCancelled: true);
+                return;
+            }
+
+            // Khay đã đủ lỗ: chặn trước để không mở popup mua booster không dùng được.
+            if (type == BoosterType.TraySlot && _controller.Tray != null && _controller.Tray.UnlockedCount >= TrayModel.MaxSlots)
+            {
+                ShowToast(TraySlotFullMessage);
+                AudioManager.Play(SoundId.MoveBlocked);
+                AudioManager.Vibrate(HapticType.Warning);
                 return;
             }
 
@@ -494,7 +503,7 @@ namespace SnackyGo.Features.Gameplay
                         Refresh();
                         if (_controller != null && _controller.IsPlaying)
                         {
-                            EnterSelection(type, index);
+                            UseOrSelect(type, index);
                         }
                     });
                     return;
@@ -503,14 +512,57 @@ namespace SnackyGo.Features.Gameplay
                 int price = BoosterRules.CoinPrice(type);
                 if (_coins == null || _coins.Coins < price)
                 {
-                    ShowToast("Không đủ coin");
+                    ShowToast("Not enough coins");
                     AudioManager.Play(SoundId.MoveBlocked);
                     AudioManager.Vibrate(HapticType.Warning);
                     return;
                 }
             }
 
-            EnterSelection(type, index);
+            UseOrSelect(type, index);
+        }
+
+        private void UseOrSelect(BoosterType type, int slotIndex)
+        {
+            if (type == BoosterType.TraySlot)
+            {
+                TryApplyTraySlot();
+                return;
+            }
+
+            EnterSelection(type, slotIndex);
+        }
+
+        // +1 lỗ không cần chọn mục tiêu: bấm là mở thêm 1 ô khay.
+        private void TryApplyTraySlot()
+        {
+            const BoosterType type = BoosterType.TraySlot;
+            int owned = _boosterSave != null ? _boosterSave.GetCount(type) : 0;
+            int price = BoosterRules.CoinPrice(type);
+            if (owned <= 0 && (_coins == null || _coins.Coins < price))
+            {
+                ShowToast("Not enough coins");
+                AudioManager.Play(SoundId.MoveBlocked);
+                AudioManager.Vibrate(HapticType.Warning);
+                return;
+            }
+
+            if (!_controller.TryUseTraySlot(out string failMessage))
+            {
+                if (!string.IsNullOrEmpty(failMessage))
+                {
+                    ShowToast(failMessage);
+                }
+
+                AudioManager.Play(SoundId.MoveBlocked);
+                AudioManager.Vibrate(HapticType.Warning);
+                return;
+            }
+
+            ConsumeBooster(type, owned, price);
+            AudioManager.Vibrate(HapticType.Medium);
+            Refresh();
+            BoosterUsed?.Invoke(type);
         }
 
         private void EnterSelection(BoosterType type, int slotIndex)
@@ -577,7 +629,7 @@ namespace SnackyGo.Features.Gameplay
             int targetColor = picture.ColorAt(row, col);
             if (targetColor == PictureModel.Empty)
             {
-                ShowToast("Chạm vào ô có màu");
+                ShowToast("Tap a coloured pixel");
                 AudioManager.Play(SoundId.MoveBlocked);
                 AudioManager.Vibrate(HapticType.Warning);
                 return;
@@ -588,7 +640,7 @@ namespace SnackyGo.Features.Gameplay
             int price = BoosterRules.CoinPrice(type);
             if (owned <= 0 && (_coins == null || _coins.Coins < price))
             {
-                ShowToast("Không đủ coin");
+                ShowToast("Not enough coins");
                 AudioManager.Play(SoundId.MoveBlocked);
                 AudioManager.Vibrate(HapticType.Warning);
                 CancelSelectionInternal(notifyCancelled: false);
@@ -630,7 +682,7 @@ namespace SnackyGo.Features.Gameplay
             int price = BoosterRules.CoinPrice(type);
             if (owned <= 0 && (_coins == null || _coins.Coins < price))
             {
-                ShowToast("Không đủ coin");
+                ShowToast("Not enough coins");
                 AudioManager.Play(SoundId.MoveBlocked);
                 AudioManager.Vibrate(HapticType.Warning);
                 CancelSelectionInternal(notifyCancelled: false);
@@ -649,10 +701,6 @@ namespace SnackyGo.Features.Gameplay
                     ok = _controller.TryUsePull(gecko, out failMessage);
                     break;
                 }
-
-                case BoosterType.Hammer:
-                    ok = _controller.TryUseHammer(cell, out failMessage);
-                    break;
 
                 default:
                     ok = false;
@@ -728,37 +776,6 @@ namespace SnackyGo.Features.Gameplay
                     if (BoosterRules.TryFindPullTarget(board, g, out _, out _, out _))
                     {
                         gv.SetSelectOutline(true);
-                    }
-                }
-
-                return;
-            }
-
-            if (type == BoosterType.Hammer)
-            {
-                // Kiểm trên bản sao bảng để không làm đổi trạng thái thật của màn chơi.
-                BoardModel probe = board.Clone();
-                for (int i = 0; i < geckos.Count; i++)
-                {
-                    Gecko g = geckos[i];
-                    if (g == null || g.IsGone || g.Cells.Count == 0)
-                    {
-                        continue;
-                    }
-
-                    GeckoView gv = boardView.GetGeckoView(g.Id);
-                    if (gv == null || gv.IsExiting)
-                    {
-                        continue;
-                    }
-
-                    for (int c = 0; c < g.Cells.Count; c++)
-                    {
-                        if (probe.TryHammer(g.Cells[c]))
-                        {
-                            gv.SetSelectOutline(true);
-                            break;
-                        }
                     }
                 }
             }
@@ -1046,16 +1063,16 @@ namespace SnackyGo.Features.Gameplay
             }
         }
 
+        internal const string TraySlotFullMessage = "Max holes";
+
         private static string BannerTextFor(BoosterType type)
         {
             switch (type)
             {
                 case BoosterType.Pull:
-                    return "CHẠM 1 CON RẮN ĐỂ CHUI LỖ";
+                    return "Tap a snake to send it home";
                 case BoosterType.ClearColor:
-                    return "CHẠM VÀO TRANH ĐỂ CHỌN MÀU";
-                case BoosterType.Hammer:
-                    return "CHẠM 1 VẬT CẢN ĐỂ PHÁ";
+                    return "Tap a colour on the picture";
                 default:
                     return string.Empty;
             }

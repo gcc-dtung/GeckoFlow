@@ -12,12 +12,12 @@ namespace SnackyGo.Game
     /// - Mở game: nếu có màn Play-test đang chờ (hoặc GameplayController đã ở chế độ Play-test) thì vào thẳng màn chơi;
     ///   ngược lại mở Main Menu.
     /// - Nghe <see cref="HomeRequestedEvent"/> để về Menu, <see cref="ShopOpenRequestedEvent"/> để mở tab Shop,
-    ///   và <see cref="IIAPService.PurchaseFailed"/> để mở <see cref="NoticePopup"/> ("Mua thất bại").
+    ///   và <see cref="IIAPService.PurchaseFailed"/> để mở <see cref="NoticePopup"/> ("Purchase failed").
     /// </summary>
     public class ScreenFlow : MonoBehaviour, IScreenNavigator, IMenuPopups
     {
-        private const string PurchaseFailedTitle = "THÔNG BÁO";
-        private const string PurchaseFailedMessage = "Mua thất bại";
+        private const string PurchaseFailedTitle = "Oops!";
+        private const string PurchaseFailedMessage = "Purchase failed";
 
         [SerializeField] private GameObject menuCanvas;
         [SerializeField] private GameObject hudCanvas;

@@ -16,7 +16,7 @@ namespace SnackyGo.Features.Gameplay
     public class BoosterBuyPopup : PopupView
     {
         public const string AdsPlacement = "booster";
-        private const string NotEnoughCoinMessage = "Không đủ coin";
+        private const string NotEnoughCoinMessage = "Not enough coins";
 
         [SerializeField] private Button adsButton;
         [SerializeField] private Button coinButton;
@@ -281,11 +281,11 @@ namespace SnackyGo.Features.Gameplay
             switch (type)
             {
                 case BoosterType.Pull:
-                    return "CHUI LỖ";
+                    return "Pull";
                 case BoosterType.ClearColor:
-                    return "XÓA MÀU";
-                case BoosterType.Hammer:
-                    return "BÚA";
+                    return "Paint";
+                case BoosterType.TraySlot:
+                    return "+1 Hole";
                 default:
                     return string.Empty;
             }
@@ -296,11 +296,11 @@ namespace SnackyGo.Features.Gameplay
             switch (type)
             {
                 case BoosterType.Pull:
-                    return "Chọn 1 con rắn: nó chui thẳng vào lỗ cùng màu, không cần đường đi.";
+                    return "Send 1 snake straight into its hole.";
                 case BoosterType.ClearColor:
-                    return "Chạm 1 màu trên tranh: hoàn thành ngay màu đó!";
-                case BoosterType.Hammer:
-                    return "Chọn 1 vật cản: phá ngay băng, đá hoặc ổ khóa.";
+                    return "Finish 1 colour on the picture.";
+                case BoosterType.TraySlot:
+                    return "Add 1 more hole to the tray.";
                 default:
                     return string.Empty;
             }

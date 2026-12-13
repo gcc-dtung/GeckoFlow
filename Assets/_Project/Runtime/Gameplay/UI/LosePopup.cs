@@ -10,25 +10,29 @@ namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Popup thua màn (thay <c>NoMovesPopup</c>): dùng khi hết đường đi hoặc khi từ chối hồi sinh ở <see cref="TrayFullPopup"/>.
-    /// Tiêu đề hiển thị "LEVEL N", nút Retry chơi lại màn hiện tại, nút Home quay về Main Menu.
+    /// Tiêu đề hiển thị "Level N", huy chương hiện tranh của màn (nhạt màu = chưa xong), nút Chơi lại chơi lại màn hiện tại, nút Về Home quay về Main Menu.
     /// </summary>
     public class LosePopup : PopupView
     {
         [SerializeField] private TMP_Text titleText;
+        [Tooltip("Ảnh tranh của màn trong huy chương (có thể trống)")]
+        [SerializeField] private RawImage pictureImage;
+        [SerializeField, Range(0f, 1f)] private float pictureSaturation = 0.25f;
         [SerializeField] private Button retryButton;
         [SerializeField] private Button homeButton;
 
         private GameplayController _initController;
         private GameplayController _activeController;
+        private Texture2D _pictureTex;
 
         /// <summary>Phát ra khi người chơi bấm nút Home trên popup thua.</summary>
         public event Action HomeClicked;
 
-        /// <summary>Hàm thuần định dạng tiêu đề "LEVEL N" từ chỉ số màn 0-based.</summary>
+        /// <summary>Hàm thuần định dạng tiêu đề "Level N" từ chỉ số màn 0-based.</summary>
         public static string FormatLevelTitle(int levelIndex)
         {
             int displayNumber = levelIndex >= 0 ? levelIndex + 1 : 1;
-            return $"LEVEL {displayNumber}";
+            return $"Level {displayNumber}";
         }
 
         /// <summary>GameBootstrap gọi trước Awake / OnEnable / Start.</summary>
@@ -69,16 +73,19 @@ namespace SnackyGo.Features.Gameplay
             {
                 homeButton.onClick.RemoveListener(OnHome);
             }
+
+            PopupPicture.Set(pictureImage, ref _pictureTex, null, 1f);
         }
 
         protected override void OnOpened()
         {
+            GameplayController controller = ResolveController();
+            PopupPicture.Set(pictureImage, ref _pictureTex, controller != null ? controller.CurrentPictureData : null, pictureSaturation);
             if (titleText == null)
             {
                 return;
             }
 
-            GameplayController controller = ResolveController();
             int levelIndex = controller != null ? controller.CurrentLevelIndex : 0;
             titleText.SetText(FormatLevelTitle(levelIndex));
         }

@@ -7,12 +7,12 @@ using UnityEngine.UI;
 namespace SnackyGo.Features.Shop
 {
     /// <summary>
-    /// Thẻ hiển thị một gói trong Shop: icon, tên, mô tả phần thưởng, nút giá, nhãn "Lời nhất" khi <c>bestValue</c>,
+    /// Thẻ hiển thị một gói trong Shop: icon, tên, mô tả phần thưởng, nút giá, nhãn "Best value" khi <c>bestValue</c>,
     /// tự ẩn khi gói mua 1 lần đã được sở hữu.
     /// </summary>
     public class ShopCardView : MonoBehaviour
     {
-        private const string BestValueCopy = "Lời nhất";
+        private const string BestValueCopy = "Best value";
         private const float PurchasePunchDuration = 0.35f;
         private const int PurchasePunchVibrato = 8;
         private const float PurchasePunchElasticity = 0.7f;
@@ -219,13 +219,13 @@ namespace SnackyGo.Features.Shop
             switch (product.kind)
             {
                 case ShopProductKind.Coins:
-                    return $"+{formattedCoins} coin";
+                    return $"+{formattedCoins} coins";
                 case ShopProductKind.NoAds:
-                    return "Tắt quảng cáo xen kẽ";
+                    return "No more ads";
                 case ShopProductKind.Starter:
                     return product.coins > 0
-                        ? $"+{formattedCoins} coin + Gỡ quảng cáo"
-                        : "Gỡ quảng cáo xen kẽ";
+                        ? $"+{formattedCoins} coins + No ads"
+                        : "No more ads";
                 default:
                     return string.Empty;
             }

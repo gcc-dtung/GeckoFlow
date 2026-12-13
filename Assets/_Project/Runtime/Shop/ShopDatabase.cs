@@ -73,7 +73,7 @@ namespace SnackyGo.Features.Shop
                 new ShopProduct
                 {
                     id = "coins_s",
-                    title = "Gói Coin Nhỏ",
+                    title = "Coin Pack S",
                     priceText = "22.000đ",
                     kind = ShopProductKind.Coins,
                     coins = 500,
@@ -82,7 +82,7 @@ namespace SnackyGo.Features.Shop
                 new ShopProduct
                 {
                     id = "coins_m",
-                    title = "Gói Coin Vừa",
+                    title = "Coin Pack M",
                     priceText = "49.000đ",
                     kind = ShopProductKind.Coins,
                     coins = 1200,
@@ -91,7 +91,7 @@ namespace SnackyGo.Features.Shop
                 new ShopProduct
                 {
                     id = "coins_l",
-                    title = "Gói Coin Lớn",
+                    title = "Coin Pack L",
                     priceText = "99.000đ",
                     kind = ShopProductKind.Coins,
                     coins = 3000,
@@ -100,7 +100,7 @@ namespace SnackyGo.Features.Shop
                 new ShopProduct
                 {
                     id = "no_ads",
-                    title = "Gỡ quảng cáo",
+                    title = "No Ads",
                     priceText = "49.000đ",
                     kind = ShopProductKind.NoAds,
                     coins = 0,
@@ -109,7 +109,7 @@ namespace SnackyGo.Features.Shop
                 new ShopProduct
                 {
                     id = "starter",
-                    title = "Gói khởi đầu",
+                    title = "Starter Pack",
                     priceText = "59.000đ",
                     kind = ShopProductKind.Starter,
                     coins = 1000,

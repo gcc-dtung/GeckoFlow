@@ -6,7 +6,7 @@ using UnityEngine;
 namespace SnackyGo.Features.Gameplay.Tests
 {
     /// <summary>
-    /// EditMode: kiểm thử luật và model cho 3 booster (Chui lỗ, Xóa màu, Búa) – T-028.
+    /// EditMode: kiểm thử luật và model cho 3 booster (Chui lỗ, Xóa màu, +1 lỗ) – T-028.
     /// Chạy: Window → General → Test Runner → EditMode (lọc assembly SnackyGo.Tests).
     /// </summary>
     public class BoosterTests
@@ -38,19 +38,19 @@ namespace SnackyGo.Features.Gameplay.Tests
             // Chỉ số màn mở khóa (0-based): Màn 1 = 0, Màn 7 = 6, Màn 9 = 8.
             Assert.AreEqual(0, BoosterRules.UnlockLevelIndex(BoosterType.Pull));
             Assert.AreEqual(6, BoosterRules.UnlockLevelIndex(BoosterType.ClearColor));
-            Assert.AreEqual(8, BoosterRules.UnlockLevelIndex(BoosterType.Hammer));
+            Assert.AreEqual(8, BoosterRules.UnlockLevelIndex(BoosterType.TraySlot));
 
             // Giá coin khi hết lượt: 100 / 200 / 120.
             Assert.AreEqual(100, BoosterRules.CoinPrice(BoosterType.Pull));
             Assert.AreEqual(200, BoosterRules.CoinPrice(BoosterType.ClearColor));
-            Assert.AreEqual(120, BoosterRules.CoinPrice(BoosterType.Hammer));
+            Assert.AreEqual(120, BoosterRules.CoinPrice(BoosterType.TraySlot));
 
             // Kiểm tra biên mở khóa.
             Assert.IsTrue(BoosterRules.IsUnlocked(BoosterType.Pull, 0));
             Assert.IsFalse(BoosterRules.IsUnlocked(BoosterType.ClearColor, 5));
             Assert.IsTrue(BoosterRules.IsUnlocked(BoosterType.ClearColor, 6));
-            Assert.IsFalse(BoosterRules.IsUnlocked(BoosterType.Hammer, 7));
-            Assert.IsTrue(BoosterRules.IsUnlocked(BoosterType.Hammer, 8));
+            Assert.IsFalse(BoosterRules.IsUnlocked(BoosterType.TraySlot, 7));
+            Assert.IsTrue(BoosterRules.IsUnlocked(BoosterType.TraySlot, 8));
         }
 
         [Test]
@@ -254,79 +254,6 @@ namespace SnackyGo.Features.Gameplay.Tests
             Assert.AreEqual(7, restA);
             Assert.AreEqual(0, pic.PixelsLeft);
             Assert.AreEqual(12, eatenEvents.Count);
-        }
-
-        [Test]
-        public void TryHammer_VoiRockFrozenVaLockKey_PhaDungVaOTrongTraVeFalse()
-        {
-            BoardModel board = new BoardModel(5, 5);
-            Gecko frozenGecko = board.AddGecko(0, 5, new[] { new Cell(0, 0), new Cell(0, 1) });
-            Gecko lockedGecko = board.AddGecko(1, 5, new[] { new Cell(2, 0), new Cell(2, 1) });
-            Gecko keyGecko = board.AddGecko(2, 5, new[] { new Cell(4, 0), new Cell(4, 1) });
-            Hole frozenHole = board.AddHole(new Cell(0, 4), 0);
-
-            RockMechanic rocks = new RockMechanic();
-            Cell rockCell = new Cell(1, 2);
-            rocks.AddRock(rockCell, 3);
-            board.AddMechanic(rocks);
-
-            FrozenGeckoMechanic frozenGeckos = new FrozenGeckoMechanic();
-            frozenGeckos.SetFrozen(frozenGecko.Id, 3);
-            board.AddMechanic(frozenGeckos);
-
-            FrozenHoleMechanic frozenHoles = new FrozenHoleMechanic();
-            frozenHoles.SetFrozen(frozenHole.Id, 2);
-            board.AddMechanic(frozenHoles);
-
-            LockKeyMechanic lockKeys = new LockKeyMechanic();
-            lockKeys.AddLock(lockedGecko.Id, MechanicKeys.LockGold);
-            lockKeys.AddKey(keyGecko.Id, MechanicKeys.LockGold);
-            lockKeys.FinalizeNeeds();
-            board.AddMechanic(lockKeys);
-
-            int rockEvents = 0;
-            int frozenGeckoEvents = 0;
-            int frozenHoleEvents = 0;
-            int lockEvents = 0;
-            rocks.Changed += _ => rockEvents++;
-            frozenGeckos.CountChanged += (id, count) => frozenGeckoEvents++;
-            frozenHoles.CountChanged += (id, count) => frozenHoleEvents++;
-            lockKeys.Changed += () => lockEvents++;
-
-            // 1. Đập đá -> ô đi được.
-            Assert.IsTrue(rocks.IsCellBlocked(board, rockCell));
-            Assert.IsTrue(board.TryHammer(rockCell));
-            Assert.IsFalse(rocks.IsCellBlocked(board, rockCell));
-            Assert.IsTrue(rocks.Rocks[0].IsBroken);
-            Assert.AreEqual(1, rockEvents);
-
-            // Đập lại ô đá đã vỡ -> false.
-            Assert.IsFalse(board.TryHammer(rockCell));
-
-            // 2. Đập rắn đóng băng -> tan băng hẳn.
-            Assert.IsFalse(board.CanMove(frozenGecko));
-            Assert.IsTrue(board.TryHammer(new Cell(0, 1)));
-            Assert.IsTrue(board.CanMove(frozenGecko));
-            Assert.AreEqual(0, frozenGeckos.GetCount(frozenGecko.Id));
-            Assert.AreEqual(1, frozenGeckoEvents);
-
-            // 3. Đập lỗ đóng băng -> lỗ mở.
-            Assert.IsFalse(board.IsHoleOpen(frozenHole));
-            Assert.IsTrue(board.TryHammer(frozenHole.Cell));
-            Assert.IsTrue(board.IsHoleOpen(frozenHole));
-            Assert.AreEqual(0, frozenHoles.GetCount(frozenHole.Id));
-            Assert.AreEqual(1, frozenHoleEvents);
-
-            // 4. Đập rắn bị khóa -> mở khóa.
-            Assert.IsFalse(board.CanMove(lockedGecko));
-            Assert.IsTrue(board.TryHammer(new Cell(2, 0)));
-            Assert.IsTrue(board.CanMove(lockedGecko));
-            Assert.AreEqual(1, lockEvents);
-
-            // 5. Đập ô trống / rắn thường -> false và không tăng Turns.
-            Assert.IsFalse(board.TryHammer(new Cell(3, 3)));
-            Assert.IsFalse(board.TryHammer(new Cell(4, 0)));
-            Assert.AreEqual(0, board.Turns);
         }
 
         [Test]
@@ -542,11 +469,11 @@ namespace SnackyGo.Features.Gameplay.Tests
 
             save.MarkTutorialDone(BoosterType.ClearColor);
 
-            // Màn 9 (index 8): Búa.
+            // Màn 9 (index 8): +1 lỗ.
             Assert.IsTrue(BoosterTutorial.TryPickNextBooster(save, 8, isPlayTest: false, out BoosterType third));
-            Assert.AreEqual(BoosterType.Hammer, third);
+            Assert.AreEqual(BoosterType.TraySlot, third);
 
-            save.MarkTutorialDone(BoosterType.Hammer);
+            save.MarkTutorialDone(BoosterType.TraySlot);
             Assert.IsFalse(BoosterTutorial.TryPickNextBooster(save, 8, isPlayTest: false, out _));
         }
     }

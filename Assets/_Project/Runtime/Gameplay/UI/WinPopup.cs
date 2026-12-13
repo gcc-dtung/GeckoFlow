@@ -27,6 +27,8 @@ namespace SnackyGo.Features.Gameplay
         [Tooltip("Sao vàng 1..3 (sao xám bóng bên dưới là ảnh tĩnh)")]
         [SerializeField] private Image[] stars = new Image[StarRules.MaxStars];
         [SerializeField] private RectTransform medallion;
+        [Tooltip("Ảnh tranh vừa ráp xong trong huy chương (có thể trống)")]
+        [SerializeField] private RawImage pictureImage;
         [SerializeField] private RectTransform rays;
         [SerializeField] private RectTransform glow;
         [SerializeField] private RectTransform coinPill;
@@ -93,6 +95,7 @@ namespace SnackyGo.Features.Gameplay
         private Sequence _claim;
         private Sequence _double;
         private Tween _raysSpin;
+        private Texture2D _pictureTex;
         private Tween _rewardPunch;
         private Tween _coinPillPunch;
 
@@ -155,6 +158,7 @@ namespace SnackyGo.Features.Gameplay
         private void OnDestroy()
         {
             KillAllTweens();
+            PopupPicture.Set(pictureImage, ref _pictureTex, null, 1f);
             if (nextButton != null)
             {
                 nextButton.onClick.RemoveListener(OnNext);
@@ -180,6 +184,7 @@ namespace SnackyGo.Features.Gameplay
             bool isPlayTest = controller != null && controller.IsPlayTest;
             bool isHard = controller != null && controller.CurrentLevelHard;
             _baseReward = ComputeWinReward(isPlayTest, isHard, _winCoins, _winCoinsHard);
+            PopupPicture.Set(pictureImage, ref _pictureTex, controller != null ? controller.CurrentPictureData : null, 1f);
             Open();
         }
 

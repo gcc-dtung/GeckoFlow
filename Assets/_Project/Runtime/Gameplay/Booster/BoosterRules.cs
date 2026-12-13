@@ -17,11 +17,11 @@ namespace SnackyGo.Features.Gameplay
 
         private const int PullUnlockLevel = 0;       // Màn 1 (0-based)
         private const int ClearColorUnlockLevel = 6; // Màn 7 (0-based)
-        private const int HammerUnlockLevel = 8;     // Màn 9 (0-based)
+        private const int TraySlotUnlockLevel = 8;     // Màn 9 (0-based)
 
         private const int PullCoinPrice = 100;
         private const int ClearColorCoinPrice = 200;
-        private const int HammerCoinPrice = 120;
+        private const int TraySlotCoinPrice = 120;
 
         /// <summary>Chỉ số màn chơi (0-based) bắt đầu mở khóa booster <paramref name="type"/>.</summary>
         public static int UnlockLevelIndex(BoosterType type)
@@ -32,8 +32,8 @@ namespace SnackyGo.Features.Gameplay
                     return PullUnlockLevel;
                 case BoosterType.ClearColor:
                     return ClearColorUnlockLevel;
-                case BoosterType.Hammer:
-                    return HammerUnlockLevel;
+                case BoosterType.TraySlot:
+                    return TraySlotUnlockLevel;
                 default:
                     return int.MaxValue;
             }
@@ -48,8 +48,8 @@ namespace SnackyGo.Features.Gameplay
                     return PullCoinPrice;
                 case BoosterType.ClearColor:
                     return ClearColorCoinPrice;
-                case BoosterType.Hammer:
-                    return HammerCoinPrice;
+                case BoosterType.TraySlot:
+                    return TraySlotCoinPrice;
                 default:
                     return 0;
             }

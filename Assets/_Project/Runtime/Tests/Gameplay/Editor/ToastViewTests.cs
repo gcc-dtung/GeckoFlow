@@ -44,7 +44,7 @@ namespace SnackyGo.Features.Gameplay.Tests
         [Test]
         public void Show_CauNgan_GiuCoKhungGoc_CauDai_NoiNgang_QuaManHinhThiXuongDong()
         {
-            _toast.Show("Khay đầy!");
+            _toast.Show("Tray full!");
             Assert.AreEqual(440f, _body.sizeDelta.x, 0.01f);
             Assert.AreEqual(88f, _body.sizeDelta.y, 0.01f);
 

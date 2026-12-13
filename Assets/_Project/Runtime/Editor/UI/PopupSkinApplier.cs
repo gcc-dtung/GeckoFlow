@@ -19,8 +19,8 @@ namespace SnackyGo.Shared
         private const string LogTag = "PopupSkinApplier";
         private const string PopupPrefabFolder = "Assets/_Project/Prefabs/UI/Popups";
         private const string SpriteFolder = "Assets/_Project/Source/Art/UI/Settings/ColorBlast/";
-        private const string OutlineNavyMaterialPath = "Assets/_Project/Source/Art/Fonts/VN-Lilita-One SDF - Outline Navy.mat";
-        private const string PlainMaterialPath = "Assets/_Project/Source/Art/UI/Menu/UI/Home/HalloweenRip/Font/VN-Lilita-One SDF - Plain.mat";
+        private const string OutlineNavyMaterialPath = "Assets/_Project/Source/Art/Fonts/LilitaOne/VN-Lilita-One SDF - Outline Navy.mat";
+        private const string PlainMaterialPath = "Assets/_Project/Source/Art/Fonts/LilitaOne/VN-Lilita-One SDF - Plain.mat";
 
         private const string PopupBlueSpriteName = "UI_PopupBlue";
         private const string TitleBlueSpriteName = "UI_TitleBlue";

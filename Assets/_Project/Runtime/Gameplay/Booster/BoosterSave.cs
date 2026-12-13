@@ -4,7 +4,7 @@ namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
     /// Section "booster" trong save: số lượt dự trữ và cờ đã tặng quà mở khóa của 3 booster
-    /// theo chỉ số <see cref="BoosterType"/> (0 = Chui lỗ, 1 = Xóa màu, 2 = Búa).
+    /// theo chỉ số <see cref="BoosterType"/> (0 = Chui lỗ, 1 = Xóa màu, 2 = +1 lỗ).
     /// </summary>
     [Serializable]
     public class BoosterSave

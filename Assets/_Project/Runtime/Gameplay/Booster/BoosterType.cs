@@ -11,7 +11,7 @@ namespace SnackyGo.Features.Gameplay
         /// <summary>Xóa màu: mọi tắc kè một màu cùng màu trên bảng ăn ngay pixel của mình rồi biến mất.</summary>
         ClearColor = 1,
 
-        /// <summary>Búa: phá ngay 1 lớp vật cản / trạng thái (đá, băng, khóa xích) tại 1 ô.</summary>
-        Hammer = 2,
+        /// <summary>+1 lỗ: mở thêm 1 ô khay trong màn (như nút +1 ở popup Khay đầy), bấm là dùng, không chọn mục tiêu. Giữ số 2 để lượt Búa cũ trong save chuyển sang.</summary>
+        TraySlot = 2,
     }
 }

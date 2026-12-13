@@ -38,8 +38,8 @@ namespace SnackyGo.Features.Gameplay
         private const string SettingsButtonPrefabPath = "Assets/_Project/Prefabs/UI/Menu/UI/Widgets/SettingsButton.prefab";
         private const string FallbackSettingsButtonBgPath = "Assets/_Project/Source/Art/UI/Menu/UI/Common/Frames_Borders/khung_setting_4.png";
         private const string LevelPillSpritePath = "Assets/_Project/Source/Art/UI/Menu/UI/Common/Frames_Borders/khung_pill_kem.png";
-        private const string HudFontPath = "Assets/_Project/Source/Art/UI/Menu/UI/Home/HalloweenRip/Font/VN-Lilita-One SDF.asset";
-        private const string HudFontMaterialPath = "Assets/_Project/Source/Art/UI/Menu/UI/Home/HalloweenRip/Font/VN-Lilita-One SDF - Outline Brown.mat";
+        private const string HudFontPath = "Assets/_Project/Source/Art/Fonts/LilitaOne/VN-Lilita-One SDF.asset";
+        private const string HudFontMaterialPath = "Assets/_Project/Source/Art/Fonts/LilitaOne/VN-Lilita-One SDF - Outline Brown.mat";
         private const string BuiltinUiSpritePath = "UI/Skin/UISprite.psd";
         private const string BuiltinUiBackgroundPath = "UI/Skin/Background.psd";
         private const string TmpMobileShaderPath = "Assets/TextMesh Pro/Shaders/TMP_SDF-Mobile.shader";

@@ -13,19 +13,19 @@ namespace SnackyGo.Features.Gameplay.Tests
     public class GameplayUITests
     {
         [Test]
-        public void MessageFor_LyDoCoToast_TraVeThongDiepTiengVietDung()
+        public void MessageFor_LyDoCoToast_TraVeThongDiepDung()
         {
-            Assert.AreEqual("Khay đầy!", GameplayUI.MessageFor(StepBlock.TrayFull));
-            Assert.AreEqual("Lỗ đang đóng", GameplayUI.MessageFor(StepBlock.HoleClosed));
-            Assert.AreEqual("Lỗ đang bị băng", GameplayUI.MessageFor(StepBlock.HoleFrozen));
-            Assert.AreEqual("Sai màu lỗ", GameplayUI.MessageFor(StepBlock.HoleWrongColor));
-            Assert.AreEqual("Tắc kè chưa vào lỗ được", GameplayUI.MessageFor(StepBlock.GeckoCannotExit));
-            Assert.AreEqual("Tắc kè đang bị khóa", GameplayUI.MessageFor(StepBlock.GeckoCannotMove));
-            Assert.AreEqual("Tắc kè đang bị băng", GameplayUI.MessageFor(StepBlock.GeckoFrozen));
-            Assert.AreEqual("Cần đủ chìa để mở khóa", GameplayUI.MessageFor(StepBlock.GeckoLocked));
-            Assert.AreEqual("Tắc kè chưa lộ màu", GameplayUI.MessageFor(StepBlock.GeckoHidden));
-            Assert.AreEqual("Sàn này chỉ cho tắc kè cùng màu", GameplayUI.MessageFor(StepBlock.ColorFloor));
-            Assert.AreEqual("Bị chặn", GameplayUI.MessageFor(StepBlock.Mechanic));
+            Assert.AreEqual("Tray full!", GameplayUI.MessageFor(StepBlock.TrayFull));
+            Assert.AreEqual("Hole is closed", GameplayUI.MessageFor(StepBlock.HoleClosed));
+            Assert.AreEqual("Hole is frozen", GameplayUI.MessageFor(StepBlock.HoleFrozen));
+            Assert.AreEqual("Wrong colour", GameplayUI.MessageFor(StepBlock.HoleWrongColor));
+            Assert.AreEqual("Can't reach the hole", GameplayUI.MessageFor(StepBlock.GeckoCannotExit));
+            Assert.AreEqual("Snake is locked", GameplayUI.MessageFor(StepBlock.GeckoCannotMove));
+            Assert.AreEqual("Snake is frozen", GameplayUI.MessageFor(StepBlock.GeckoFrozen));
+            Assert.AreEqual("Find all the keys first", GameplayUI.MessageFor(StepBlock.GeckoLocked));
+            Assert.AreEqual("Colour still hidden", GameplayUI.MessageFor(StepBlock.GeckoHidden));
+            Assert.AreEqual("Same colour only", GameplayUI.MessageFor(StepBlock.ColorFloor));
+            Assert.AreEqual("Blocked", GameplayUI.MessageFor(StepBlock.Mechanic));
         }
 
         [Test]
@@ -59,16 +59,16 @@ namespace SnackyGo.Features.Gameplay.Tests
             MechanicInfo floor = MechanicInfoDatabase.GetFallback(MechanicKeys.ColorFloor);
             MechanicInfo linked = MechanicInfoDatabase.GetFallback(MechanicKeys.Linked);
 
-            Assert.AreEqual("Giấu màu", hidden.title);
+            Assert.AreEqual("Hidden Colour", hidden.title);
             Assert.IsFalse(string.IsNullOrEmpty(hidden.rule));
 
-            Assert.AreEqual("Lồng nhau", nested.title);
+            Assert.AreEqual("Nested", nested.title);
             Assert.IsFalse(string.IsNullOrEmpty(nested.rule));
 
-            Assert.AreEqual("Sàn màu", floor.title);
+            Assert.AreEqual("Colour Floor", floor.title);
             Assert.IsFalse(string.IsNullOrEmpty(floor.rule));
 
-            Assert.AreEqual("Dính nối đuôi", linked.title);
+            Assert.AreEqual("Linked", linked.title);
             Assert.IsFalse(string.IsNullOrEmpty(linked.rule));
         }
 
@@ -86,12 +86,47 @@ namespace SnackyGo.Features.Gameplay.Tests
             Assert.AreEqual(expected, GameplayUI.ResolveDefeatPopup(outcome, canContinue));
         }
 
-        [TestCase(0, "LEVEL 1")]
-        [TestCase(4, "LEVEL 5")]
-        [TestCase(-1, "LEVEL 1")]
+        [TestCase(0, "Level 1")]
+        [TestCase(4, "Level 5")]
+        [TestCase(-1, "Level 1")]
         public void LosePopup_FormatLevelTitle_HienThiDungSoMan1Based(int levelIndex, string expected)
         {
             Assert.AreEqual(expected, LosePopup.FormatLevelTitle(levelIndex));
+        }
+
+        [Test]
+        public void PictureData_ToTexture_HangDauOTren_OTrongTrongSuot_XamKhiSaturation0()
+        {
+            var data = new PictureData { id = "t", width = 2, height = 2 };
+            data.palette.Add(new PaletteEntry { key = "a", color = "#FF0000" });
+            data.palette.Add(new PaletteEntry { key = "b", color = "#00FF00" });
+            data.rows.Add("ab");
+            data.rows.Add("a.");
+
+            Texture2D tex = data.ToTexture();
+            try
+            {
+                Assert.AreEqual(FilterMode.Point, tex.filterMode);
+                Assert.AreEqual(new Color32(255, 0, 0, 255), (Color32)tex.GetPixel(0, 1)); // hàng 0 ("ab") ở trên cùng
+                Assert.AreEqual(new Color32(0, 255, 0, 255), (Color32)tex.GetPixel(1, 1));
+                Assert.AreEqual(0f, tex.GetPixel(1, 0).a);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(tex);
+            }
+
+            Texture2D grey = data.ToTexture(0f);
+            try
+            {
+                Color g = grey.GetPixel(0, 1);
+                Assert.AreEqual(g.r, g.g, 0.01f);
+                Assert.AreEqual(g.g, g.b, 0.01f);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(grey);
+            }
         }
 
         [TestCase(-1, 0)]

@@ -64,64 +64,64 @@ namespace SnackyGo.Features.Gameplay
                 new MechanicInfo
                 {
                     id = "frozen_gecko",
-                    title = "Tắc kè đóng băng",
-                    rule = "Không kéo được. Mỗi lượt băng giảm 1, về 0 thì vỡ.",
+                    title = "Frozen Snake",
+                    rule = "Can't move. Ice drops by 1 each move, breaks at 0.",
                     badgeColor = new Color32(0x45, 0xB8, 0xF5, 0xFF)
                 },
                 new MechanicInfo
                 {
                     id = "frozen_hole",
-                    title = "Lỗ đóng băng",
-                    rule = "Chưa vào được tới khi băng tan (mỗi lượt −1).",
+                    title = "Frozen Hole",
+                    rule = "Closed until the ice melts (−1 each move).",
                     badgeColor = new Color32(0x2E, 0x86, 0xDE, 0xFF)
                 },
                 new MechanicInfo
                 {
                     id = "rock",
-                    title = "Đá có số",
-                    rule = "Chặn ô. Mỗi lượt −1, về 0 thì vỡ.",
+                    title = "Rock",
+                    rule = "Blocks the tile. −1 each move, breaks at 0.",
                     badgeColor = new Color32(0x7F, 0x8C, 0x8D, 0xFF)
                 },
                 new MechanicInfo
                 {
                     id = "lock_key",
-                    title = "Khóa & chìa",
-                    rule = "Tắc kè bị khóa mở khi mọi tắc kè mang chìa cùng màu đã vào lỗ.",
+                    title = "Lock & Key",
+                    rule = "Unlocks when every snake with a matching key is home.",
                     badgeColor = new Color32(0xF3, 0x9C, 0x12, 0xFF)
                 },
                 new MechanicInfo
                 {
                     id = "spawner",
-                    title = "Ổ nhả tắc kè",
-                    rule = "Đếm về 0 thì nhả 1 tắc kè ra ô trống bên cạnh.",
+                    title = "Snake Nest",
+                    rule = "At 0 it releases a snake next to it.",
                     badgeColor = new Color32(0x9B, 0x59, 0xB6, 0xFF)
                 },
                 new MechanicInfo
                 {
                     id = MechanicKeys.HiddenColor,
-                    title = "Giấu màu",
-                    rule = "Thân vân xám có dấu ? và số lượt còn lại. Kéo được nhưng chưa vào lỗ được; mỗi lượt −1, về 0 thì lộ màu.",
+                    title = "Hidden Colour",
+                    rule = "Grey snake with a ?. Can move but can't go home; −1 each move, colour shows at 0.",
                     badgeColor = new Color32(0xD5, 0xD2, 0xC8, 0xFF)
                 },
                 new MechanicInfo
                 {
                     id = MechanicKeys.Nested,
-                    title = "Lồng nhau",
-                    rule = "Vào lỗ xong, tắc kè bên trong lộ ra ngay tại chỗ (màu ở giữa lưng).",
+                    title = "Nested",
+                    rule = "When it goes home, the snake inside pops out (colour on its back).",
                     badgeColor = new Color32(0xE6, 0x7E, 0x22, 0xFF)
                 },
                 new MechanicInfo
                 {
                     id = MechanicKeys.ColorFloor,
-                    title = "Sàn màu",
-                    rule = "Ô sàn màu chỉ cho tắc kè cùng màu đi qua.",
+                    title = "Colour Floor",
+                    rule = "Only the same colour can cross.",
                     badgeColor = new Color32(0x1A, 0xBC, 0x9C, 0xFF)
                 },
                 new MechanicInfo
                 {
                     id = MechanicKeys.Linked,
-                    title = "Dính nối đuôi",
-                    rule = "Nhiều đoạn màu đi như 1 con. Đoạn ở đầu vào lỗ đúng màu thì tách ra.",
+                    title = "Linked",
+                    rule = "Moves as one. The head splits off at a matching hole.",
                     badgeColor = new Color32(0xE8, 0x43, 0x93, 0xFF)
                 }
             };

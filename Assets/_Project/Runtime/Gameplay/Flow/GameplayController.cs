@@ -426,7 +426,7 @@ namespace SnackyGo.Features.Gameplay
 
             if (gecko == null || gecko.IsGone || gecko.Cells.Count == 0)
             {
-                failMessage = "Chọn một con rắn";
+                failMessage = "Tap a snake";
                 return false;
             }
 
@@ -435,14 +435,14 @@ namespace SnackyGo.Features.Gameplay
                 GeckoView gv = boardView.GetGeckoView(gecko.Id);
                 if (gv != null && gv.IsExiting)
                 {
-                    failMessage = "Chọn một con rắn";
+                    failMessage = "Tap a snake";
                     return false;
                 }
             }
 
             if (!_tray.HasSpace)
             {
-                failMessage = "Khay đầy!";
+                failMessage = "Tray full!";
                 return false;
             }
 
@@ -490,7 +490,7 @@ namespace SnackyGo.Features.Gameplay
 
             if (targetColor == PictureModel.Empty || targetColor < 0)
             {
-                failMessage = "Chạm vào ô có màu";
+                failMessage = "Tap a coloured pixel";
                 return false;
             }
 
@@ -523,7 +523,7 @@ namespace SnackyGo.Features.Gameplay
 
             if (_boosterGeckoScratch.Count == 0)
             {
-                failMessage = "Không còn rắn màu này trên bảng";
+                failMessage = "No snake of this colour";
                 return false;
             }
 
@@ -760,25 +760,24 @@ namespace SnackyGo.Features.Gameplay
         }
 
         /// <summary>
-        /// Kích hoạt booster <b>Búa</b> lên ô <paramref name="cell"/>: phá ngay 1 lớp vật cản / trạng thái (đá, băng, khóa xích).
-        /// Không tính lượt. Trả về <c>false</c> với thông điệp "Chọn vật cản" nếu ô không có gì để phá.
+        /// Kích hoạt booster <b>+1 lỗ</b>: mở thêm 1 ô khay trong màn (<see cref="UnlockTraySlot"/>).
+        /// Trả về <c>false</c> kèm thông điệp nếu khay đã đủ <see cref="TrayModel.MaxSlots"/> ô.
         /// </summary>
-        public bool TryUseHammer(Cell cell, out string failMessage)
+        public bool TryUseTraySlot(out string failMessage)
         {
-            if (_state != GameState.Playing || _board == null)
+            if (_state != GameState.Playing || _tray == null)
             {
                 failMessage = null;
                 return false;
             }
 
-            if (!_board.TryHammer(cell))
+            if (!UnlockTraySlot())
             {
-                failMessage = "Chọn vật cản";
+                failMessage = BoosterBar.TraySlotFullMessage;
                 return false;
             }
 
             MarkBoosterUsed();
-            _pendingEvaluate = true;
             failMessage = null;
             return true;
         }
@@ -788,18 +787,18 @@ namespace SnackyGo.Features.Gameplay
             switch (reason)
             {
                 case StepBlock.TrayFull:
-                    return "Khay đầy!";
+                    return "Tray full!";
                 case StepBlock.GeckoFrozen:
                 case StepBlock.GeckoLocked:
                 case StepBlock.GeckoCannotMove:
                 case StepBlock.GeckoCannotExit:
-                    return "Dùng Búa trước";
+                    return "Snake is stuck";
                 case StepBlock.GeckoHidden:
-                    return "Tắc kè chưa lộ màu";
+                    return "Colour still hidden";
                 case StepBlock.HoleFrozen:
-                    return "Lỗ đang bị băng";
+                    return "Hole is frozen";
                 default:
-                    return "Không có lỗ cùng màu";
+                    return "No matching hole";
             }
         }
 

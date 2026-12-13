@@ -61,27 +61,27 @@ namespace SnackyGo.Features.Gameplay
             switch (reason)
             {
                 case StepBlock.TrayFull:
-                    return "Khay đầy!";
+                    return "Tray full!";
                 case StepBlock.HoleClosed:
-                    return "Lỗ đang đóng";
+                    return "Hole is closed";
                 case StepBlock.HoleFrozen:
-                    return "Lỗ đang bị băng";
+                    return "Hole is frozen";
                 case StepBlock.HoleWrongColor:
-                    return "Sai màu lỗ";
+                    return "Wrong colour";
                 case StepBlock.GeckoCannotExit:
-                    return "Tắc kè chưa vào lỗ được";
+                    return "Can't reach the hole";
                 case StepBlock.GeckoCannotMove:
-                    return "Tắc kè đang bị khóa";
+                    return "Snake is locked";
                 case StepBlock.GeckoFrozen:
-                    return "Tắc kè đang bị băng";
+                    return "Snake is frozen";
                 case StepBlock.GeckoLocked:
-                    return "Cần đủ chìa để mở khóa";
+                    return "Find all the keys first";
                 case StepBlock.GeckoHidden:
-                    return "Tắc kè chưa lộ màu";
+                    return "Colour still hidden";
                 case StepBlock.ColorFloor:
-                    return "Sàn này chỉ cho tắc kè cùng màu";
+                    return "Same colour only";
                 case StepBlock.Mechanic:
-                    return "Bị chặn";
+                    return "Blocked";
                 default:
                     return null;
             }

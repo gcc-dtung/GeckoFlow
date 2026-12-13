@@ -1,25 +1,20 @@
 using SnackyGo.Core.Contracts;
 using SnackyGo.Shared;
-using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace SnackyGo.Features.Settings
 {
     /// <summary>
-    /// Popup cài đặt: 3 nút tròn Nhạc / Âm thanh / Rung (<see cref="SettingToggleView"/>), nút X, Chơi lại, Home, Tiếp tục,
-    /// chữ phiên bản (<see cref="Application.version"/>).
-    /// Mở trong ván thì ván tạm dừng, đóng (X / Tiếp tục) thì chơi tiếp. Mở ở Main Menu thì ẩn Chơi lại + Home và thu ngắn đáy thân popup
-    /// (con của Panel neo mép trên, chữ phiên bản neo mép dưới nên đi theo đáy).
+    /// Popup cài đặt (bộ kit SnackyGo, <c>.docs/UI_STYLE_GUIDE.md</c>): 3 nút tròn Nhạc / Âm thanh / Rung (<see cref="SettingToggleView"/>),
+    /// nút X, Chơi lại, Về Home. Mở trong ván thì ván tạm dừng, đóng bằng X thì chơi tiếp. Mở ở Main Menu thì ẩn Chơi lại + Home
+    /// và thu ngắn đáy thân popup (con của Panel neo mép trên).
     /// </summary>
     public class SettingsPopup : PopupView
     {
         [SerializeField] private Button closeButton;
         [SerializeField] private Button homeButton;
         [SerializeField] private Button restartButton;
-        [SerializeField] private Button continueButton;
-        [SerializeField] private TMP_Text versionText;
-        [SerializeField] private TMP_Text titleText;
         [Tooltip("Ở Main Menu (không có nút Home): thân popup ngắn đi bao nhiêu, mép trên giữ nguyên")]
         [SerializeField] private float menuHeightCut = 180f;
 
@@ -57,16 +52,6 @@ namespace SnackyGo.Features.Settings
                 restartButton.onClick.AddListener(OnRestart);
             }
 
-            if (continueButton != null)
-            {
-                continueButton.onClick.AddListener(OnClose);
-            }
-
-            if (versionText != null)
-            {
-                versionText.SetText("Ver " + Application.version);
-            }
-
             if (panel != null)
             {
                 _panelSize = panel.sizeDelta;
@@ -90,21 +75,11 @@ namespace SnackyGo.Features.Settings
             {
                 restartButton.onClick.RemoveListener(OnRestart);
             }
-
-            if (continueButton != null)
-            {
-                continueButton.onClick.RemoveListener(OnClose);
-            }
         }
 
         protected override void OnOpened()
         {
             bool inMenu = _screens != null && _screens.IsMenu;
-            if (titleText != null)
-            {
-                titleText.SetText(inMenu ? "Settings" : "Pause");
-            }
-
             if (homeButton != null)
             {
                 homeButton.gameObject.SetActive(!inMenu);

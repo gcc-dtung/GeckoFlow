@@ -681,28 +681,6 @@ namespace SnackyGo.Features.Gameplay
         }
 
         /// <summary>
-        /// Dùng booster Búa đánh vào ô <paramref name="cell"/>: duyệt các cơ chế theo thứ tự,
-        /// cơ chế đầu tiên phá thành công sẽ dừng và trả về <c>true</c>. Không tăng <see cref="Turns"/>.
-        /// </summary>
-        public bool TryHammer(Cell cell)
-        {
-            if (!InBounds(cell))
-            {
-                return false;
-            }
-
-            for (int i = 0; i < _mechanics.Count; i++)
-            {
-                if (_mechanics[i].TryHammer(this, cell))
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
-        /// <summary>
         /// Tạo bản sao sâu độc lập của toàn bộ bảng (tường, lưới chiếm chỗ, tắc kè, lỗ và các cơ chế).
         /// Tham chiếu delegate <see cref="HasTraySpace"/> được giữ nguyên; các sự kiện C# không được sao chép.
         /// </summary>

@@ -102,25 +102,6 @@ namespace SnackyGo.Features.Gameplay
         }
 
         /// <inheritdoc />
-        public override bool TryHammer(BoardModel board, Cell cell)
-        {
-            if (board == null)
-            {
-                return false;
-            }
-
-            int geckoId = board.GeckoIdAt(cell);
-            if (geckoId < 0 || GetCount(geckoId) <= 0)
-            {
-                return false;
-            }
-
-            _counts.Remove(geckoId);
-            CountChanged?.Invoke(geckoId, 0);
-            return true;
-        }
-
-        /// <inheritdoc />
         public override IBoardMechanic Clone()
         {
             Dictionary<int, int> copy = new Dictionary<int, int>(_counts.Count);

@@ -19,8 +19,8 @@ namespace SnackyGo.Features.Gameplay
         public const int DefaultCoinCost = 100;
         public const string AdsPlacement = "tray_slot";
         private const string SlotBonusLabel = "+1";
-        private const string TrayFullTitle = "TRAY FULL!";
-        private const string TrayFullMessage = "Unlock 1 more slot?";
+        private const string TrayFullTitle = "Tray Full!";
+        private const string TrayFullMessage = "Unlock 1 slot?";
 
         [SerializeField] private Button adsButton;
         [SerializeField] private Button coinButton;
