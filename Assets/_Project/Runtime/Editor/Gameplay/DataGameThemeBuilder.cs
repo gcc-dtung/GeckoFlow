@@ -125,7 +125,8 @@ namespace SnackyGo.Features.Gameplay
         {
             var root=hud.transform;
             var safe=root.GetComponent<SafeAreaZone>();
-            var safeSo=new SerializedObject(safe);safeSo.FindProperty("bottom").boolValue=true;safeSo.ApplyModifiedPropertiesWithoutUndo();
+            // Cụm booster sát đáy màn hình, không chừa thanh home.
+            var safeSo=new SerializedObject(safe);safeSo.FindProperty("bottom").boolValue=false;safeSo.ApplyModifiedPropertiesWithoutUndo();
             var top=root.Find("TopBar") as RectTransform;
             var pill=top.Find("LevelPill") as RectTransform;
             var progress=top.Find("ProgressBar") as RectTransform;

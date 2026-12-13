@@ -317,7 +317,7 @@ namespace SnackyGo.Features.Gameplay
         private void RestoreDragIfPlaying()
         {
             GameplayController controller = _bar != null ? _bar.Controller : null;
-            if (controller != null && controller.IsPlaying && controller.Drag != null && !_bar.IsSelecting)
+            if (controller != null && controller.IsPlaying && !controller.IsPhaseTransition && controller.Drag != null && !_bar.IsSelecting)
             {
                 controller.Drag.Enabled = true;
             }

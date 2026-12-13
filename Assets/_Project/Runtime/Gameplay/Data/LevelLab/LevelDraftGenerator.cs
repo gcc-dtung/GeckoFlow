@@ -1477,19 +1477,42 @@ namespace SnackyGo.Features.Gameplay
             }
 
             TrayModel tray = new TrayModel(level.traySlots);
-            board.HasTraySpace = () => tray.HasSpace;
             bool pushFailed = false;
-            board.GeckoExited += info =>
+            int phase = 0;
+
+            void AttachBoard(BoardModel b)
             {
-                if (!tray.TryPush(info.Color, info.Value, info.GeckoId, out _))
+                b.HasTraySpace = () => tray.HasSpace;
+                b.GeckoExited += info =>
                 {
-                    pushFailed = true;
-                }
-            };
+                    if (!tray.TryPush(info.Color, info.Value, info.GeckoId, out _))
+                    {
+                        pushFailed = true;
+                    }
+                };
+            }
+
+            AttachBoard(board);
 
             List<ExitMove> exits = new List<ExitMove>();
             for (int step = 0; step < order.Count; step++)
             {
+                // Bảng hết tắc kè mà còn phase sau: dựng bảng phase kế.
+                if (board.AllGeckosGone && phase + 1 < level.PhaseCount)
+                {
+                    try
+                    {
+                        board = LevelBuilder.BuildBoard(level.ForPhase(++phase), pictureData);
+                    }
+                    catch (Exception ex)
+                    {
+                        error = ex.Message;
+                        return false;
+                    }
+
+                    AttachBoard(board);
+                }
+
                 TrayResolver.ResolveInstant(picture, tray);
                 if (!tray.HasSpace)
                 {

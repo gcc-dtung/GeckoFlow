@@ -128,6 +128,17 @@ namespace SnackyGo.Features.Gameplay.Tests
             Assert.AreEqual(expected, GameplayHUD.FormatLevelLabel(levelIndex));
         }
 
+        [Test]
+        public void GameplayHUD_PhaseDotColor_TruocXongDungHienTaiSauChuaToi()
+        {
+            Color done = Color.white;
+            Color current = Color.yellow;
+            Color pending = Color.gray;
+            Assert.AreEqual(done, GameplayHUD.PhaseDotColor(0, 1, done, current, pending));
+            Assert.AreEqual(current, GameplayHUD.PhaseDotColor(1, 1, done, current, pending));
+            Assert.AreEqual(pending, GameplayHUD.PhaseDotColor(2, 1, done, current, pending));
+        }
+
         [TestCase(-0.5f, 0)]
         [TestCase(0f, 0)]
         [TestCase(0.454f, 45)]

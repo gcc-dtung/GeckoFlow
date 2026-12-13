@@ -334,6 +334,36 @@ namespace SnackyGo.Features.Gameplay.Tests
             Assert.LessOrEqual(overlapColumns, 3, $"Hai con ăn lẫn vào nhau: [{string.Join(",", a)}] / [{string.Join(",", b)}]");
         }
 
+        [Test]
+        public void RaKhoiLo_NhayLenOCuaTungBuoc_ChuaAnTruocKhiLenToiCua()
+        {
+            var tray = new TrayModel();
+            Assert.IsTrue(tray.TryPush(0, 5, 10, out int slot));
+            var config = new WormConfig { Speed = 8f };
+            var pic = BuildPicture("BBBBB", "AAAAA");
+            var sim = new WormSim(pic, tray, config);
+            var worm = sim.Worms[slot];
+            int door = WormSim.DoorRow(2);
+            int pixels = pic.PixelsLeft;
+            Assert.IsTrue(StepUntil(sim, 5f, () => worm.State == WormState.Seek));
+            Assert.AreEqual(door + WormSim.HopSteps + 1, worm.Body[0].R, "Xuất phát trong lòng lỗ");
+            int expectedRow = worm.Body[0].R;
+            int ticks = 0;
+            while (worm.Body[0].R > door && ++ticks < 600)
+            {
+                sim.Tick(FixedDt);
+                Assert.AreEqual(pixels, pic.PixelsLeft, "Đang nhảy lên thì chưa ăn");
+                Assert.AreEqual(1, worm.Body.Count);
+                if (worm.Body[0].R != expectedRow)
+                {
+                    expectedRow--;
+                    Assert.AreEqual(expectedRow, worm.Body[0].R, "Nhảy lên đều 1 ô mỗi bước");
+                }
+            }
+
+            Assert.AreEqual(door, worm.Body[0].R);
+        }
+
         [TestCase(1)]
         [TestCase(6)]
         public void ReturnKeepsEachJointUntilItsDiveFinishes(int capacity)
@@ -354,19 +384,31 @@ namespace SnackyGo.Features.Gameplay.Tests
             } while (worm.State == WormState.Back && previous.Count > 0 && ++ticks < 600);
             Assert.AreEqual(WormState.In, worm.State);
             Assert.AreEqual(capacity, previous.Count);
-            CollectionAssert.AreEqual(previous, worm.PrevBody);
-            for (int count = capacity; count > 0; count--)
+            // Đầu ở ô cửa: cả thân nhảy xuống theo từng bước qua HopSteps ô ảo tới lòng lỗ, đốt dẫn chìm hẳn mới bỏ.
+            int holeRow = WormSim.DoorRow(2) + WormSim.HopSteps + 1;
+            int steps = 0;
+            bool first = true; // previous = thân trước tick đổi sang In; tick đó đã đi bước nhảy đầu.
+            while ((first || worm.Body.Count > 0) && ++ticks < 2000)
             {
-                Assert.AreEqual(count, worm.Body.Count);
-                Assert.AreEqual(new Cell(worm.PrevBody[0].R + 1, worm.PrevBody[0].C), worm.Body[0]);
-                for (int i = 1; i < count; i++)
-                    Assert.AreEqual(worm.PrevBody[i - 1], worm.Body[i]);
+                if (!first)
+                    sim.Tick(FixedDt);
+                first = false;
+                if (worm.Body.Count == previous.Count && worm.Body.Count > 0 && worm.Body[0] == previous[0])
+                    continue;
+                steps++;
+                bool removed = worm.Body.Count == previous.Count - 1;
+                Assert.IsTrue(removed || worm.Body.Count == previous.Count, "Mỗi bước bỏ tối đa 1 đốt");
+                if (removed)
+                    Assert.AreEqual(holeRow, previous[0].R, "Chỉ bỏ đốt dẫn khi nó đã ở lòng lỗ");
+                else
+                    Assert.AreEqual(new Cell(previous[0].R + 1, previous[0].C), worm.Body[0]);
+                foreach (Cell cell in worm.Body)
+                    Assert.LessOrEqual(cell.R, holeRow);
                 previous.Clear();
-                for (int i = 1; i < count; i++)
-                    previous.Add(worm.Body[i]);
-                Assert.IsTrue(StepUntil(sim, 1f, () => worm.Body.Count != count));
-                CollectionAssert.AreEqual(previous, worm.PrevBody);
+                previous.AddRange(worm.Body);
             }
+
+            Assert.AreEqual(capacity + WormSim.HopSteps + 1, steps, "Mỗi đốt đi đều 1 ô / bước qua đoạn nhảy");
             Assert.AreEqual(WormState.Home, worm.State);
             Assert.IsTrue(tray.IsEmpty);
         }

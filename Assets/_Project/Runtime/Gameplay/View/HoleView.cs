@@ -48,6 +48,16 @@ namespace SnackyGo.Features.Gameplay
         private const float RejectShakeStrength = 0.09f;
         private const float RejectShakeDuration = 0.25f;
 
+        // Đĩa lỗ phụ (màu kế tiếp trong hàng đợi) nằm bên dưới lỗ chính, tính theo đơn vị ô (hố đã scale theo ô).
+        // Kiểu "vành ngoài" (T-118c): bản sao vòng lỗ to hơn, nằm thấp hơn ngay sau vòng chính -> lộ 1 vành màu kế tiếp bao quanh.
+        private const float QueueScale = 1.16f; // vành mỏng (người dùng chốt 1,16; 1,26 quá to, sát rắn bên cạnh)
+        private static readonly Vector3 QueueOffset = new Vector3(0f, -0.02f, 0f); // thấp hơn vòng chính để vòng chính che phần trong
+        private const float QueueHeight = 0.6f; // chỉ nới ngang: giữ vành thấp, không nổi đè lên vòng chính
+        private static Vector3 QueueScaleVec => new Vector3(QueueScale, QueueHeight, QueueScale);
+        private static readonly Vector3 QueuePromoteOffset = new Vector3(0f, 0.03f, 0f); // chồng lên lỗ chính, hơi cao hơn
+        private const float QueuePromoteDuration = 0.25f;
+        private const float QueuePopDuration = 0.3f;
+
         // Gợi ý khi đang cầm tắc kè: lỗ cùng màu phóng to nhẹ và hiện viền mảnh cùng màu sát mép, nở nhẹ theo nhịp.
         private const float HintRingOuter = 0.51f;
         private const float HintRingInner = 0.44f; // vòng lỗ (ArtMeshBaker) ngoài 0.46: viền chồng nhẹ mép để không hở
@@ -76,6 +86,14 @@ namespace SnackyGo.Features.Gameplay
         private Sequence _suctionSequence;
         private Sequence _shockwaveSequence;
         private Tween _rejectTween;
+        private Transform _queueRoot;
+        private Renderer _queueRing;
+        private Renderer _queueCore;
+        private Tween _queueTween;
+        private bool _queueShown;
+        private bool _queueTargetShow;
+        private Color _queueTargetColor;
+        private int _queueCount;
         private bool _hint;
         private Tween _hintTween;
         private Tween _hintScaleTween;
@@ -110,6 +128,7 @@ namespace SnackyGo.Features.Gameplay
             StopSuctionVfx();
             StopShockwaveVfx();
             ClearBurst();
+            HideQueueDisc();
             CaptureScales();
             RestoreScales();
             _isUsed = false;
@@ -140,6 +159,7 @@ namespace SnackyGo.Features.Gameplay
             {
                 KillRejectTween();
                 ClearBurst();
+                HideQueueDisc();
             }
 
             CaptureScales();
@@ -267,6 +287,135 @@ namespace SnackyGo.Features.Gameplay
                 });
 
             _rejectTween = tween;
+        }
+
+        /// <summary>
+        /// Hiện / cập nhật đĩa lỗ phụ màu <paramref name="color"/> (màu kế tiếp trong hàng đợi) bao quanh vòng lỗ chính.
+        /// <paramref name="queueCount"/> giảm so với lần trước nghĩa là lỗ vừa nhận xong: đĩa phụ trượt lên thế chỗ lỗ chính,
+        /// rồi vành mới nở ra (hoặc biến mất nếu hết hàng đợi).
+        /// </summary>
+        public void SetQueuePreview(bool show, Color color, int queueCount)
+        {
+            if (show == _queueTargetShow && (!show || color == _queueTargetColor) && queueCount == _queueCount)
+            {
+                return;
+            }
+
+            bool advance = _queueShown && queueCount < _queueCount && gameObject.activeInHierarchy;
+            _queueTargetShow = show;
+            _queueTargetColor = color;
+            _queueCount = queueCount;
+            KillQueueTween();
+
+            if (advance)
+            {
+                PlayQueuePromote();
+            }
+            else if (show)
+            {
+                ShowQueueDisc(color);
+            }
+            else
+            {
+                HideQueueDisc();
+            }
+        }
+
+        private void ShowQueueDisc(Color color)
+        {
+            EnsureQueueDisc();
+            ApplyQueueColor(color);
+            _queueRoot.localPosition = QueueOffset;
+            _queueRoot.localScale = QueueScaleVec;
+            _queueRoot.gameObject.SetActive(true);
+            _queueShown = true;
+        }
+
+        private void HideQueueDisc()
+        {
+            KillQueueTween();
+            _queueShown = false;
+            _queueTargetShow = false;
+            _queueCount = 0;
+            if (_queueRoot != null)
+            {
+                _queueRoot.gameObject.SetActive(false);
+            }
+        }
+
+        private void PlayQueuePromote()
+        {
+            Sequence seq = DOTween.Sequence().SetLink(gameObject);
+            seq.Join(_queueRoot.DOLocalMove(QueuePromoteOffset, QueuePromoteDuration).SetEase(Ease.OutQuad));
+            seq.Join(_queueRoot.DOScale(Vector3.one, QueuePromoteDuration).SetEase(Ease.OutQuad));
+            seq.OnComplete(() =>
+            {
+                _queueTween = null;
+                if (!_queueTargetShow)
+                {
+                    HideQueueDisc();
+                    return;
+                }
+
+                ShowQueueDisc(_queueTargetColor);
+                _queueRoot.localScale = Vector3.one; // nở từ sau vòng chính ra thành vành
+                _queueTween = _queueRoot.DOScale(QueueScaleVec, QueuePopDuration)
+                    .SetEase(Ease.OutBack)
+                    .SetLink(gameObject);
+            });
+            _queueTween = seq;
+        }
+
+        private void KillQueueTween()
+        {
+            if (_queueTween != null)
+            {
+                Tween t = _queueTween;
+                _queueTween = null;
+                t.Kill();
+            }
+        }
+
+        // Dựng đĩa phụ 1 lần từ chính ring / core của lỗ (Instantiate component trả về bản sao, không GetComponent).
+        private void EnsureQueueDisc()
+        {
+            if (_queueRoot != null || ring == null)
+            {
+                return;
+            }
+
+            _queueRoot = new GameObject("QueueDisc").transform;
+            _queueRoot.SetParent(transform, false);
+            _queueRing = Instantiate(ring, _queueRoot);
+            _queueCore = null; // vành ngoài chỉ cần vòng, lòng tối nằm dưới vòng chính
+        }
+
+        private void ApplyQueueColor(Color color)
+        {
+            if (_propertyBlock == null)
+            {
+                _propertyBlock = new MaterialPropertyBlock();
+            }
+
+            _queueRing.GetPropertyBlock(_propertyBlock);
+            _propertyBlock.SetColor(BaseColorId, color);
+            _propertyBlock.SetFloat(RingBandsId, RingBandsStrength);
+            _propertyBlock.SetFloat(RingSpinSpeedId, RingIdleSpinSpeed);
+            _propertyBlock.SetColor(SpecColorId, RingSpecColor);
+            _propertyBlock.SetFloat(GlossId, RingGloss);
+            _propertyBlock.SetColor(RimColorId, RingRimColor);
+            _queueRing.SetPropertyBlock(_propertyBlock);
+
+            if (_queueCore != null)
+            {
+                _queueCore.GetPropertyBlock(_propertyBlock);
+                _propertyBlock.SetColor(BaseColorId, coreColor);
+                _propertyBlock.SetFloat(RingBandsId, 0f);
+                _propertyBlock.SetFloat(RingSpinSpeedId, 0f);
+                _propertyBlock.SetColor(SpecColorId, Color.clear);
+                _propertyBlock.SetColor(RimColorId, Color.clear);
+                _queueCore.SetPropertyBlock(_propertyBlock);
+            }
         }
 
         /// <summary>Tắc kè bắt đầu chui vào: lòng lỗ nở to, vòng nhún nhịp hút và vòng sóng co xoáy vào tâm.</summary>
@@ -441,6 +590,7 @@ namespace SnackyGo.Features.Gameplay
             _isReceiving = false;
             KillSequence();
             KillRejectTween();
+            KillQueueTween();
             StopSuctionVfx();
             StopShockwaveVfx();
         }
@@ -450,6 +600,7 @@ namespace SnackyGo.Features.Gameplay
             KillHintTween();
             KillSequence();
             KillRejectTween();
+            KillQueueTween();
             StopSuctionVfx();
             StopShockwaveVfx();
             if (_hintRingMesh != null)

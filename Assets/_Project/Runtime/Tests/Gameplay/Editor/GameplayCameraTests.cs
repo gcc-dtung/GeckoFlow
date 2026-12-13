@@ -54,7 +54,7 @@ namespace SnackyGo.Features.Gameplay.Tests
             var board = boardGo.AddComponent<BoardView>();
             Rect rect = layout.Current.Board;
             Vector3 pivot = new Vector3(rect.center.x, 0f, rect.center.y);
-            Quaternion tilt = Quaternion.Euler(-(90f - layout.CameraPitch), 0f, 0f);
+            Quaternion tilt = Quaternion.Euler(-layout.BoardLean, 0f, 0f);
             boardGo.transform.SetPositionAndRotation(pivot - (tilt * pivot), tilt);
 
             var drag = root.AddComponent<DragController>();

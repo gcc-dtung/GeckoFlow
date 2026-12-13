@@ -14,13 +14,14 @@ namespace SnackyGo.Features.Gameplay
     {
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         private static readonly int ColorId = Shader.PropertyToID("_Color");
-        private static readonly Quaternion CameraFacingRotation = Quaternion.Euler(90f, 0f, 0f);
+        // Số quay về camera nghiêng (T-105; trước cố định 90° nhìn thẳng xuống). Huy hiệu đặt rotation = identity nên local = thế giới.
+        private static Quaternion CameraFacingRotation => GeckoSkin.CameraFacingRotation;
         private static readonly Color BadgeBgColor = new Color(0.14f, 0.17f, 0.24f, 1f);
         private static MaterialPropertyBlock _sharedPropBlock;
 
         /// <summary>Tỉ lệ rig theo kích thước ô để vòng xích cổ ôm gọn đầu tắc kè (rộng 0,90 ô) không xuyên da.</summary>
-        private const float RigScaleFactor = 1.08f;
-        private const float NeckBackOffset = 0.2f;
+        private const float RigScaleFactor = 0.8f; // T-105: vòng xích ôm sát thân hơn (trước 1,08), thân ổ còn ~0,6 ô
+        private const float NeckBackOffset = 0f; // ổ giữa thân (T-105), không lùi
 
         // Số nằm ngay trên mặt ổ khóa, nâng cao hơn ổ + xích cổ để không bị che (nhìn từ camera trên xuống).
         private const float BadgeOffsetX = 0f;

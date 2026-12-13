@@ -19,6 +19,8 @@ namespace SnackyGo.Features.Gameplay
         // Camera ortho nhìn thẳng xuống nên nâng độ cao không làm lệch vị trí trên màn hình.
         private const float SkinLiftAboveTray = 0.15f;
         private const float HoleDepthInCells = 1.25f;
+        /// <summary>Tâm thân cao hơn đáy tranh bao nhiêu lần cỡ rắn: bụng chạm đáy, bò trong rãnh giữa các khối.</summary>
+        private const float WormBellyRatio = 0.5f;
         // Rắn trên tranh to hơn khối pixel một chút (khối cao 0,95 ô che bớt thân).
         private const float MinPictureGeckoScale = 1.5f;
         private const float MaxPictureGeckoScale = 1.8f;
@@ -46,6 +48,14 @@ namespace SnackyGo.Features.Gameplay
         [SerializeField] private float headScaleFactor = 1f;
         /// <summary>Miệng rắn cách khớp đầu bao nhiêu ô theo hướng bò (đích hút khối pixel khi ăn).</summary>
         private const float MouthAheadCells = 0.35f;
+        /// <summary>Đỉnh cú nhảy nâng lên theo độ dài quãng nhảy.</summary>
+        private const float DoorArcLiftRatio = 0.6f;
+        /// <summary>
+        /// Đỉnh lệch ngang ra phía ngoài tranh: camera trực giao, ô cửa và lỗ cùng cột màn hình
+        /// nên chỉ nâng cao thì cung trùng đường thẳng.
+        /// </summary>
+        private const float DoorArcSideRatio = 0.2f;
+        private const int DoorArcSamples = 20;
 
         [Header("Thân ngắn")]
         [Tooltip("Số khớp tối thiểu hiển thị (đầu + đốt). Thân thật ngắn hơn (vừa chui ra lỗ khay) thì nối thêm đốt ảo theo vết đuôi để luôn thấy đủ 4 chân. Chỉ là hình ảnh.")]
@@ -69,6 +79,8 @@ namespace SnackyGo.Features.Gameplay
         private TrayView _trayView;
         private Color[] _palette;
         private int _maxVisibleSegments;
+        private readonly Vector3[] _arcPoints = new Vector3[DoorArcSamples + 1];
+        private readonly float[] _arcLengths = new float[DoorArcSamples + 1];
 
         private WormVisualPool[] _pools;
         private readonly List<PixelRunner> _runnerPool = new List<PixelRunner>(64);
@@ -114,7 +126,6 @@ namespace SnackyGo.Features.Gameplay
             public float BoundCellSize;
             public int BoundSegmentCapacity;
             public bool IsHeadActive;
-            public bool IsLeavingHole;
             public int ActiveSegmentCount;
             public int LastColorIndex;
             public WormTrail Trail;
@@ -227,6 +238,9 @@ namespace SnackyGo.Features.Gameplay
             float headDiameter = visualSize * headScaleFactor;
             Vector3 segScale = new Vector3(segDiameter, segDiameter, segDiameter);
             Vector3 headScale = new Vector3(headDiameter, headDiameter, headDiameter);
+            // Hạ rắn từ trên mặt khối xuống rãnh: bụng chạm đáy tranh (khối hai bên che bớt hông).
+            float sinkToFloor = Mathf.Max(0f,
+                (_picture.SurfaceY + WormBaseHeight - PictureGeometry.PixelHeight) - (_picture.FloorY + (WormBellyRatio * visualSize)));
 
             for (int w = 0; w < count; w++)
             {
@@ -262,24 +276,20 @@ namespace SnackyGo.Features.Gameplay
 
                 int drawCount = bodyCount < _maxVisibleSegments ? bodyCount : _maxVisibleSegments;
                 float y = _picture.SurfaceY + (WormBaseHeight - PictureGeometry.PixelHeight)
-                    + (WormSlotHeightStep * slotIndex);
+                    + (WormSlotHeightStep * slotIndex) - sinkToFloor;
                 // Camera nghiêng: rắn cao hơn mặt khối thì hiện lệch lên màn hình; dời về phía camera cho khớp khe đang ăn.
                 Vector3 tiltShift = Vector3.back * ((y - _picture.SurfaceY) * _picture.TiltCot);
                 float t = Mathf.Clamp01(worm.StepProgress);
                 IReadOnlyList<Cell> prevBody = worm.PrevBody;
                 PictureGeometry.FitResult fit = _picture.CurrentFit;
                 Cell door = new Cell(WormSim.DoorRow(fit.Height), WormSim.DoorColumn(slotIndex, fit.Width));
-                pool.Trail.Observe(body, door);
+                // Ô ảo dưới ô cửa = đoạn nhảy xuống lỗ khay (WormSim.HopSteps); cửa.R + HopSteps + 1 là lòng lỗ.
+                Cell inHole = new Cell(door.R + WormSim.HopSteps + 1, door.C);
+                pool.Trail.Observe(body, inHole);
                 Vector3 mouth = Vector3.zero;
                 bool hasHole = _trayView != null && _trayView.TryGetHoleWorldPosition(slotIndex, out mouth);
                 bool returning = worm.State == WormState.Back || worm.State == WormState.In;
-                if (!pool.IsHeadActive && !returning)
-                {
-                    pool.IsLeavingHole = body[0] == door;
-                }
-
-                bool useMouth = hasHole && (returning || pool.IsLeavingHole);
-                bool hasJointAtDoor = false;
+                bool useMouth = hasHole;
                 // Ở bước In đầu tiên, vị trí trước vẫn là đầu thật tại cửa.
                 // Sau bước đó phần tử 0 là một đốt thân đang trượt qua cửa.
                 bool headVisible = worm.State != WormState.In || worm.HeadEnteringHole;
@@ -290,6 +300,13 @@ namespace SnackyGo.Features.Gameplay
                 Vector3 belowLip = new Vector3(mouth.x, Mathf.Min(y, mouth.y), mouth.z)
                     + (GeckoSkin.CameraFacingRotation * Vector3.forward * (visualSize * HoleDepthInCells));
 
+                // Cung nhảy ô cửa (mép tranh ngay trên lỗ) ↔ miệng lỗ; khớp ở ô ảo k bước dưới cửa nằm ở k / HopSteps cung.
+                Vector3 lipPoint = new Vector3(mouth.x, y, mouth.z);
+                if (hasHole)
+                {
+                    BuildDoorArc(CellWorld(door), lipPoint, door);
+                }
+
                 if (drawHeadJoint)
                 {
                     Cell currHead = body[0];
@@ -298,27 +315,27 @@ namespace SnackyGo.Features.Gameplay
                     Vector3 currWorld = (_picture.CellToWorld(currHead.R, currHead.C) + tiltShift);
                     Vector3 headPos = JointPosition(prevHead, currHead, prevWorld, currWorld);
                     Vector3 moveDir = ResolveHeadDirection(worm, prevWorld, currWorld, body);
-                    if (useMouth && (prevHead == door || currHead == door))
-                    {
-                        Vector3 from = prevHead == door ? mouth : prevWorld;
-                        Vector3 to = currHead == door ? mouth : currWorld;
-                        Vector3 direction = Vector3.ProjectOnPlane(to - from, Vector3.up);
-                        if (direction.sqrMagnitude > DirectionEpsilonSqr)
-                        {
-                            moveDir = direction.normalized;
-                        }
-                    }
 
                     if (worm.TurnSides.Count > 0 && worm.TurnSides[0] != default)
                     {
                         Cell side = worm.TurnSides[0];
-                        Vector3 from = prevHead == door && useMouth ? mouth : prevWorld;
-                        Vector3 to = currHead == door && useMouth ? mouth : currWorld;
+                        Vector3 from = prevWorld;
+                        Vector3 to = currWorld;
                         from.y = to.y = y;
                         headPos = CornerPosition(from, to, side, fit.PixelSize, fit.RowPitch, t);
                         Vector3 before = CornerPosition(from, to, side, fit.PixelSize, fit.RowPitch, Mathf.Max(0f, t - 0.01f));
                         Vector3 after = CornerPosition(from, to, side, fit.PixelSize, fit.RowPitch, Mathf.Min(1f, t + 0.01f));
                         moveDir = (after - before).normalized;
+                    }
+
+                    if (!submergedAnchor && TryHopJoint(prevHead, currHead, out Vector3 arcHead, out Vector3 arcHeadDir))
+                    {
+                        headPos = arcHead;
+                        Vector3 flatDir = Vector3.ProjectOnPlane(arcHeadDir, Vector3.up);
+                        if (flatDir.sqrMagnitude > DirectionEpsilonSqr)
+                        {
+                            moveDir = flatDir.normalized;
+                        }
                     }
 
                     bool headActivatedNow = !pool.IsHeadActive;
@@ -364,10 +381,15 @@ namespace SnackyGo.Features.Gameplay
                     Vector3 segPos = JointPosition(prevCell, currCell, prevPos, currPos);
                     if (bodyIndex < worm.TurnSides.Count && worm.TurnSides[bodyIndex] != default)
                     {
-                        Vector3 from = prevCell == door && useMouth ? mouth : prevPos;
-                        Vector3 to = currCell == door && useMouth ? mouth : currPos;
+                        Vector3 from = prevPos;
+                        Vector3 to = currPos;
                         from.y = to.y = y;
                         segPos = CornerPosition(from, to, worm.TurnSides[bodyIndex], fit.PixelSize, fit.RowPitch, t);
+                    }
+
+                    if (TryHopJoint(prevCell, currCell, out Vector3 arcSeg, out _))
+                    {
+                        segPos = arcSeg;
                     }
 
                     bool segActivatedNow = s >= pool.ActiveSegmentCount;
@@ -403,20 +425,15 @@ namespace SnackyGo.Features.Gameplay
                     int s = neededSegments + v;
                     Cell prevCell = pool.Trail.Prev(v);
                     Cell currCell = pool.Trail.Curr(v);
-                    if ((!useMouth || prevCell != door || currCell != door)
+                    // Đốt ảo còn trong đoạn nhảy / lòng lỗ được chồng lên thân (đang trồi dần ra).
+                    if ((prevCell.R <= door.R || currCell.R <= door.R)
                         && OverlapsBody(prevCell, currCell, prevBody, body))
                     {
                         virtualCount = v;
                         break;
                     }
 
-                    Vector3 segPos;
-                    if (useMouth && prevCell == door && currCell == door)
-                    {
-                        // Đốt ảo chưa ra khỏi lỗ: nằm trong lòng lỗ (thân chìm vào lỗ); GeckoSkin đặt chân theo phần đã lên mặt.
-                        segPos = belowLip;
-                    }
-                    else
+                    if (!TryHopJoint(prevCell, currCell, out Vector3 segPos, out _))
                     {
                         Vector3 prevPos = (_picture.CellToWorld(prevCell.R, prevCell.C) + tiltShift);
                         Vector3 currPos = (_picture.CellToWorld(currCell.R, currCell.C) + tiltShift);
@@ -468,7 +485,8 @@ namespace SnackyGo.Features.Gameplay
                     float skinY = _picture.SurfaceY
                         + SkinLiftAboveTray
                         + (SkinBaseClearanceRatio * pixelSize)
-                        + (WormSlotHeightStep * slotIndex);
+                        + (WormSlotHeightStep * slotIndex)
+                        - sinkToFloor;
                     pool.Skin.transform.position = new Vector3(0f, skinY, 0f);
                     pool.Skin.SetJointHeightReference(useMouth ? y : (float?)null);
 
@@ -491,30 +509,53 @@ namespace SnackyGo.Features.Gameplay
 
                 pool.ActiveSegmentCount = neededSegments;
                 pool.LastColorIndex = colorIndex;
-                pool.IsLeavingHole = !returning && pool.IsLeavingHole && hasJointAtDoor;
+
+                Vector3 CellWorld(Cell cell)
+                {
+                    Vector3 world = _picture.CellToWorld(cell.R, cell.C) + tiltShift;
+                    world.y = y;
+                    return world;
+                }
+
+                // Khớp đi giữa hai ô mà có ô ảo dưới cửa (đoạn nhảy / lòng lỗ): vị trí trên cung và hướng đi.
+                bool TryHopJoint(Cell previous, Cell current, out Vector3 position, out Vector3 direction)
+                {
+                    position = default;
+                    direction = default;
+                    if (!hasHole || (previous.R <= door.R && current.R <= door.R))
+                    {
+                        return false;
+                    }
+
+                    float kPrevious = Mathf.Max(0, previous.R - door.R);
+                    float kCurrent = Mathf.Max(0, current.R - door.R);
+                    float k = Mathf.Lerp(kPrevious, kCurrent, t);
+                    position = HopPoint(k);
+                    direction = HopPoint(k + (kCurrent >= kPrevious ? 0.05f : -0.05f)) - position;
+                    return true;
+                }
+
+                // k = số bước dưới ô cửa: 0 ô cửa, HopSteps miệng lỗ, HopSteps + 1 lòng lỗ.
+                Vector3 HopPoint(float k)
+                {
+                    if (k <= 0f)
+                    {
+                        return CellWorld(door);
+                    }
+
+                    if (k <= WormSim.HopSteps)
+                    {
+                        return SampleDoorArc(k / WormSim.HopSteps, out _);
+                    }
+
+                    return Vector3.Lerp(lipPoint, belowLip, Mathf.Clamp01(k - WormSim.HopSteps));
+                }
 
                 Vector3 JointPosition(Cell previous, Cell current, Vector3 from, Vector3 to)
                 {
                     from.y = y;
                     to.y = y;
-                    if (!useMouth || (previous != door && current != door))
-                    {
-                        return Vector3.LerpUnclamped(from, to, t);
-                    }
-
-                    hasJointAtDoor = true;
-                    Vector3 lip = new Vector3(mouth.x, y, mouth.z);
-                    if (worm.State == WormState.In && previous == door && current.R == door.R + 1)
-                    {
-                        return Vector3.Lerp(lip, belowLip, t);
-                    }
-
-                    if (!returning && previous == door && current == door)
-                    {
-                        return Vector3.Lerp(belowLip, lip, t);
-                    }
-
-                    return Vector3.Lerp(previous == door ? lip : from, current == door ? lip : to, t);
+                    return Vector3.LerpUnclamped(from, to, t);
                 }
             }
         }
@@ -731,6 +772,49 @@ namespace SnackyGo.Features.Gameplay
             }
         }
 
+        /// <summary>
+        /// Dựng vòng cung Bezier bậc 2 từ điểm cất cánh <paramref name="start"/> tới miệng lỗ <paramref name="lip"/>,
+        /// đỉnh nâng lên và lệch ra phía ngoài tranh; lập bảng độ dài để lấy mẫu đều theo quãng đường.
+        /// </summary>
+        private void BuildDoorArc(Vector3 start, Vector3 lip, Cell door)
+        {
+            float span = Vector3.ProjectOnPlane(lip - start, Vector3.up).magnitude;
+            int width = _picture.CurrentFit.Width;
+            float side = door.C < (width - 1) * 0.5f ? -1f : 1f;
+            Vector3 control = ((start + lip) * 0.5f)
+                + (Vector3.up * (span * DoorArcLiftRatio))
+                + (Vector3.right * (side * span * DoorArcSideRatio));
+
+            float total = 0f;
+            Vector3 previous = start;
+            for (int i = 0; i <= DoorArcSamples; i++)
+            {
+                float u = i / (float)DoorArcSamples;
+                float a = 1f - u;
+                Vector3 point = (a * a * start) + (2f * a * u * control) + (u * u * lip);
+                total += i == 0 ? 0f : Vector3.Distance(previous, point);
+                _arcPoints[i] = point;
+                _arcLengths[i] = total;
+                previous = point;
+            }
+        }
+
+        /// <summary>Lấy điểm trên vòng cung ở tỉ lệ quãng đường <paramref name="fraction"/> (0 = cất cánh, 1 = miệng lỗ).</summary>
+        private Vector3 SampleDoorArc(float fraction, out Vector3 tangent)
+        {
+            float target = Mathf.Clamp01(fraction) * _arcLengths[DoorArcSamples];
+            int i = 1;
+            while (i < DoorArcSamples && _arcLengths[i] < target)
+            {
+                i++;
+            }
+
+            float segment = _arcLengths[i] - _arcLengths[i - 1];
+            float k = segment > 1e-6f ? (target - _arcLengths[i - 1]) / segment : 0f;
+            tangent = _arcPoints[i] - _arcPoints[i - 1];
+            return Vector3.Lerp(_arcPoints[i - 1], _arcPoints[i], k);
+        }
+
         private static void HidePool(WormVisualPool pool)
         {
             if (pool.IsHeadActive && pool.Head != null)
@@ -745,7 +829,6 @@ namespace SnackyGo.Features.Gameplay
             }
 
             pool.ActiveSegmentCount = 0;
-            pool.IsLeavingHole = false;
             pool.Trail?.Reset();
 
             if (pool.Skin != null)

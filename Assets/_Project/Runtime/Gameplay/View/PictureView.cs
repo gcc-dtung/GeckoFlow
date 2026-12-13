@@ -198,9 +198,6 @@ namespace SnackyGo.Features.Gameplay
         private const int BackPlateCornerSegments = FrameCornerSegments;
         private const float BackPlateY = -0.05f;
 
-        private bool _lightTheme;
-        private bool _hasPlacedFrame;
-        private Rect _lastPictureRect;
         private Rect _themeFrameRect;
         private const float ShadowYOffset = 0.02f;
         private const float HighlightPulseDuration = 0.45f;
@@ -245,7 +242,7 @@ namespace SnackyGo.Features.Gameplay
         [SerializeField] private bool openBottomWall = true;
 
         [Header("Theme sáng")]
-        [Tooltip("Khung kem 9-slice thay cho tường / tấm nền tối khi bật theme sáng (GameplayTheme).")]
+        [Tooltip("Khung kem 9-slice quanh tranh (thay tường / tấm nền của theme tối cũ).")]
         [SerializeField] private SpriteRenderer lightFrame;
         [Tooltip("Lề khung quanh vùng tranh cố định của bố cục, đơn vị màn hình: x = trái / phải, y = trên, z = dưới.")]
         [SerializeField] private Vector3 lightFrameMargin = new Vector3(0.35f, 0.4f, 0.35f);
@@ -361,6 +358,9 @@ namespace SnackyGo.Features.Gameplay
                 return Mathf.Sin(rad) > 0.01f ? Mathf.Cos(rad) / Mathf.Sin(rad) : 0f;
             }
         }
+        /// <summary>Độ cao đáy tranh (chân khối pixel, sàn rãnh đã ăn / hành lang).</summary>
+        public float FloorY => PixelBottomY;
+
         public float SurfaceY => PixelBottomY + (pixelMesh != null
             ? _fit.PixelSize * (seamlessPixels ? 1f : 1f - GapFraction) * _templateHeight
             : PictureGeometry.PixelHeight);
@@ -1475,46 +1475,25 @@ namespace SnackyGo.Features.Gameplay
             _colorsDirty = false;
         }
 
-        /// <summary>Bật / tắt theme sáng: khung kem thay cho tường và tấm nền tối.</summary>
-        public void SetLightTheme(bool on)
-        {
-            _lightTheme = on;
-            if (_hasPlacedFrame)
-            {
-                // Dựng lại khung để theme tối bật lại đúng tường / tấm nền như cũ.
-                PlaceFrame(_lastPictureRect);
-            }
-            else
-            {
-                ApplyThemeVisuals();
-            }
-        }
-
         private void PlaceFrame(Rect pictureRect)
         {
-            _lastPictureRect = pictureRect;
-            _hasPlacedFrame = true;
             PlaceFrameCore(pictureRect);
             ApplyThemeVisuals();
         }
 
-        // Theme sáng: tắt tường + tấm nền, đặt khung kem phủ vùng _themeFrameRect (tọa độ XZ).
+        // Tắt tường + tấm nền (của theme tối cũ), đặt khung kem phủ vùng _themeFrameRect (tọa độ XZ).
         private void ApplyThemeVisuals()
         {
             Transform frameTransform = frame != null ? frame : frameMeshFilter != null ? frameMeshFilter.transform : null;
-            if (_lightTheme)
-            {
-                if (frameTransform != null) frameTransform.gameObject.SetActive(false);
-                HideWalls();
-                HideShadow();
-            }
-
+            if (frameTransform != null) frameTransform.gameObject.SetActive(false);
+            HideWalls();
+            HideShadow();
             if (backPlateMeshFilter != null)
             {
-                backPlateMeshFilter.gameObject.SetActive(!_lightTheme);
+                backPlateMeshFilter.gameObject.SetActive(false);
             }
 
-            bool show = _lightTheme && _themeFrameRect.width > 0f && _themeFrameRect.height > 0f;
+            bool show = _themeFrameRect.width > 0f && _themeFrameRect.height > 0f;
             if (lightFrame == null)
             {
                 return;

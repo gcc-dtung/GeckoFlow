@@ -32,8 +32,8 @@ namespace SnackyGo.Features.Gameplay
         /// <summary>Khoảng giữa đáy HUD và mép trên vùng tranh (px); đủ chỗ cho lề khung kem theme sáng không chạm HUD.</summary>
         public const float HudPictureGapPx = 24f;
 
-        /// <summary>Khoảng giữa đáy vùng tranh và mép trên dải khay: cùng TrayBoardGapPx cho hố khay cách đều khung tranh và khung bảng (T-088).</summary>
-        public const float TrayGapPx = 32f;
+        /// <summary>Khoảng giữa đáy vùng tranh và mép trên dải khay: hố khay không chạm khung tranh (T-113: 32 → 14 → 22).</summary>
+        public const float TrayGapPx = 22f;
 
         /// <summary>Chiều cao dải khay ngay dưới tranh.</summary>
         public const float TrayHeightPx = 62f;
@@ -41,11 +41,11 @@ namespace SnackyGo.Features.Gameplay
         /// <summary>Bề rộng dải khay (thụt vào trong khung tranh).</summary>
         public const float TrayWidthPx = 492f;
 
-        /// <summary>Bề ngang vùng bảng (px thiết kế): cộng lề khung kem (BoardView.lightFramePadding) thì khung ≈ 88 % bề ngang màn hình như HoleOut (maxBoardWidthFraction).</summary>
-        public const float BoardWidthPx = 467f;
+        /// <summary>Bề ngang vùng bảng (px thiết kế): bảng là chỗ chơi chính nên khung kem gần sát 2 mép màn hình (T-113, trước 467 ≈ 84 %).</summary>
+        public const float BoardWidthPx = 520f;
 
         /// <summary>Khoảng giữa đáy khung tranh (gồm khay) và vùng bảng.</summary>
-        public const float TrayBoardGapPx = 8f;
+        public const float TrayBoardGapPx = 0f;
 
         /// <summary>Khoảng giữa đáy vùng bảng và dải booster.</summary>
         public const float BoardBoosterGapPx = 18f;
@@ -113,6 +113,7 @@ namespace SnackyGo.Features.Gameplay
         /// <param name="pictureHeight">Số hàng pixel tranh.</param>
         /// <param name="boardRows">Số hàng bảng (0 = chưa biết).</param>
         /// <param name="boardCols">Số cột bảng.</param>
+        /// <param name="boardViewSin">sin(góc nghiêng camera + góc dựng bảng): 1 = bảng vuông góc hướng nhìn.</param>
         public static LayoutResult Compute(
             float screenAspect,
             float safeTopFraction = 0f,
@@ -123,7 +124,8 @@ namespace SnackyGo.Features.Gameplay
             int boardCols = 0,
             float sinPitch = 1f,
             float pictureRowStretch = 1f,
-            float fixedPictureShare = 0f)
+            float fixedPictureShare = 0f,
+            float boardViewSin = 1f)
         {
             // Camera nghiêng: 1 đơn vị Z trên mặt bàn chỉ chiếm sinPitch trên màn hình. Mọi px dưới đây là px màn hình;
             // đổi sang Z thì chia sinPitch để các vùng phủ kín màn (không thừa dải trống dưới bảng).
@@ -173,22 +175,35 @@ namespace SnackyGo.Features.Gameplay
             float pictureTopPx = hudBottomPx + HudPictureGapPx;
             float boosterTopPx = usableHeightPx - (BoosterHeightPx * uiScale);
             float flexPx = boosterTopPx - BoardBoosterGapPx - TrayBoardGapPx - TrayHeightPx - TrayGapPx - pictureTopPx;
-            // Bảng được xoay phẳng theo camera (BoardView.ApplyTilt) nên 1 đơn vị bảng = 1 đơn vị màn hình (không nhân sinPitch).
+            // Bảng được dựng về phía camera (BoardView.ApplyTilt): 1 đơn vị sâu của bảng = boardViewSin đơn vị màn hình (xem MakeFlatRect).
             // Hàng tranh giãn Z (PictureGeometry RowPitch) nên 1 hàng chiếm sinPitch × giãn trên màn hình.
             float pictureScreenScale = pitchScale * Mathf.Max(0.01f, pictureRowStretch);
             float pictureHeightPx = ComputePictureHeightPx(flexPx, ContentWidthPx / pictureAspect * pictureScreenScale, boardRows, boardCols);
             float pictureWidthPx = Mathf.Min(ContentWidthPx, pictureHeightPx / pictureScreenScale * pictureAspect);
+            float trayExtraPx = 0f;
             if (fixedPictureShare > 0f)
             {
-                // Khung cố định mọi màn: rộng cố định, cao theo tỉ lệ màn hình (không vượt khung vuông); bảng lấy phần còn lại.
+                // Khung rộng cố định, cao theo tỉ lệ màn hình (không vượt khung vuông); bảng lấy phần còn lại.
                 pictureWidthPx = FixedPictureWidthPx;
-                pictureHeightPx = Mathf.Clamp(usableHeightPx * fixedPictureShare, MinPictureHeightPx, FixedPictureWidthPx * pictureScreenScale);
+                float pictureMaxPx = FixedPictureWidthPx * pictureScreenScale;
+                float shareHeightPx = usableHeightPx * fixedPictureShare;
+                float boardScreenPx = boardRows > 0 && boardCols > 0
+                    ? BoardHeightPx(boardRows, boardCols, BoardGeometry.MaxCellSize * PxPerUnit) * Mathf.Clamp(boardViewSin, 0.2f, 1f)
+                    : 0f;
+                // Như HoleOut (CameraFitter): bảng chạm giới hạn bề ngang thì tranh nhận phần chiều cao dư (tới khung vuông) (T-106);
+                // còn dư nữa thì 1/2 vào khoảng tranh → khay, 1/4 vào khay → bảng, 1/4 dưới đáy bảng (T-113, trước chia trên / dưới cả cụm).
+                float spareForPicture = boardScreenPx > 0f ? flexPx - boardScreenPx : 0f;
+                pictureHeightPx = Mathf.Clamp(Mathf.Max(shareHeightPx, spareForPicture), MinPictureHeightPx, pictureMaxPx);
+                if (boardScreenPx > 0f)
+                {
+                    trayExtraPx = Mathf.Max(0f, flexPx - pictureHeightPx - boardScreenPx) * 0.5f;
+                }
             }
 
             float pictureBottomPx = pictureTopPx + pictureHeightPx;
-            float trayTopPx = pictureBottomPx + TrayGapPx;
+            float trayTopPx = pictureBottomPx + TrayGapPx + trayExtraPx;
             float trayBottomPx = trayTopPx + TrayHeightPx;
-            float boardTopPx = trayBottomPx + TrayBoardGapPx;
+            float boardTopPx = trayBottomPx + TrayBoardGapPx + (trayExtraPx * 0.5f);
             float boardBottomPx = Mathf.Max(boardTopPx + 1f, boosterTopPx - BoardBoosterGapPx);
 
             LayoutResult result;
@@ -196,7 +211,8 @@ namespace SnackyGo.Features.Gameplay
             result.Hud = MakeRect(HudWidthPx, HudTopPx, hudBottomPx, usableTopZ, pitchScale);
             result.Picture = MakeRect(pictureWidthPx, pictureTopPx, pictureBottomPx, usableTopZ, pitchScale);
             result.Tray = MakeRect(TrayWidthPx, trayTopPx, trayBottomPx, usableTopZ, pitchScale);
-            result.Board = MakeFlatRect(MakeRect(BoardWidthPx, boardTopPx, boardBottomPx, usableTopZ, pitchScale), pitchScale);
+            // Bảng dựng chưa hết về camera (boardViewSin = sin góc giữa mặt bảng và hướng nhìn) thì chiều sâu bảng dài thêm để phủ đúng vùng màn hình.
+            result.Board = MakeFlatRect(MakeRect(BoardWidthPx, boardTopPx, boardBottomPx, usableTopZ, pitchScale), pitchScale / Mathf.Clamp(boardViewSin, 0.2f, 1f));
             result.Booster = MakeRect(BoosterWidthPx, boosterTopPx, usableHeightPx, usableTopZ, pitchScale);
             return result;
         }

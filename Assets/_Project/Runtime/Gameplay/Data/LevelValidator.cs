@@ -81,65 +81,76 @@ namespace SnackyGo.Features.Gameplay
                 }
             }
 
-            if (level.board.geckos != null)
+            // Bất biến màu tính tổng mọi phase của màn.
+            for (int p = 0; p < level.PhaseCount; p++)
             {
-                for (int i = 0; i < level.board.geckos.Count; i++)
+                BoardData pb = level.GetPhaseBoard(p);
+                if (pb == null)
                 {
-                    GeckoData gecko = level.board.geckos[i];
-                    if (gecko == null)
-                    {
-                        continue;
-                    }
+                    AddError(errors, $"Phase {p + 1} thiếu dữ liệu bảng.");
+                    return false;
+                }
 
-                    if (gecko.segs != null)
+                if (pb.geckos != null)
+                {
+                    for (int i = 0; i < pb.geckos.Count; i++)
                     {
-                        for (int j = 0; j < gecko.segs.Count; j++)
+                        GeckoData gecko = pb.geckos[i];
+                        if (gecko == null)
                         {
-                            SegmentData seg = gecko.segs[j];
-                            if (seg == null)
-                            {
-                                continue;
-                            }
-
-                            string key = seg.color ?? string.Empty;
-                            RegisterKey(orderedKeys, pictureCounts, geckoCounts, key);
-                            geckoCounts[key] += seg.value;
+                            continue;
                         }
-                    }
 
-                    // GDD 2.2: các lớp bên trong của tắc kè lồng nhau cũng tính vào bất biến màu.
-                    if (gecko.inner != null)
-                    {
-                        for (int j = 0; j < gecko.inner.Count; j++)
+                        if (gecko.segs != null)
                         {
-                            InnerLayerData layer = gecko.inner[j];
-                            if (layer == null)
+                            for (int j = 0; j < gecko.segs.Count; j++)
                             {
-                                continue;
-                            }
+                                SegmentData seg = gecko.segs[j];
+                                if (seg == null)
+                                {
+                                    continue;
+                                }
 
-                            string key = layer.color ?? string.Empty;
-                            RegisterKey(orderedKeys, pictureCounts, geckoCounts, key);
-                            geckoCounts[key] += layer.value;
+                                string key = seg.color ?? string.Empty;
+                                RegisterKey(orderedKeys, pictureCounts, geckoCounts, key);
+                                geckoCounts[key] += seg.value;
+                            }
+                        }
+
+                        // GDD 2.2: các lớp bên trong của tắc kè lồng nhau cũng tính vào bất biến màu.
+                        if (gecko.inner != null)
+                        {
+                            for (int j = 0; j < gecko.inner.Count; j++)
+                            {
+                                InnerLayerData layer = gecko.inner[j];
+                                if (layer == null)
+                                {
+                                    continue;
+                                }
+
+                                string key = layer.color ?? string.Empty;
+                                RegisterKey(orderedKeys, pictureCounts, geckoCounts, key);
+                                geckoCounts[key] += layer.value;
+                            }
                         }
                     }
                 }
-            }
 
-            // GDD 2.2 & 5.2: tắc kè sắp nhả từ spawner cũng tính vào bất biến màu.
-            if (level.board.objects != null)
-            {
-                for (int i = 0; i < level.board.objects.Count; i++)
+                // GDD 2.2 & 5.2: tắc kè sắp nhả từ spawner cũng tính vào bất biến màu.
+                if (pb.objects != null)
                 {
-                    ObjectData obj = level.board.objects[i];
-                    if (obj == null || obj.type != MechanicKeys.Spawner || obj.spec == null)
+                    for (int i = 0; i < pb.objects.Count; i++)
                     {
-                        continue;
-                    }
+                        ObjectData obj = pb.objects[i];
+                        if (obj == null || obj.type != MechanicKeys.Spawner || obj.spec == null)
+                        {
+                            continue;
+                        }
 
-                    string key = obj.spec.color ?? string.Empty;
-                    RegisterKey(orderedKeys, pictureCounts, geckoCounts, key);
-                    geckoCounts[key] += obj.spec.value;
+                        string key = obj.spec.color ?? string.Empty;
+                        RegisterKey(orderedKeys, pictureCounts, geckoCounts, key);
+                        geckoCounts[key] += obj.spec.value;
+                    }
                 }
             }
 
@@ -201,6 +212,44 @@ namespace SnackyGo.Features.Gameplay
                 return false;
             }
 
+            ok &= CheckBoard(level, picture, errors, true);
+
+            // Phase 2, 3: cùng cỡ bảng với phase 1; lỗi gắn tiền tố "Phase N: ".
+            for (int p = 1; p < level.PhaseCount; p++)
+            {
+                BoardData pb = level.GetPhaseBoard(p);
+                if (pb == null)
+                {
+                    AddError(errors, $"Phase {p + 1}: thiếu dữ liệu bảng.");
+                    ok = false;
+                    continue;
+                }
+
+                if (pb.rows != level.board.rows || pb.cols != level.board.cols)
+                {
+                    AddError(errors, $"Phase {p + 1} khác cỡ bảng phase 1.");
+                    ok = false;
+                }
+
+                List<string> phaseErrors = new List<string>();
+                if (!CheckBoard(level.ForPhase(p), picture, phaseErrors, false))
+                {
+                    ok = false;
+                }
+
+                for (int e = 0; e < phaseErrors.Count; e++)
+                {
+                    AddError(errors, $"Phase {p + 1}: {phaseErrors[e]}");
+                }
+            }
+
+            return ok;
+        }
+
+        /// <summary>Kiểm cấu trúc của bảng <c>level.board</c> (một phase); tutorial chỉ kiểm ở phase 1.</summary>
+        private static bool CheckBoard(LevelData level, PictureData picture, List<string> errors, bool checkTutorial)
+        {
+            bool ok = true;
             BoardData board = level.board;
             if (board.rows < MinBoardSize || board.rows > MaxBoardSize ||
                 board.cols < MinBoardSize || board.cols > LevelEditOps.MaxBoardCols)
@@ -661,7 +710,7 @@ namespace SnackyGo.Features.Gameplay
                 }
             }
 
-            if (level.tutorial != null)
+            if (checkTutorial && level.tutorial != null)
             {
                 int geckoCount = board.geckos != null ? board.geckos.Count : 0;
                 for (int i = 0; i < level.tutorial.Count; i++)

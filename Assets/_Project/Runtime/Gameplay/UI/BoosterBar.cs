@@ -554,7 +554,7 @@ namespace SnackyGo.Features.Gameplay
             _selectedSlotIndex = -1;
             _selectionStartFrame = -1;
 
-            if (_controller != null && _controller.IsPlaying && _controller.Drag != null)
+            if (_controller != null && _controller.IsPlaying && !_controller.IsPhaseTransition && _controller.Drag != null)
             {
                 _controller.Drag.Enabled = true;
             }

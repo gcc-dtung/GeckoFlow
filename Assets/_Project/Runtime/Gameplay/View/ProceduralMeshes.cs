@@ -1177,5 +1177,758 @@ namespace SnackyGo.Features.Gameplay
             tris.Add(flip ? c : b);
             tris.Add(flip ? b : c);
         }
+
+        /// <summary>
+        /// Tường 3D kiểu HoleOut: quét tiết diện (mặt trong đứng, vai bo tròn 2 bên, mặt ngoài đứng) dọc mọi đường biên giữa
+        /// ô chơi được và ô chặn / ngoài lưới. Góc lồi: mặt trong vuông, mặt ngoài bo bán kính = <paramref name="thickness"/>;
+        /// góc lõm bo <paramref name="concaveRadius"/>. Lưới <paramref name="cols"/> × <paramref name="rows"/> ô cỡ
+        /// <paramref name="cellSize"/>, tâm lưới ở gốc, hàng 0 ở +Z, đỉnh ô y = 0. <paramref name="blocked"/> theo [hàng, cột], null = không có ô chặn.
+        /// </summary>
+        // Port từ HoleOut BoardShapeMesh.BuildRimWall (bỏ phần cổng).
+        public static void FillRimWall(
+            Mesh target,
+            int cols,
+            int rows,
+            bool[,] blocked,
+            float cellSize,
+            float thickness,
+            float top,
+            float bottom,
+            float bevel,
+            float concaveRadius,
+            int bevelSteps = 4,
+            int arcSteps = 12)
+        {
+            if (target == null)
+            {
+                return;
+            }
+
+            // Tiết diện (x = dịch ra ngoài từ mép ô chơi được, y = độ cao) và pháp tuyến 2D.
+            var profile = new List<Vector2> { new Vector2(0f, bottom) };
+            var profileNormals = new List<Vector2> { Vector2.left };
+            float shoulder = top - bevel;
+            for (int i = 0; i <= bevelSteps; i++)
+            {
+                float a = i * Mathf.PI / (2 * bevelSteps);
+                profile.Add(new Vector2(bevel * (1f - Mathf.Cos(a)), shoulder + (bevel * Mathf.Sin(a))));
+                profileNormals.Add(new Vector2(-Mathf.Cos(a), Mathf.Sin(a)));
+            }
+
+            for (int i = 0; i <= bevelSteps; i++)
+            {
+                float a = i * Mathf.PI / (2 * bevelSteps);
+                profile.Add(new Vector2(thickness - (bevel * (1f - Mathf.Sin(a))), shoulder + (bevel * Mathf.Cos(a))));
+                profileNormals.Add(new Vector2(Mathf.Sin(a), Mathf.Cos(a)));
+            }
+
+            profile.Add(new Vector2(thickness, bottom));
+            profileNormals.Add(Vector2.right);
+            int stride = profile.Count;
+
+            var vertices = new List<Vector3>();
+            var normals = new List<Vector3>();
+            var triangles = new List<int>();
+            List<List<Vector2>> contours = ExtractWallContours(cols, rows, blocked, cellSize);
+            for (int ci = 0; ci < contours.Count; ci++)
+            {
+                List<Vector2> corners = contours[ci];
+                int n = corners.Count;
+                ComputeCornerGeometry(corners, 0f, concaveRadius, out Vector2[] dirs, out float[] lengths, out bool[] convex, out float[] radii);
+
+                for (int i = 0; i < n; i++)
+                {
+                    Vector2 p = corners[i];
+                    Vector2 dPrev = dirs[(i + n - 1) % n];
+                    Vector2 dNext = dirs[i];
+                    var nPrev = new Vector2(dPrev.y, -dPrev.x);
+                    float r = radii[i];
+                    Vector2 center = p - (dPrev * r) + (dNext * r);
+
+                    int arcStart = vertices.Count;
+                    float a0 = convex[i] ? Mathf.Atan2(nPrev.y, nPrev.x) : Mathf.Atan2(-nPrev.y, -nPrev.x);
+                    for (int s = 0; s <= arcSteps; s++)
+                    {
+                        float a = convex[i] ? a0 + (Mathf.PI * 0.5f * s / arcSteps) : a0 - (Mathf.PI * 0.5f * s / arcSteps);
+                        var radial = new Vector2(Mathf.Cos(a), Mathf.Sin(a));
+                        Vector2 nOut = convex[i] ? radial : -radial;
+                        for (int j = 0; j < stride; j++)
+                        {
+                            float arcR = Mathf.Max(0.002f, convex[i] ? r + profile[j].x : r - profile[j].x);
+                            Vector2 pt = center + (radial * arcR);
+                            vertices.Add(new Vector3(pt.x, profile[j].y, pt.y));
+                            Vector2 pn = profileNormals[j];
+                            normals.Add(new Vector3(nOut.x * pn.x, pn.y, nOut.y * pn.x).normalized);
+                        }
+                    }
+
+                    EmitSweepQuads(arcStart, arcSteps + 1, stride, triangles);
+
+                    // Đoạn tường thẳng từ sau góc i tới trước góc i + 1.
+                    float t0 = radii[i];
+                    float t1 = lengths[i] - radii[(i + 1) % n];
+                    if (t1 - t0 <= 1e-4f)
+                    {
+                        continue;
+                    }
+
+                    var edgeOut = new Vector2(dNext.y, -dNext.x);
+                    int segStart = vertices.Count;
+                    for (int end = 0; end < 2; end++)
+                    {
+                        Vector2 basePt = p + (dNext * (end == 0 ? t0 : t1));
+                        for (int j = 0; j < stride; j++)
+                        {
+                            Vector2 pt = basePt + (edgeOut * profile[j].x);
+                            vertices.Add(new Vector3(pt.x, profile[j].y, pt.y));
+                            Vector2 pn = profileNormals[j];
+                            normals.Add(new Vector3(edgeOut.x * pn.x, pn.y, edgeOut.y * pn.x).normalized);
+                        }
+                    }
+
+                    EmitSweepQuads(segStart, 2, stride, triangles);
+                }
+            }
+
+            target.Clear();
+            target.indexFormat = vertices.Count > 65000 ? UnityEngine.Rendering.IndexFormat.UInt32 : UnityEngine.Rendering.IndexFormat.UInt16;
+            target.SetVertices(vertices);
+            target.SetNormals(normals);
+            target.SetTriangles(triangles, 0);
+            target.RecalculateBounds();
+        }
+
+        /// <summary>
+        /// Một khối liền cho mọi ô chặn: ô kề nhau gộp thành một khối (lỗ khoét giữa các ô chặn được giữ), góc lồi bo tròn
+        /// <paramref name="convexRadius"/>, góc lõm bo mềm <paramref name="concaveRadius"/>, thành đứng + vai vát <paramref name="bevel"/>
+        /// rồi mặt phẳng trên. Cùng quy ước lưới với <see cref="FillRimWall"/> (tâm lưới ở gốc, hàng 0 ở +Z, đáy khối y = 0, đỉnh y = <paramref name="height"/>).
+        /// </summary>
+        // Port từ HoleOut BoardShapeMesh.BuildBeveledPanel (vòng biên theo ô chặn thay vì ô chơi được).
+        public static void FillSolidBlocks(
+            Mesh target,
+            int cols,
+            int rows,
+            bool[,] blocked,
+            float cellSize,
+            float height,
+            float bevel,
+            float convexRadius,
+            float concaveRadius,
+            int arcSteps = 8)
+        {
+            if (target == null)
+            {
+                return;
+            }
+
+            target.Clear();
+            if (blocked == null)
+            {
+                return;
+            }
+
+            // ExtractWallContours lấy "ô chơi được" = ô không chặn: đảo mặt nạ để lấy biên của khối ô chặn.
+            var open = new bool[rows, cols];
+            bool any = false;
+            for (int y = 0; y < rows; y++)
+            {
+                for (int x = 0; x < cols; x++)
+                {
+                    open[y, x] = !blocked[y, x];
+                    any |= blocked[y, x];
+                }
+            }
+
+            if (!any)
+            {
+                return;
+            }
+
+            var vertices = new List<Vector3>();
+            var triangles = new List<int>();
+            var outerTopLoops = new List<List<Vector2>>();
+            var holeTopLoops = new List<List<Vector2>>();
+            float safeBevel = Mathf.Clamp(bevel, 0f, Mathf.Max(0f, height - 0.001f));
+            List<List<Vector2>> contours = ExtractWallContours(cols, rows, open, cellSize);
+            for (int ci = 0; ci < contours.Count; ci++)
+            {
+                List<Vector2> outerRing = SampleFilletLoop(contours[ci], 0f, convexRadius, concaveRadius, arcSteps);
+                List<Vector2> topRing = SampleFilletLoop(contours[ci], -safeBevel, convexRadius, concaveRadius, arcSteps);
+                int n = outerRing.Count;
+                if (n < 3)
+                {
+                    continue;
+                }
+
+                // Thành bên 3 vòng: đáy -> vai vát -> mép trên.
+                int baseIdx = vertices.Count;
+                for (int i = 0; i < n; i++) vertices.Add(new Vector3(outerRing[i].x, 0f, outerRing[i].y));
+                for (int i = 0; i < n; i++) vertices.Add(new Vector3(outerRing[i].x, height - safeBevel, outerRing[i].y));
+                for (int i = 0; i < n; i++) vertices.Add(new Vector3(topRing[i].x, height, topRing[i].y));
+                for (int ring = 0; ring < 2; ring++)
+                {
+                    int r0 = baseIdx + (ring * n);
+                    int r1 = r0 + n;
+                    for (int i = 0; i < n; i++)
+                    {
+                        int ni = (i + 1) % n;
+                        triangles.Add(r0 + i); triangles.Add(r1 + i); triangles.Add(r0 + ni);
+                        triangles.Add(r0 + ni); triangles.Add(r1 + i); triangles.Add(r1 + ni);
+                    }
+                }
+
+                List<Vector2> dedupTop = DeduplicateLoop(topRing);
+                if (dedupTop.Count >= 3)
+                {
+                    if (SignedArea(contours[ci]) < 0f) holeTopLoops.Add(dedupTop);
+                    else outerTopLoops.Add(dedupTop);
+                }
+            }
+
+            // Gắn từng lỗ vào vòng ngoài nhỏ nhất chứa nó rồi cắt tai cho mặt trên.
+            var holesPerOuter = new List<List<Vector2>>[outerTopLoops.Count];
+            for (int i = 0; i < outerTopLoops.Count; i++) holesPerOuter[i] = new List<List<Vector2>>();
+            for (int h = 0; h < holeTopLoops.Count; h++)
+            {
+                int owner = -1;
+                float bestArea = float.MaxValue;
+                for (int o = 0; o < outerTopLoops.Count; o++)
+                {
+                    if (!PointInPolygon(holeTopLoops[h][0], outerTopLoops[o]))
+                    {
+                        continue;
+                    }
+
+                    float area = Mathf.Abs(SignedArea(outerTopLoops[o]));
+                    if (area < bestArea)
+                    {
+                        bestArea = area;
+                        owner = o;
+                    }
+                }
+
+                if (owner >= 0) holesPerOuter[owner].Add(holeTopLoops[h]);
+            }
+
+            for (int o = 0; o < outerTopLoops.Count; o++)
+            {
+                List<Vector2> merged = MergeHoles(outerTopLoops[o], holesPerOuter[o]);
+                int capStart = vertices.Count;
+                for (int i = 0; i < merged.Count; i++) vertices.Add(new Vector3(merged[i].x, height, merged[i].y));
+                TriangulatePolygon(merged, capStart, triangles);
+            }
+
+            target.indexFormat = vertices.Count > 65000 ? UnityEngine.Rendering.IndexFormat.UInt32 : UnityEngine.Rendering.IndexFormat.UInt16;
+            target.SetVertices(vertices);
+            target.SetTriangles(triangles, 0);
+            target.RecalculateNormals();
+            var white = new List<Color>(vertices.Count);
+            for (int i = 0; i < vertices.Count; i++) white.Add(Color.white);
+            target.SetColors(white);
+            target.RecalculateBounds();
+        }
+
+        /// <summary>
+        /// Các vòng biên (đỉnh góc vuông, đã bỏ đỉnh thẳng hàng) giữa ô chơi được và ô chặn / ngoài lưới; ô chơi được nằm bên trái
+        /// khi đi theo vòng (nhìn từ +Y). <paramref name="blocked"/> theo [hàng, cột], null = không có ô chặn.
+        /// </summary>
+        // Port từ HoleOut BoardShapeMesh.ExtractContours.
+        public static List<List<Vector2>> ExtractWallContours(int cols, int rows, bool[,] blocked, float cellSize)
+        {
+            int stride = cols + 1;
+            var outgoing = new Dictionary<int, List<(int to, int dir)>>();
+
+            void AddEdge(int x0, int y0, int x1, int y1, int dir)
+            {
+                int k0 = x0 + (y0 * stride);
+                if (!outgoing.TryGetValue(k0, out List<(int to, int dir)> list))
+                {
+                    outgoing[k0] = list = new List<(int to, int dir)>(2);
+                }
+
+                list.Add((x1 + (y1 * stride), dir));
+            }
+
+            bool Playable(int x, int y) => x >= 0 && x < cols && y >= 0 && y < rows && (blocked == null || !blocked[y, x]);
+
+            // Mã hướng trong mặt XZ: 0 = +X, 1 = +Z (hàng giảm), 2 = -X, 3 = -Z (hàng tăng).
+            for (int y = 0; y < rows; y++)
+            {
+                for (int x = 0; x < cols; x++)
+                {
+                    if (!Playable(x, y))
+                    {
+                        continue;
+                    }
+
+                    if (!Playable(x, y + 1)) AddEdge(x, y + 1, x + 1, y + 1, 0);
+                    if (!Playable(x + 1, y)) AddEdge(x + 1, y + 1, x + 1, y, 1);
+                    if (!Playable(x, y - 1)) AddEdge(x + 1, y, x, y, 2);
+                    if (!Playable(x - 1, y)) AddEdge(x, y, x, y + 1, 3);
+                }
+            }
+
+            var contours = new List<List<Vector2>>();
+            var used = new HashSet<(int from, int to)>();
+            float halfW = cols * 0.5f;
+            float halfH = rows * 0.5f;
+            Vector2 ToLocal(int key) => new Vector2(((key % stride) - halfW) * cellSize, (halfH - (key / stride)) * cellSize);
+
+            foreach (KeyValuePair<int, List<(int to, int dir)>> kv in outgoing)
+            {
+                int startKey = kv.Key;
+                foreach ((int to, int dir) first in kv.Value)
+                {
+                    if (!used.Add((startKey, first.to)))
+                    {
+                        continue;
+                    }
+
+                    var raw = new List<Vector2> { ToLocal(startKey) };
+                    int next = first.to;
+                    int dir = first.dir;
+                    while (next != startKey)
+                    {
+                        int cur = next;
+                        raw.Add(ToLocal(cur));
+                        List<(int to, int dir)> cands = outgoing[cur];
+                        // Đỉnh yên ngựa (2 cạnh đi ra): ưu tiên rẽ phải để các vòng không tự cắt.
+                        int chosenTo = -1;
+                        int chosenDir = -1;
+                        int bestRank = 99;
+                        for (int i = 0; i < cands.Count; i++)
+                        {
+                            if (used.Contains((cur, cands[i].to)))
+                            {
+                                continue;
+                            }
+
+                            int turn = (cands[i].dir - dir + 4) & 3;
+                            int rank = turn == 3 ? 0 : turn == 0 ? 1 : 2;
+                            if (rank < bestRank)
+                            {
+                                bestRank = rank;
+                                chosenTo = cands[i].to;
+                                chosenDir = cands[i].dir;
+                            }
+                        }
+
+                        if (chosenTo < 0)
+                        {
+                            break;
+                        }
+
+                        used.Add((cur, chosenTo));
+                        next = chosenTo;
+                        dir = chosenDir;
+                    }
+
+                    // Bỏ đỉnh thẳng hàng.
+                    var simplified = new List<Vector2>(raw.Count);
+                    for (int i = 0; i < raw.Count; i++)
+                    {
+                        Vector2 prev = raw[(i + raw.Count - 1) % raw.Count];
+                        Vector2 curr = raw[i];
+                        Vector2 nxt = raw[(i + 1) % raw.Count];
+                        if (Mathf.Abs(Cross2(curr - prev, nxt - curr)) > 1e-4f)
+                        {
+                            simplified.Add(curr);
+                        }
+                    }
+
+                    if (simplified.Count >= 4)
+                    {
+                        contours.Add(simplified);
+                    }
+                }
+            }
+
+            return contours;
+        }
+
+        // Hướng cạnh, độ dài, góc lồi / lõm và bán kính bo từng góc; kẹp bán kính khi 2 góc kề nhau vượt chiều dài cạnh.
+        // Port từ HoleOut BoardShapeMesh.ComputeCornerGeometry.
+        private static void ComputeCornerGeometry(
+            List<Vector2> corners,
+            float convexRadius,
+            float concaveRadius,
+            out Vector2[] dirs,
+            out float[] lengths,
+            out bool[] convex,
+            out float[] radii)
+        {
+            int n = corners.Count;
+            dirs = new Vector2[n];
+            lengths = new float[n];
+            convex = new bool[n];
+            radii = new float[n];
+            for (int i = 0; i < n; i++)
+            {
+                Vector2 edge = corners[(i + 1) % n] - corners[i];
+                lengths[i] = edge.magnitude;
+                dirs[i] = lengths[i] > 1e-5f ? edge / lengths[i] : Vector2.right;
+            }
+
+            for (int i = 0; i < n; i++)
+            {
+                convex[i] = Cross2(dirs[(i + n - 1) % n], dirs[i]) > 0f;
+                radii[i] = convex[i] ? convexRadius : concaveRadius;
+            }
+
+            for (int i = 0; i < n; i++)
+            {
+                int ni = (i + 1) % n;
+                float sum = radii[i] + radii[ni];
+                float maxSum = lengths[i] - 0.002f;
+                if (sum > maxSum && sum > 1e-5f)
+                {
+                    float k = Mathf.Max(0f, maxSum / sum);
+                    radii[i] *= k;
+                    radii[ni] *= k;
+                }
+            }
+        }
+
+        // Vòng biên đã bo góc, dịch ra ngoài <paramref name="offset"/> (âm = thụt vào); mỗi góc là 1 cung arcSteps + 1 điểm.
+        // Port từ HoleOut BoardShapeMesh.SampleOffsetLoop.
+        private static List<Vector2> SampleFilletLoop(List<Vector2> corners, float offset, float convexRadius, float concaveRadius, int arcSteps)
+        {
+            int n = corners.Count;
+            ComputeCornerGeometry(corners, convexRadius, concaveRadius, out Vector2[] dirs, out _, out bool[] convex, out float[] radii);
+            var result = new List<Vector2>(n * (arcSteps + 1));
+            for (int i = 0; i < n; i++)
+            {
+                Vector2 dPrev = dirs[(i + n - 1) % n];
+                Vector2 dNext = dirs[i];
+                var nPrev = new Vector2(dPrev.y, -dPrev.x);
+                float r = radii[i];
+                Vector2 center = corners[i] - (dPrev * r) + (dNext * r);
+                float arcR = Mathf.Max(0.002f, convex[i] ? r + offset : r - offset);
+                float a0 = convex[i] ? Mathf.Atan2(nPrev.y, nPrev.x) : Mathf.Atan2(-nPrev.y, -nPrev.x);
+                for (int s = 0; s <= arcSteps; s++)
+                {
+                    float a = convex[i] ? a0 + (Mathf.PI * 0.5f * s / arcSteps) : a0 - (Mathf.PI * 0.5f * s / arcSteps);
+                    result.Add(center + (new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * arcR));
+                }
+            }
+
+            return result;
+        }
+
+        private static void EmitSweepQuads(int startVertex, int ringCount, int stride, List<int> triangles)
+        {
+            for (int r = 0; r < ringCount - 1; r++)
+            {
+                int r0 = startVertex + (r * stride);
+                int r1 = r0 + stride;
+                for (int j = 0; j < stride - 1; j++)
+                {
+                    int a = r0 + j;
+                    int b = a + 1;
+                    int c = r1 + j;
+                    int d = c + 1;
+                    triangles.Add(a); triangles.Add(c); triangles.Add(d);
+                    triangles.Add(a); triangles.Add(d); triangles.Add(b);
+                }
+            }
+        }
+
+        // ---- Hình học 2D cho mặt trên khối (cắt tai + nối lỗ); port từ HoleOut BoardShapeMesh ----
+
+        private static float Cross2(Vector2 a, Vector2 b) => (a.x * b.y) - (a.y * b.x);
+
+        private static float SignedArea(List<Vector2> pts)
+        {
+            float sum = 0f;
+            for (int i = 0; i < pts.Count; i++)
+            {
+                Vector2 a = pts[i];
+                Vector2 b = pts[(i + 1) % pts.Count];
+                sum += (a.x * b.y) - (b.x * a.y);
+            }
+
+            return sum * 0.5f;
+        }
+
+        private static List<Vector2> DeduplicateLoop(List<Vector2> pts)
+        {
+            var res = new List<Vector2>(pts.Count);
+            for (int i = 0; i < pts.Count; i++)
+            {
+                if (res.Count == 0 || (pts[i] - res[res.Count - 1]).sqrMagnitude > 1e-6f)
+                {
+                    res.Add(pts[i]);
+                }
+            }
+
+            while (res.Count > 1 && (res[0] - res[res.Count - 1]).sqrMagnitude <= 1e-6f)
+            {
+                res.RemoveAt(res.Count - 1);
+            }
+
+            return res;
+        }
+
+        private static bool PointInPolygon(Vector2 p, List<Vector2> poly)
+        {
+            bool inside = false;
+            for (int i = 0, j = poly.Count - 1; i < poly.Count; j = i++)
+            {
+                Vector2 a = poly[i];
+                Vector2 b = poly[j];
+                if ((a.y > p.y) != (b.y > p.y) && p.x < (((b.x - a.x) * (p.y - a.y)) / (b.y - a.y)) + a.x)
+                {
+                    inside = !inside;
+                }
+            }
+
+            return inside;
+        }
+
+        private static bool PointInTriangle(Vector2 p, Vector2 a, Vector2 b, Vector2 c)
+        {
+            float s1 = Cross2(b - a, p - a);
+            float s2 = Cross2(c - b, p - b);
+            float s3 = Cross2(a - c, p - c);
+            bool hasNeg = s1 < -1e-6f || s2 < -1e-6f || s3 < -1e-6f;
+            bool hasPos = s1 > 1e-6f || s2 > 1e-6f || s3 > 1e-6f;
+            return !(hasNeg && hasPos);
+        }
+
+        private static List<Vector2> MergeHoles(List<Vector2> outer, List<List<Vector2>> holes)
+        {
+            var poly = new List<Vector2>(outer);
+            if (holes == null || holes.Count == 0)
+            {
+                return poly;
+            }
+
+            // Nối lỗ có đỉnh phải nhất lớn nhất trước để tia +X không cắt lỗ chưa nối.
+            var ordered = new List<(List<Vector2> hole, int maxIdx, float maxX)>(holes.Count);
+            for (int h = 0; h < holes.Count; h++)
+            {
+                List<Vector2> hole = holes[h];
+                int m = 0;
+                for (int i = 1; i < hole.Count; i++)
+                {
+                    if (hole[i].x > hole[m].x) m = i;
+                }
+
+                ordered.Add((hole, m, hole[m].x));
+            }
+
+            ordered.Sort((a, b) => b.maxX.CompareTo(a.maxX));
+            for (int h = 0; h < ordered.Count; h++)
+            {
+                List<Vector2> hole = ordered[h].hole;
+                int mIdx = ordered[h].maxIdx;
+                int bridgeIdx = FindVisibleBridgeVertex(poly, hole[mIdx]);
+                if (bridgeIdx < 0)
+                {
+                    continue;
+                }
+
+                var merged = new List<Vector2>(poly.Count + hole.Count + 2);
+                for (int i = 0; i <= bridgeIdx; i++) merged.Add(poly[i]);
+                for (int i = 0; i < hole.Count; i++) merged.Add(hole[(mIdx + i) % hole.Count]);
+                merged.Add(hole[mIdx]);
+                merged.Add(poly[bridgeIdx]);
+                for (int i = bridgeIdx + 1; i < poly.Count; i++) merged.Add(poly[i]);
+                poly = merged;
+            }
+
+            return poly;
+        }
+
+        private static int FindVisibleBridgeVertex(List<Vector2> poly, Vector2 m)
+        {
+            const float eps = 1e-5f;
+            int n = poly.Count;
+            float bestX = float.MaxValue;
+            int hitEdge = -1;
+            int exactVert = -1;
+            for (int i = 0; i < n; i++)
+            {
+                Vector2 a = poly[i];
+                Vector2 b = poly[(i + 1) % n];
+                if (Mathf.Abs(a.y - m.y) <= eps && a.x >= m.x - eps && a.x < bestX)
+                {
+                    bestX = a.x;
+                    hitEdge = i;
+                    exactVert = i;
+                    continue;
+                }
+
+                bool crosses = (a.y <= m.y && b.y > m.y) || (b.y <= m.y && a.y > m.y);
+                if (!crosses)
+                {
+                    continue;
+                }
+
+                float t = (m.y - a.y) / (b.y - a.y);
+                float ix = a.x + (t * (b.x - a.x));
+                if (ix < m.x - eps || ix >= bestX)
+                {
+                    continue;
+                }
+
+                bestX = ix;
+                hitEdge = i;
+                exactVert = t < eps ? i : t > 1f - eps ? (i + 1) % n : -1;
+            }
+
+            if (exactVert >= 0)
+            {
+                return exactVert;
+            }
+
+            if (hitEdge < 0)
+            {
+                int fallback = 0;
+                float bestDist = float.MaxValue;
+                for (int i = 0; i < n; i++)
+                {
+                    float d = (poly[i] - m).sqrMagnitude;
+                    if (d < bestDist)
+                    {
+                        bestDist = d;
+                        fallback = i;
+                    }
+                }
+
+                return fallback;
+            }
+
+            Vector2 ea = poly[hitEdge];
+            Vector2 eb = poly[(hitEdge + 1) % n];
+            int pIdx = ea.x >= eb.x ? hitEdge : (hitEdge + 1) % n;
+            Vector2 p = poly[pIdx];
+            var inter = new Vector2(bestX, m.y);
+            int bestIdx = pIdx;
+            float bestAngle = float.MaxValue;
+            float bestDistSq = float.MaxValue;
+            for (int i = 0; i < n; i++)
+            {
+                if (i == pIdx)
+                {
+                    continue;
+                }
+
+                Vector2 r = poly[i];
+                if (r.x < m.x - eps || !PointInTriangle(r, m, inter, p))
+                {
+                    continue;
+                }
+
+                float angle = Mathf.Abs(Mathf.Atan2(r.y - m.y, r.x - m.x));
+                float distSq = (r - m).sqrMagnitude;
+                if (angle < bestAngle - 1e-5f || (Mathf.Abs(angle - bestAngle) <= 1e-5f && distSq < bestDistSq))
+                {
+                    bestAngle = angle;
+                    bestDistSq = distSq;
+                    bestIdx = i;
+                }
+            }
+
+            return bestIdx;
+        }
+
+        private static void TriangulatePolygon(List<Vector2> poly, int vertexOffset, List<int> triangles)
+        {
+            int n = poly.Count;
+            if (n < 3)
+            {
+                return;
+            }
+
+            var ring = new List<int>(n);
+            for (int i = 0; i < n; i++) ring.Add(i);
+
+            int guard = (n * n) + 16;
+            while (ring.Count > 3 && guard-- > 0)
+            {
+                bool clipped = false;
+                int count = ring.Count;
+                for (int i = 0; i < count; i++)
+                {
+                    int iPrev = ring[(i + count - 1) % count];
+                    int iCurr = ring[i];
+                    int iNext = ring[(i + 1) % count];
+                    Vector2 a = poly[iPrev];
+                    Vector2 b = poly[iCurr];
+                    Vector2 c = poly[iNext];
+                    if (Cross2(b - a, c - b) <= 1e-6f)
+                    {
+                        continue;
+                    }
+
+                    bool hasInside = false;
+                    for (int j = 0; j < count; j++)
+                    {
+                        int k = ring[j];
+                        if (k == iPrev || k == iCurr || k == iNext)
+                        {
+                            continue;
+                        }
+
+                        Vector2 pt = poly[k];
+                        if ((pt - a).sqrMagnitude < 1e-8f || (pt - b).sqrMagnitude < 1e-8f || (pt - c).sqrMagnitude < 1e-8f)
+                        {
+                            continue;
+                        }
+
+                        if (PointInTriangle(pt, a, b, c))
+                        {
+                            hasInside = true;
+                            break;
+                        }
+                    }
+
+                    if (hasInside)
+                    {
+                        continue;
+                    }
+
+                    triangles.Add(vertexOffset + iPrev);
+                    triangles.Add(vertexOffset + iNext);
+                    triangles.Add(vertexOffset + iCurr);
+                    ring.RemoveAt(i);
+                    clipped = true;
+                    break;
+                }
+
+                if (clipped)
+                {
+                    continue;
+                }
+
+                // Không cắt được tai nào: bỏ 1 đỉnh thẳng hàng rồi thử lại, hết đỉnh như vậy thì dừng.
+                bool removedDegenerate = false;
+                for (int i = 0; i < ring.Count; i++)
+                {
+                    Vector2 a = poly[ring[(i + ring.Count - 1) % ring.Count]];
+                    Vector2 b = poly[ring[i]];
+                    Vector2 c = poly[ring[(i + 1) % ring.Count]];
+                    if (Mathf.Abs(Cross2(b - a, c - b)) <= 1e-5f)
+                    {
+                        ring.RemoveAt(i);
+                        removedDegenerate = true;
+                        break;
+                    }
+                }
+
+                if (!removedDegenerate)
+                {
+                    break;
+                }
+            }
+
+            if (ring.Count == 3)
+            {
+                triangles.Add(vertexOffset + ring[0]);
+                triangles.Add(vertexOffset + ring[2]);
+                triangles.Add(vertexOffset + ring[1]);
+            }
+        }
     }
 }

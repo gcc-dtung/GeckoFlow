@@ -371,6 +371,7 @@ namespace SnackyGo.Features.Gameplay
         private int _iceParticlesThisFrame;
         private float _lastCellSize = -1f;
         private Rect _lastGridRect;
+        private float _lastPhaseOffset; // dấu cố định đặt theo tọa độ thế giới: bảng trượt khi chuyển phase thì đặt lại cho bám theo
 
         private bool UseLockKeyRigs => lockRigSilverTemplate != null && keyRigSilverTemplate != null;
 
@@ -404,6 +405,7 @@ namespace SnackyGo.Features.Gameplay
             _palette = palette;
             _lastCellSize = -1f;
             _lastGridRect = default;
+            _lastPhaseOffset = 0f;
             _hasLastExit = false;
 
             if (_board == null || _boardView == null)
@@ -439,7 +441,8 @@ namespace SnackyGo.Features.Gameplay
             }
 
             BoardGeometry.Metrics metrics = _boardView.Metrics;
-            if (!Mathf.Approximately(metrics.CellSize, _lastCellSize) || metrics.GridRect != _lastGridRect)
+            if (!Mathf.Approximately(metrics.CellSize, _lastCellSize) || metrics.GridRect != _lastGridRect
+                || !Mathf.Approximately(_boardView.PhaseOffset, _lastPhaseOffset))
             {
                 PlaceFixedMarkers();
             }
@@ -1006,6 +1009,7 @@ namespace SnackyGo.Features.Gameplay
             float cellSize = metrics.CellSize;
             _lastCellSize = cellSize;
             _lastGridRect = metrics.GridRect;
+            _lastPhaseOffset = _boardView.PhaseOffset;
 
             if (cellSize <= 0f)
             {
@@ -1440,7 +1444,8 @@ namespace SnackyGo.Features.Gameplay
                     continue;
                 }
 
-                ResolveHeadPose(gv, cellSize, out Vector3 headFloor, out Vector3 headForward);
+                // T-105 (hướng A): ổ khóa đặt giữa thân thay vì ở đầu, vòng xích cổ của rig ôm thân tại đó.
+                ResolveMidBodyPose(gv, out Vector3 headFloor, out Vector3 headForward);
 
                 if (entry.LockRig != null)
                 {
@@ -1464,8 +1469,8 @@ namespace SnackyGo.Features.Gameplay
                         continue;
                     }
 
-                    int jointIdx = r + 1;
-                    if (jointIdx >= gv.JointCount)
+                    int jointIdx = ChainRingJointIndex(r, entry.ChainRings.Count, gv.JointCount);
+                    if (jointIdx < 1 || jointIdx >= gv.JointCount)
                     {
                         continue;
                     }
@@ -1584,6 +1589,23 @@ namespace SnackyGo.Features.Gameplay
             }
 
             return headFloor;
+        }
+
+        // Rải vòng xích đều 2 bên ổ khóa (ổ ở giữa thân): 1 vòng ở 1/4 thân, 2 vòng ở 1/5 và 4/5.
+        private static int ChainRingJointIndex(int ring, int ringCount, int jointCount)
+        {
+            float t = ringCount <= 1 ? 0.25f : Mathf.Lerp(0.2f, 0.8f, ring / (float)(ringCount - 1));
+            return Mathf.Clamp(Mathf.RoundToInt(t * (jointCount - 1)), 1, jointCount - 1);
+        }
+
+        // Điểm sàn và hướng "về phía đầu" tại khớp giữa thân (để LockRigView.Place đặt ổ khóa giữa thân).
+        private static void ResolveMidBodyPose(GeckoView gv, out Vector3 floorPos, out Vector3 forward)
+        {
+            Vector3 up = BoardUp(gv);
+            int mid = gv.JointCount / 2;
+            Vector3 pos = gv.GetJointPosition(mid);
+            floorPos = pos - (up * BoardView.GeckoY);
+            forward = mid > 0 ? gv.GetJointPosition(mid - 1) - pos : Vector3.back;
         }
 
         private static void PlaceChainRingAtJoint(ChainRingView ring, GeckoView gv, int jointIdx, float cellSize)
@@ -1986,7 +2008,8 @@ namespace SnackyGo.Features.Gameplay
                 return 0;
             }
 
-            return cellCount == 2 ? 1 : cellCount - 2;
+            // Hướng A (T-105): tối đa 2 vòng thưa để không rối; thân ngắn chỉ còn vòng của ổ khóa.
+            return cellCount >= 4 ? 2 : 0;
         }
 
         private LockRigView RentLockRig(bool useGold, Transform parent)

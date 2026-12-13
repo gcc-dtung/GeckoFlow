@@ -2,6 +2,8 @@
 // Ô bàn khối 3D bo góc: đổ bóng mềm theo hướng sáng trên-trái (đồng bộ với khối trên bàn),
 // dùng gradient dọc mép vát để tạo độ sâu rãnh, kết hợp MatCap, ánh viền trên vai cong
 // và bóng đổ mềm từ thành viền lòng khay xuống hàng/cột ô sát tường.
+// HoleOut chạy Color Space Gamma, SnackyGo Linear: mọi màu / mẫu texture đưa về Gamma (GAM), tính như HoleOut rồi đổi lại,
+// nếu không phép nhân màu trong Linear làm ô tối hơn hẳn HoleOut.
 Shader "SnackyGo/Board Cell"
 {
     Properties
@@ -46,6 +48,7 @@ Shader "SnackyGo/Board Cell"
             #pragma fragment Frag
             #pragma multi_compile_instancing
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl"
 
             TEXTURE2D(_BaseMap);
             SAMPLER(sampler_BaseMap);
@@ -109,6 +112,14 @@ Shader "SnackyGo/Board Cell"
                 return output;
             }
 
+            #if defined(UNITY_COLORSPACE_GAMMA)
+                #define GAM(c) (c)
+                #define UNGAM(c) (c)
+            #else
+                #define GAM(c) LinearToSRGB(c)
+                #define UNGAM(c) SRGBToLinear(c)
+            #endif
+
             half4 Frag(Varyings input) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(input);
@@ -116,30 +127,30 @@ Shader "SnackyGo/Board Cell"
                 float3 nWS = normalize(input.normalWS);
 
                 // Gradient theo UV + tối nhẹ phần chân vát để tách rõ khe 3D giữa các ô.
-                half gradTex = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv).r;
+                half gradTex = GAM(SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv).rgb).r;
                 half grad = saturate(lerp(1.0h, gradTex, _GradientStrength));
                 half bevel = saturate((1.0h - nOS.y) * 2.8h);
                 half groove = lerp(1.0h, 1.0h - _GrooveShade, bevel);
-                half3 albedo = _BaseColor.rgb * (grad * groove);
+                half3 albedo = GAM(_BaseColor.rgb) * (grad * groove);
 
                 // Chiếu sáng mềm theo pháp tuyến vật thể: mép trên bắt sáng, mép dưới đổ bóng sâu.
                 float3 lightDir = normalize(_LightDir.xyz);
                 half ndl = dot(nOS, lightDir) * 0.5h + 0.5h;
                 half halfSmooth = max(_RampSmoothing * 0.5h, 0.001h);
                 half ramp = smoothstep(_RampThreshold - halfSmooth, _RampThreshold + halfSmooth, ndl);
-                half3 lit = lerp(_ShadowColor.rgb, _HighlightColor.rgb, ramp);
-                half3 color = albedo * (_Ambient.rgb + lit);
+                half3 lit = lerp(GAM(_ShadowColor.rgb), GAM(_HighlightColor.rgb), ramp);
+                half3 color = albedo * (GAM(_Ambient.rgb) + lit);
 
                 // MatCap trong không gian nhìn tạo độ bóng mịn trên vai bo góc.
                 float3 normalVS = normalize(mul((float3x3)UNITY_MATRIX_V, nWS));
                 float2 matCapUV = normalVS.xy * 0.5 + 0.5;
-                half3 matCap = SAMPLE_TEXTURE2D(_MatCapTex, sampler_MatCapTex, matCapUV).rgb * _MatCapColor.rgb;
+                half3 matCap = GAM(SAMPLE_TEXTURE2D(_MatCapTex, sampler_MatCapTex, matCapUV).rgb) * GAM(_MatCapColor.rgb);
                 color += matCap * (_MatCapStrength * groove);
 
                 // Ánh viền mảnh chỉ bắt trên vai cong phía trên (bằng 0 trên mặt phẳng đỉnh).
                 half specExp = lerp(6.0h, 28.0h, 1.0h - _SpecRoughness);
                 half bevelSpec = max(0.0h, pow(saturate(dot(nOS, lightDir)), specExp) - pow(saturate(lightDir.y), specExp));
-                color += _BevelSpecColor.rgb * (bevelSpec * _SpecStrength);
+                color += GAM(_BevelSpecColor.rgb) *(bevelSpec * _SpecStrength);
 
                 // Bóng mềm từ thành viền lòng khay hắt vào hàng/cột ô sát tường (kể cả góc lõm & lỗ khuyết).
                 float4 wallMask = UNITY_ACCESS_INSTANCED_PROP(Props, _WallShadow);
@@ -154,9 +165,9 @@ Shader "SnackyGo/Board Cell"
                 half sRight = pow(1.0h - dRight, _ShadowFalloff) * (half)wallMask.z;
                 half sBottom = pow(1.0h - dBottom, _ShadowFalloff) * (half)wallMask.w;
                 half wallShadow = 1.0h - (1.0h - sTop) * (1.0h - sLeft) * (1.0h - sRight) * (1.0h - sBottom);
-                color = lerp(color, _WallShadowColor.rgb, saturate(wallShadow * _WallShadowColor.a));
+                color = lerp(color, GAM(_WallShadowColor.rgb), saturate(wallShadow * _WallShadowColor.a));
 
-                return half4(saturate(color), 1.0h);
+                return half4(UNGAM(saturate(color)), 1.0h);
             }
             ENDHLSL
         }

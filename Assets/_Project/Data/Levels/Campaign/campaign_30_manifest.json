@@ -1,0 +1,1706 @@
+[
+  {
+    "id": "campaign_01",
+    "pictureId": "cb_001",
+    "solutionOrder": [
+      4,
+      3,
+      2,
+      1,
+      0
+    ],
+    "metrics": {
+      "lv": 1,
+      "id": "campaign_01",
+      "pictureId": "cb_001",
+      "role": "Tutorial 1",
+      "tier": "easy",
+      "hard": false,
+      "board": "5x7",
+      "phases": [
+        5
+      ],
+      "geckos": 5,
+      "holes": 4,
+      "walls": 0,
+      "gecko_occ_pct": 31.4,
+      "empty_cells": 20,
+      "blocked_t0_pct": 0.0,
+      "init_exits": 5,
+      "slide_unblocks": 0,
+      "sol_peak_tray": 3,
+      "sol_unexp_sacrifices": 0,
+      "sol_partial_drains": 4,
+      "random_win_rate": 1.0,
+      "greedy_won": true,
+      "intro": [],
+      "mechs": [],
+      "relax": [
+        0,
+        0.0,
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  {
+    "id": "campaign_02",
+    "pictureId": "cb_002",
+    "solutionOrder": [
+      6,
+      5,
+      4,
+      3,
+      2,
+      1,
+      0
+    ],
+    "metrics": {
+      "lv": 2,
+      "id": "campaign_02",
+      "pictureId": "cb_002",
+      "role": "Tutorial 2",
+      "tier": "easy",
+      "hard": false,
+      "board": "6x8",
+      "phases": [
+        7
+      ],
+      "geckos": 7,
+      "holes": 5,
+      "walls": 0,
+      "gecko_occ_pct": 47.9,
+      "empty_cells": 20,
+      "blocked_t0_pct": 0.0,
+      "init_exits": 7,
+      "slide_unblocks": 0,
+      "sol_peak_tray": 2,
+      "sol_unexp_sacrifices": 0,
+      "sol_partial_drains": 6,
+      "random_win_rate": 1.0,
+      "greedy_won": true,
+      "intro": [],
+      "mechs": [],
+      "relax": [
+        0,
+        0.0,
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  {
+    "id": "campaign_03",
+    "pictureId": "cb_003",
+    "solutionOrder": [
+      6,
+      5,
+      4,
+      3,
+      2,
+      1,
+      0
+    ],
+    "metrics": {
+      "lv": 3,
+      "id": "campaign_03",
+      "pictureId": "cb_003",
+      "role": "NEW FrozenG",
+      "tier": "breather",
+      "hard": false,
+      "board": "6x8",
+      "phases": [
+        7
+      ],
+      "geckos": 7,
+      "holes": 5,
+      "walls": 1,
+      "gecko_occ_pct": 51.1,
+      "empty_cells": 18,
+      "blocked_t0_pct": 57.1,
+      "init_exits": 3,
+      "slide_unblocks": 2,
+      "sol_peak_tray": 2,
+      "sol_unexp_sacrifices": 1,
+      "sol_partial_drains": 2,
+      "random_win_rate": 1.0,
+      "greedy_won": true,
+      "intro": [
+        "frozen_gecko"
+      ],
+      "mechs": [
+        "frozen_gecko"
+      ],
+      "relax": [
+        0,
+        0.0,
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  {
+    "id": "campaign_04",
+    "pictureId": "cb_004",
+    "solutionOrder": [
+      6,
+      5,
+      4,
+      3,
+      2,
+      1,
+      0
+    ],
+    "metrics": {
+      "lv": 4,
+      "id": "campaign_04",
+      "pictureId": "cb_004",
+      "role": "Normal",
+      "tier": "normal",
+      "hard": false,
+      "board": "7x8",
+      "phases": [
+        7
+      ],
+      "geckos": 7,
+      "holes": 6,
+      "walls": 4,
+      "gecko_occ_pct": 48.1,
+      "empty_cells": 21,
+      "blocked_t0_pct": 57.1,
+      "init_exits": 3,
+      "slide_unblocks": 2,
+      "sol_peak_tray": 3,
+      "sol_unexp_sacrifices": 2,
+      "sol_partial_drains": 4,
+      "random_win_rate": 0.56,
+      "greedy_won": true,
+      "intro": [],
+      "mechs": [
+        "frozen_gecko"
+      ],
+      "relax": [
+        0,
+        0.0,
+        0,
+        0,
+        0
+      ],
+      "csharpPick": "alt 1 (chọn theo bot C# sát đích độ khó T-116)"
+    }
+  },
+  {
+    "id": "campaign_05",
+    "pictureId": "cb_005",
+    "solutionOrder": [
+      5,
+      4,
+      3,
+      2,
+      1,
+      0,
+      5,
+      4,
+      3,
+      2,
+      1,
+      0
+    ],
+    "metrics": {
+      "lv": 5,
+      "id": "campaign_05",
+      "pictureId": "cb_005",
+      "role": "HARD Boss 1",
+      "tier": "hard",
+      "hard": true,
+      "board": "7x8",
+      "phases": [
+        6,
+        6
+      ],
+      "geckos": 12,
+      "holes": 9,
+      "walls": 10,
+      "gecko_occ_pct": 43.1,
+      "empty_cells": 24,
+      "blocked_t0_pct": 50.0,
+      "init_exits": 3,
+      "slide_unblocks": 0,
+      "sol_peak_tray": 4,
+      "sol_unexp_sacrifices": 1,
+      "sol_partial_drains": 9,
+      "random_win_rate": 0.5,
+      "greedy_won": true,
+      "intro": [],
+      "mechs": [
+        "frozen_gecko"
+      ],
+      "relax": [
+        0,
+        0.0,
+        0,
+        0,
+        0
+      ],
+      "csharpPick": "alt 6 (chọn theo bot C# sát đích độ khó T-116)"
+    }
+  },
+  {
+    "id": "campaign_06",
+    "pictureId": "cb_006",
+    "solutionOrder": [
+      6,
+      5,
+      4,
+      3,
+      2,
+      1,
+      0
+    ],
+    "metrics": {
+      "lv": 6,
+      "id": "campaign_06",
+      "pictureId": "cb_006",
+      "role": "Breather+NEW",
+      "tier": "breather",
+      "hard": false,
+      "board": "7x8",
+      "phases": [
+        7
+      ],
+      "geckos": 7,
+      "holes": 5,
+      "walls": 3,
+      "gecko_occ_pct": 49.1,
+      "empty_cells": 22,
+      "blocked_t0_pct": 42.9,
+      "init_exits": 4,
+      "slide_unblocks": 2,
+      "sol_peak_tray": 2,
+      "sol_unexp_sacrifices": 1,
+      "sol_partial_drains": 4,
+      "random_win_rate": 0.64,
+      "greedy_won": true,
+      "intro": [
+        "hidden_color"
+      ],
+      "mechs": [
+        "hidden_color"
+      ],
+      "relax": [
+        0,
+        0.0,
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  {
+    "id": "campaign_07",
+    "pictureId": "cb_007",
+    "solutionOrder": [
+      5,
+      4,
+      3,
+      2,
+      1,
+      0,
+      4,
+      3,
+      2,
+      1,
+      0
+    ],
+    "metrics": {
+      "lv": 7,
+      "id": "campaign_07",
+      "pictureId": "cb_007",
+      "role": "Normal",
+      "tier": "normal",
+      "hard": false,
+      "board": "7x8",
+      "phases": [
+        6,
+        5
+      ],
+      "geckos": 11,
+      "holes": 8,
+      "walls": 4,
+      "gecko_occ_pct": 40.7,
+      "empty_cells": 24,
+      "blocked_t0_pct": 66.7,
+      "init_exits": 2,
+      "slide_unblocks": 1,
+      "sol_peak_tray": 4,
+      "sol_unexp_sacrifices": 1,
+      "sol_partial_drains": 6,
+      "random_win_rate": 0.54,
+      "greedy_won": true,
+      "intro": [],
+      "mechs": [
+        "hidden_color",
+        "frozen_gecko"
+      ],
+      "relax": [
+        0,
+        0.0,
+        0,
+        0,
+        0
+      ],
+      "csharpPick": "alt 1 (chọn theo bot C# sát đích độ khó T-116)"
+    }
+  },
+  {
+    "id": "campaign_08",
+    "pictureId": "cb_008",
+    "solutionOrder": [
+      6,
+      5,
+      4,
+      3,
+      2,
+      1,
+      1,
+      0
+    ],
+    "metrics": {
+      "lv": 8,
+      "id": "campaign_08",
+      "pictureId": "cb_008",
+      "role": "NEW Nested",
+      "tier": "breather",
+      "hard": false,
+      "board": "7x8",
+      "phases": [
+        7
+      ],
+      "geckos": 7,
+      "holes": 5,
+      "walls": 3,
+      "gecko_occ_pct": 56.6,
+      "empty_cells": 18,
+      "blocked_t0_pct": 42.9,
+      "init_exits": 4,
+      "slide_unblocks": 2,
+      "sol_peak_tray": 3,
+      "sol_unexp_sacrifices": 1,
+      "sol_partial_drains": 7,
+      "random_win_rate": 0.78,
+      "greedy_won": true,
+      "intro": [
+        "nested"
+      ],
+      "mechs": [
+        "nested"
+      ],
+      "relax": [
+        0,
+        0.0,
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  {
+    "id": "campaign_09",
+    "pictureId": "cb_009",
+    "solutionOrder": [
+      5,
+      5,
+      4,
+      4,
+      3,
+      2,
+      2,
+      1,
+      0,
+      5,
+      4,
+      3,
+      2,
+      1,
+      0
+    ],
+    "metrics": {
+      "lv": 9,
+      "id": "campaign_09",
+      "pictureId": "cb_009",
+      "role": "Normal",
+      "tier": "normal",
+      "hard": false,
+      "board": "7x8",
+      "phases": [
+        6,
+        6
+      ],
+      "geckos": 12,
+      "holes": 10,
+      "walls": 8,
+      "gecko_occ_pct": 49.0,
+      "empty_cells": 21,
+      "blocked_t0_pct": 33.3,
+      "init_exits": 4,
+      "slide_unblocks": 1,
+      "sol_peak_tray": 3,
+      "sol_unexp_sacrifices": 1,
+      "sol_partial_drains": 14,
+      "random_win_rate": 0.52,
+      "greedy_won": true,
+      "intro": [],
+      "mechs": [
+        "nested",
+        "hidden_color"
+      ],
+      "relax": [
+        0,
+        0.0,
+        0,
+        0,
+        0
+      ],
+      "csharpPick": "alt 4 (chọn theo bot C# sát đích độ khó T-116)"
+    }
+  },
+  {
+    "id": "campaign_10",
+    "pictureId": "cb_010",
+    "solutionOrder": [
+      6,
+      6,
+      5,
+      4,
+      4,
+      3,
+      2,
+      2,
+      1,
+      1,
+      0,
+      5,
+      4,
+      3,
+      2,
+      1,
+      0
+    ],
+    "metrics": {
+      "lv": 10,
+      "id": "campaign_10",
+      "pictureId": "cb_010",
+      "role": "HARD Boss 2",
+      "tier": "hard",
+      "hard": true,
+      "board": "7x8",
+      "phases": [
+        7,
+        6
+      ],
+      "geckos": 13,
+      "holes": 9,
+      "walls": 10,
+      "gecko_occ_pct": 53.9,
+      "empty_cells": 16,
+      "blocked_t0_pct": 71.4,
+      "init_exits": 2,
+      "slide_unblocks": 1,
+      "sol_peak_tray": 4,
+      "sol_unexp_sacrifices": 3,
+      "sol_partial_drains": 5,
+      "random_win_rate": 0.34,
+      "greedy_won": true,
+      "intro": [],
+      "mechs": [
+        "nested",
+        "hidden_color",
+        "frozen_gecko"
+      ],
+      "relax": [
+        0,
+        0.0,
+        0,
+        0,
+        0
+      ],
+      "csharpPick": "alt 6 (chọn theo bot C# sát đích độ khó T-116)"
+    }
+  },
+  {
+    "id": "campaign_11",
+    "pictureId": "cb_011",
+    "solutionOrder": [
+      6,
+      5,
+      4,
+      3,
+      2,
+      1,
+      0
+    ],
+    "metrics": {
+      "lv": 11,
+      "id": "campaign_11",
+      "pictureId": "cb_011",
+      "role": "Breather+NEW",
+      "tier": "breather",
+      "hard": false,
+      "board": "7x8",
+      "phases": [
+        7
+      ],
+      "geckos": 7,
+      "holes": 7,
+      "walls": 3,
+      "gecko_occ_pct": 49.1,
+      "empty_cells": 19,
+      "blocked_t0_pct": 28.6,
+      "init_exits": 5,
+      "slide_unblocks": 2,
+      "sol_peak_tray": 3,
+      "sol_unexp_sacrifices": 1,
+      "sol_partial_drains": 6,
+      "random_win_rate": 0.64,
+      "greedy_won": true,
+      "intro": [
+        "rock"
+      ],
+      "mechs": [
+        "rock"
+      ],
+      "relax": [
+        0,
+        0.0,
+        0,
+        0,
+        0
+      ],
+      "csharpPick": "alt 4 (chọn theo bot C# sát đích độ khó T-116)"
+    }
+  },
+  {
+    "id": "campaign_12",
+    "pictureId": "cb_012",
+    "solutionOrder": [
+      5,
+      4,
+      3,
+      2,
+      1,
+      0,
+      5,
+      5,
+      4,
+      3,
+      3,
+      2,
+      2,
+      1,
+      0
+    ],
+    "metrics": {
+      "lv": 12,
+      "id": "campaign_12",
+      "pictureId": "cb_012",
+      "role": "Normal",
+      "tier": "normal",
+      "hard": false,
+      "board": "7x8",
+      "phases": [
+        6,
+        6
+      ],
+      "geckos": 12,
+      "holes": 8,
+      "walls": 8,
+      "gecko_occ_pct": 55.8,
+      "empty_cells": 14,
+      "blocked_t0_pct": 50.0,
+      "init_exits": 3,
+      "slide_unblocks": 0,
+      "sol_peak_tray": 4,
+      "sol_unexp_sacrifices": 2,
+      "sol_partial_drains": 9,
+      "random_win_rate": 0.5,
+      "greedy_won": true,
+      "intro": [],
+      "mechs": [
+        "rock",
+        "nested"
+      ],
+      "relax": [
+        0,
+        0.0,
+        0,
+        0,
+        0
+      ],
+      "csharpPick": "alt 2 (chọn theo bot C# sát đích độ khó T-116)"
+    }
+  },
+  {
+    "id": "campaign_13",
+    "pictureId": "cb_013",
+    "solutionOrder": [
+      7,
+      6,
+      5,
+      4,
+      3,
+      2,
+      1,
+      0
+    ],
+    "metrics": {
+      "lv": 13,
+      "id": "campaign_13",
+      "pictureId": "cb_013",
+      "role": "NEW LockKey",
+      "tier": "breather",
+      "hard": false,
+      "board": "7x8",
+      "phases": [
+        8
+      ],
+      "geckos": 8,
+      "holes": 8,
+      "walls": 3,
+      "gecko_occ_pct": 60.4,
+      "empty_cells": 13,
+      "blocked_t0_pct": 37.5,
+      "init_exits": 5,
+      "slide_unblocks": 1,
+      "sol_peak_tray": 3,
+      "sol_unexp_sacrifices": 1,
+      "sol_partial_drains": 7,
+      "random_win_rate": 0.64,
+      "greedy_won": true,
+      "intro": [
+        "lock_key"
+      ],
+      "mechs": [
+        "lock_key"
+      ],
+      "relax": [
+        "no_decoy"
+      ]
+    }
+  },
+  {
+    "id": "campaign_14",
+    "pictureId": "cb_014",
+    "solutionOrder": [
+      6,
+      5,
+      4,
+      3,
+      2,
+      1,
+      0,
+      5,
+      4,
+      3,
+      2,
+      1,
+      0
+    ],
+    "metrics": {
+      "lv": 14,
+      "id": "campaign_14",
+      "pictureId": "cb_014",
+      "role": "Normal",
+      "tier": "normal",
+      "hard": false,
+      "board": "7x8",
+      "phases": [
+        7,
+        6
+      ],
+      "geckos": 13,
+      "holes": 9,
+      "walls": 4,
+      "gecko_occ_pct": 52.8,
+      "empty_cells": 20,
+      "blocked_t0_pct": 57.1,
+      "init_exits": 3,
+      "slide_unblocks": 1,
+      "sol_peak_tray": 4,
+      "sol_unexp_sacrifices": 1,
+      "sol_partial_drains": 10,
+      "random_win_rate": 0.34,
+      "greedy_won": true,
+      "intro": [],
+      "mechs": [
+        "lock_key",
+        "hidden_color"
+      ],
+      "relax": [
+        0,
+        0.0,
+        0,
+        0,
+        0
+      ],
+      "csharpPick": "alt 4 (chọn theo bot C# sát đích độ khó T-116)"
+    }
+  },
+  {
+    "id": "campaign_15",
+    "pictureId": "cb_015",
+    "solutionOrder": [
+      6,
+      6,
+      5,
+      4,
+      4,
+      3,
+      2,
+      1,
+      1,
+      0,
+      0,
+      6,
+      5,
+      4,
+      3,
+      2,
+      1,
+      0
+    ],
+    "metrics": {
+      "lv": 15,
+      "id": "campaign_15",
+      "pictureId": "cb_015",
+      "role": "HARD Boss 3",
+      "tier": "hard",
+      "hard": true,
+      "board": "7x8",
+      "phases": [
+        7,
+        7
+      ],
+      "geckos": 14,
+      "holes": 10,
+      "walls": 6,
+      "gecko_occ_pct": 60.4,
+      "empty_cells": 14,
+      "blocked_t0_pct": 42.9,
+      "init_exits": 4,
+      "slide_unblocks": 0,
+      "sol_peak_tray": 4,
+      "sol_unexp_sacrifices": 2,
+      "sol_partial_drains": 13,
+      "random_win_rate": 0.3,
+      "greedy_won": false,
+      "intro": [],
+      "mechs": [
+        "lock_key",
+        "nested",
+        "rock"
+      ],
+      "relax": [
+        0,
+        0.0,
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  {
+    "id": "campaign_16",
+    "pictureId": "cb_016",
+    "solutionOrder": [
+      7,
+      6,
+      5,
+      4,
+      3,
+      2,
+      1,
+      0
+    ],
+    "metrics": {
+      "lv": 16,
+      "id": "campaign_16",
+      "pictureId": "cb_016",
+      "role": "Breather+NEW",
+      "tier": "breather",
+      "hard": false,
+      "board": "7x8",
+      "phases": [
+        8
+      ],
+      "geckos": 8,
+      "holes": 8,
+      "walls": 1,
+      "gecko_occ_pct": 52.7,
+      "empty_cells": 18,
+      "blocked_t0_pct": 25.0,
+      "init_exits": 6,
+      "slide_unblocks": 1,
+      "sol_peak_tray": 3,
+      "sol_unexp_sacrifices": 1,
+      "sol_partial_drains": 7,
+      "random_win_rate": 0.5,
+      "greedy_won": true,
+      "intro": [
+        "frozen_hole"
+      ],
+      "mechs": [
+        "frozen_hole"
+      ],
+      "relax": [
+        0,
+        0.0,
+        0,
+        0,
+        0
+      ],
+      "csharpPick": "alt 3 (chọn theo bot C# sát đích độ khó T-116)"
+    }
+  },
+  {
+    "id": "campaign_17",
+    "pictureId": "cb_017",
+    "solutionOrder": [
+      6,
+      6,
+      5,
+      5,
+      4,
+      4,
+      3,
+      2,
+      1,
+      0,
+      5,
+      4,
+      3,
+      2,
+      1,
+      0
+    ],
+    "metrics": {
+      "lv": 17,
+      "id": "campaign_17",
+      "pictureId": "cb_017",
+      "role": "Normal",
+      "tier": "normal",
+      "hard": false,
+      "board": "7x8",
+      "phases": [
+        7,
+        6
+      ],
+      "geckos": 13,
+      "holes": 9,
+      "walls": 8,
+      "gecko_occ_pct": 54.8,
+      "empty_cells": 19,
+      "blocked_t0_pct": 42.9,
+      "init_exits": 4,
+      "slide_unblocks": 0,
+      "sol_peak_tray": 4,
+      "sol_unexp_sacrifices": 2,
+      "sol_partial_drains": 11,
+      "random_win_rate": 0.48,
+      "greedy_won": false,
+      "intro": [],
+      "mechs": [
+        "frozen_hole",
+        "nested",
+        "frozen_gecko"
+      ],
+      "relax": [
+        0,
+        0.0,
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  {
+    "id": "campaign_18",
+    "pictureId": "cb_018",
+    "solutionOrder": [
+      6,
+      5,
+      4,
+      3,
+      2,
+      1,
+      0,
+      6,
+      5,
+      4,
+      3,
+      2,
+      1,
+      0
+    ],
+    "metrics": {
+      "lv": 18,
+      "id": "campaign_18",
+      "pictureId": "cb_018",
+      "role": "Normal",
+      "tier": "normal",
+      "hard": false,
+      "board": "7x8",
+      "phases": [
+        7,
+        7
+      ],
+      "geckos": 14,
+      "holes": 12,
+      "walls": 4,
+      "gecko_occ_pct": 55.6,
+      "empty_cells": 13,
+      "blocked_t0_pct": 57.1,
+      "init_exits": 3,
+      "slide_unblocks": 1,
+      "sol_peak_tray": 3,
+      "sol_unexp_sacrifices": 0,
+      "sol_partial_drains": 14,
+      "random_win_rate": 0.48,
+      "greedy_won": true,
+      "intro": [],
+      "mechs": [
+        "lock_key",
+        "hidden_color"
+      ],
+      "relax": [
+        0,
+        0.0,
+        0,
+        0,
+        0
+      ],
+      "csharpPick": "alt 2 (chọn theo bot C# sát đích độ khó T-116)"
+    }
+  },
+  {
+    "id": "campaign_19",
+    "pictureId": "cb_019",
+    "solutionOrder": [
+      6,
+      5,
+      4,
+      3,
+      2,
+      1,
+      0
+    ],
+    "metrics": {
+      "lv": 19,
+      "id": "campaign_19",
+      "pictureId": "cb_019",
+      "role": "NEW Floor",
+      "tier": "breather",
+      "hard": false,
+      "board": "7x8",
+      "phases": [
+        7
+      ],
+      "geckos": 7,
+      "holes": 7,
+      "walls": 3,
+      "gecko_occ_pct": 43.4,
+      "empty_cells": 23,
+      "blocked_t0_pct": 14.3,
+      "init_exits": 6,
+      "slide_unblocks": 1,
+      "sol_peak_tray": 2,
+      "sol_unexp_sacrifices": 0,
+      "sol_partial_drains": 6,
+      "random_win_rate": 0.62,
+      "greedy_won": true,
+      "intro": [
+        "color_floor"
+      ],
+      "mechs": [
+        "color_floor"
+      ],
+      "relax": [
+        0,
+        0.0,
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  {
+    "id": "campaign_20",
+    "pictureId": "cb_020",
+    "solutionOrder": [
+      4,
+      3,
+      2,
+      1,
+      0,
+      4,
+      3,
+      2,
+      1,
+      0,
+      4,
+      3,
+      2,
+      1,
+      0
+    ],
+    "metrics": {
+      "lv": 20,
+      "id": "campaign_20",
+      "pictureId": "cb_020",
+      "role": "HARD Boss 4",
+      "tier": "hard",
+      "hard": true,
+      "board": "7x8",
+      "phases": [
+        5,
+        5,
+        5
+      ],
+      "geckos": 15,
+      "holes": 12,
+      "walls": 15,
+      "gecko_occ_pct": 42.5,
+      "empty_cells": 23,
+      "blocked_t0_pct": 40.0,
+      "init_exits": 3,
+      "slide_unblocks": 0,
+      "sol_peak_tray": 4,
+      "sol_unexp_sacrifices": 2,
+      "sol_partial_drains": 11,
+      "random_win_rate": 0.2,
+      "greedy_won": true,
+      "intro": [],
+      "mechs": [
+        "color_floor",
+        "frozen_hole",
+        "lock_key"
+      ],
+      "relax": [
+        0,
+        0.0,
+        0,
+        0,
+        0
+      ],
+      "csharpPick": "alt 2 (chọn theo bot C# sát đích độ khó T-116)"
+    }
+  },
+  {
+    "id": "campaign_21",
+    "pictureId": "cb_021",
+    "solutionOrder": [
+      6,
+      5,
+      4,
+      3,
+      2,
+      1,
+      0,
+      7
+    ],
+    "metrics": {
+      "lv": 21,
+      "id": "campaign_21",
+      "pictureId": "cb_021",
+      "role": "Breather+NEW",
+      "tier": "breather",
+      "hard": false,
+      "board": "7x8",
+      "phases": [
+        7
+      ],
+      "geckos": 7,
+      "holes": 7,
+      "walls": 3,
+      "gecko_occ_pct": 50.9,
+      "empty_cells": 18,
+      "blocked_t0_pct": 28.6,
+      "init_exits": 5,
+      "slide_unblocks": 1,
+      "sol_peak_tray": 2,
+      "sol_unexp_sacrifices": 0,
+      "sol_partial_drains": 6,
+      "random_win_rate": 0.64,
+      "greedy_won": true,
+      "intro": [
+        "spawner"
+      ],
+      "mechs": [
+        "spawner"
+      ],
+      "relax": [
+        0,
+        0.0,
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  {
+    "id": "campaign_22",
+    "pictureId": "cb_022",
+    "solutionOrder": [
+      6,
+      5,
+      4,
+      3,
+      2,
+      1,
+      0,
+      7,
+      6,
+      5,
+      4,
+      3,
+      2,
+      1,
+      0
+    ],
+    "metrics": {
+      "lv": 22,
+      "id": "campaign_22",
+      "pictureId": "cb_022",
+      "role": "Normal",
+      "tier": "normal",
+      "hard": false,
+      "board": "7x8",
+      "phases": [
+        7,
+        7
+      ],
+      "geckos": 14,
+      "holes": 11,
+      "walls": 8,
+      "gecko_occ_pct": 59.6,
+      "empty_cells": 13,
+      "blocked_t0_pct": 85.7,
+      "init_exits": 1,
+      "slide_unblocks": 1,
+      "sol_peak_tray": 3,
+      "sol_unexp_sacrifices": 0,
+      "sol_partial_drains": 13,
+      "random_win_rate": 0.54,
+      "greedy_won": true,
+      "intro": [],
+      "mechs": [
+        "spawner",
+        "hidden_color",
+        "rock"
+      ],
+      "relax": [
+        0,
+        0.0,
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  {
+    "id": "campaign_23",
+    "pictureId": "cb_023",
+    "solutionOrder": [
+      6,
+      5,
+      4,
+      3,
+      2,
+      1,
+      0,
+      6,
+      6,
+      5,
+      4,
+      4,
+      3,
+      2,
+      2,
+      1,
+      0
+    ],
+    "metrics": {
+      "lv": 23,
+      "id": "campaign_23",
+      "pictureId": "cb_023",
+      "role": "Normal",
+      "tier": "normal",
+      "hard": false,
+      "board": "7x8",
+      "phases": [
+        7,
+        7
+      ],
+      "geckos": 14,
+      "holes": 11,
+      "walls": 8,
+      "gecko_occ_pct": 56.7,
+      "empty_cells": 17,
+      "blocked_t0_pct": 57.1,
+      "init_exits": 3,
+      "slide_unblocks": 0,
+      "sol_peak_tray": 2,
+      "sol_unexp_sacrifices": 0,
+      "sol_partial_drains": 13,
+      "random_win_rate": 0.5,
+      "greedy_won": false,
+      "intro": [],
+      "mechs": [
+        "color_floor",
+        "frozen_gecko",
+        "nested"
+      ],
+      "relax": [
+        0,
+        0.0,
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  {
+    "id": "campaign_24",
+    "pictureId": "cb_024",
+    "solutionOrder": [
+      6,
+      5,
+      4,
+      3,
+      2,
+      1,
+      0,
+      7,
+      6,
+      5,
+      4,
+      3,
+      2,
+      1,
+      0
+    ],
+    "metrics": {
+      "lv": 24,
+      "id": "campaign_24",
+      "pictureId": "cb_024",
+      "role": "Escalation",
+      "tier": "normal",
+      "hard": false,
+      "board": "7x8",
+      "phases": [
+        7,
+        7
+      ],
+      "geckos": 14,
+      "holes": 11,
+      "walls": 8,
+      "gecko_occ_pct": 52.9,
+      "empty_cells": 15,
+      "blocked_t0_pct": 71.4,
+      "init_exits": 2,
+      "slide_unblocks": 0,
+      "sol_peak_tray": 3,
+      "sol_unexp_sacrifices": 0,
+      "sol_partial_drains": 13,
+      "random_win_rate": 0.6,
+      "greedy_won": false,
+      "intro": [],
+      "mechs": [
+        "spawner",
+        "frozen_hole",
+        "lock_key"
+      ],
+      "relax": [
+        0,
+        0.0,
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  {
+    "id": "campaign_25",
+    "pictureId": "cb_025",
+    "solutionOrder": [
+      5,
+      4,
+      3,
+      2,
+      1,
+      0,
+      6,
+      4,
+      3,
+      2,
+      1,
+      0,
+      4,
+      3,
+      3,
+      2,
+      2,
+      1,
+      1,
+      0,
+      0
+    ],
+    "metrics": {
+      "lv": 25,
+      "id": "campaign_25",
+      "pictureId": "cb_025",
+      "role": "HARD Boss 5",
+      "tier": "hard",
+      "hard": true,
+      "board": "7x8",
+      "phases": [
+        6,
+        5,
+        5
+      ],
+      "geckos": 16,
+      "holes": 13,
+      "walls": 15,
+      "gecko_occ_pct": 48.4,
+      "empty_cells": 15,
+      "blocked_t0_pct": 33.3,
+      "init_exits": 4,
+      "slide_unblocks": 1,
+      "sol_peak_tray": 4,
+      "sol_unexp_sacrifices": 2,
+      "sol_partial_drains": 14,
+      "random_win_rate": 0.24,
+      "greedy_won": true,
+      "intro": [],
+      "mechs": [
+        "spawner",
+        "color_floor",
+        "nested"
+      ],
+      "relax": [
+        0,
+        0.0,
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  {
+    "id": "campaign_26",
+    "pictureId": "cb_026",
+    "solutionOrder": [
+      5,
+      2,
+      4,
+      3,
+      2,
+      1,
+      0
+    ],
+    "metrics": {
+      "lv": 26,
+      "id": "campaign_26",
+      "pictureId": "cb_026",
+      "role": "Breather+NEW",
+      "tier": "breather",
+      "hard": false,
+      "board": "7x8",
+      "phases": [
+        6
+      ],
+      "geckos": 6,
+      "holes": 6,
+      "walls": 3,
+      "gecko_occ_pct": 49.1,
+      "empty_cells": 21,
+      "blocked_t0_pct": 33.3,
+      "init_exits": 4,
+      "slide_unblocks": 2,
+      "sol_peak_tray": 3,
+      "sol_unexp_sacrifices": 0,
+      "sol_partial_drains": 7,
+      "random_win_rate": 0.96,
+      "greedy_won": true,
+      "intro": [
+        "linked"
+      ],
+      "mechs": [
+        "linked"
+      ],
+      "relax": [
+        0,
+        0.0,
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  {
+    "id": "campaign_27",
+    "pictureId": "cb_027",
+    "solutionOrder": [
+      5,
+      4,
+      3,
+      2,
+      1,
+      0,
+      2,
+      6,
+      5,
+      4,
+      3,
+      2,
+      1,
+      0
+    ],
+    "metrics": {
+      "lv": 27,
+      "id": "campaign_27",
+      "pictureId": "cb_027",
+      "role": "Normal",
+      "tier": "normal",
+      "hard": false,
+      "board": "7x8",
+      "phases": [
+        6,
+        7
+      ],
+      "geckos": 13,
+      "holes": 11,
+      "walls": 8,
+      "gecko_occ_pct": 57.7,
+      "empty_cells": 15,
+      "blocked_t0_pct": 50.0,
+      "init_exits": 3,
+      "slide_unblocks": 2,
+      "sol_peak_tray": 4,
+      "sol_unexp_sacrifices": 1,
+      "sol_partial_drains": 11,
+      "random_win_rate": 0.34,
+      "greedy_won": true,
+      "intro": [],
+      "mechs": [
+        "linked",
+        "frozen_hole",
+        "rock"
+      ],
+      "relax": [
+        0,
+        0.0,
+        0,
+        0,
+        0
+      ],
+      "csharpPick": "alt 1 (chọn theo bot C# sát đích độ khó T-116)"
+    }
+  },
+  {
+    "id": "campaign_28",
+    "pictureId": "cb_028",
+    "solutionOrder": [
+      5,
+      4,
+      4,
+      3,
+      2,
+      1,
+      0,
+      6,
+      5,
+      4,
+      3,
+      2,
+      2,
+      1,
+      1,
+      0,
+      0
+    ],
+    "metrics": {
+      "lv": 28,
+      "id": "campaign_28",
+      "pictureId": "cb_028",
+      "role": "Normal",
+      "tier": "normal",
+      "hard": false,
+      "board": "7x8",
+      "phases": [
+        6,
+        7
+      ],
+      "geckos": 13,
+      "holes": 12,
+      "walls": 8,
+      "gecko_occ_pct": 62.5,
+      "empty_cells": 13,
+      "blocked_t0_pct": 50.0,
+      "init_exits": 3,
+      "slide_unblocks": 0,
+      "sol_peak_tray": 4,
+      "sol_unexp_sacrifices": 1,
+      "sol_partial_drains": 12,
+      "random_win_rate": 0.36,
+      "greedy_won": false,
+      "intro": [],
+      "mechs": [
+        "linked",
+        "lock_key",
+        "nested"
+      ],
+      "relax": [
+        0,
+        0.0,
+        0,
+        0,
+        0
+      ],
+      "csharpPick": "alt 3 (chọn theo bot C# sát đích độ khó T-116)"
+    }
+  },
+  {
+    "id": "campaign_29",
+    "pictureId": "cb_029",
+    "solutionOrder": [
+      4,
+      3,
+      2,
+      2,
+      1,
+      0,
+      4,
+      3,
+      2,
+      1,
+      0,
+      4,
+      3,
+      2,
+      1,
+      0,
+      5
+    ],
+    "metrics": {
+      "lv": 29,
+      "id": "campaign_29",
+      "pictureId": "cb_029",
+      "role": "Escalation",
+      "tier": "normal",
+      "hard": false,
+      "board": "7x8",
+      "phases": [
+        5,
+        5,
+        5
+      ],
+      "geckos": 15,
+      "holes": 14,
+      "walls": 12,
+      "gecko_occ_pct": 41.7,
+      "empty_cells": 17,
+      "blocked_t0_pct": 20.0,
+      "init_exits": 4,
+      "slide_unblocks": 0,
+      "sol_peak_tray": 3,
+      "sol_unexp_sacrifices": 1,
+      "sol_partial_drains": 13,
+      "random_win_rate": 0.4,
+      "greedy_won": true,
+      "intro": [],
+      "mechs": [
+        "linked",
+        "color_floor",
+        "spawner"
+      ],
+      "relax": [
+        0,
+        0.0,
+        0,
+        0,
+        0
+      ],
+      "csharpPick": "alt 0 (chọn theo bot C# sát đích độ khó T-116)"
+    }
+  },
+  {
+    "id": "campaign_30",
+    "pictureId": "cb_030",
+    "solutionOrder": [
+      5,
+      4,
+      3,
+      2,
+      1,
+      0,
+      5,
+      5,
+      4,
+      4,
+      3,
+      2,
+      1,
+      1,
+      0,
+      0,
+      3,
+      2,
+      1,
+      1,
+      0
+    ],
+    "metrics": {
+      "lv": 30,
+      "id": "campaign_30",
+      "pictureId": "cb_030",
+      "role": "FINALE",
+      "tier": "final",
+      "hard": true,
+      "board": "7x8",
+      "phases": [
+        6,
+        6,
+        4
+      ],
+      "geckos": 16,
+      "holes": 15,
+      "walls": 9,
+      "gecko_occ_pct": 45.9,
+      "empty_cells": 19,
+      "blocked_t0_pct": 50.0,
+      "init_exits": 3,
+      "slide_unblocks": 1,
+      "sol_peak_tray": 4,
+      "sol_unexp_sacrifices": 3,
+      "sol_partial_drains": 14,
+      "random_win_rate": 0.14,
+      "greedy_won": true,
+      "intro": [],
+      "mechs": [
+        "lock_key",
+        "nested",
+        "linked"
+      ],
+      "relax": [
+        0,
+        0.0,
+        0,
+        0,
+        0
+      ]
+    }
+  }
+]

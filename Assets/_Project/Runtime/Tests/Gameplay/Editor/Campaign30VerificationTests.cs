@@ -49,7 +49,7 @@ namespace SnackyGo.Features.Gameplay.Tests
             List<LevelData> allLevels = new List<LevelData>(30);
             List<string> errors = new List<string>();
             HashSet<int> expectedHardLevels = new HashSet<int> { 5, 10, 15, 20, 25, 30 };
-            HashSet<int> expectedNewLevels = new HashSet<int> { 3, 6, 9, 11, 14, 16, 19, 21, 26 };
+            HashSet<int> expectedNewLevels = new HashSet<int> { 3, 6, 8, 11, 13, 16, 19, 21, 26 };
 
             for (int i = 0; i < 30; i++)
             {
@@ -70,6 +70,20 @@ namespace SnackyGo.Features.Gameplay.Tests
                 errors.Clear();
                 bool colorOk = LevelValidator.CheckColorInvariant(level, pic, errors);
                 Assert.IsTrue(colorOk, $"Màn {lvNum} ({level.id}) lỗi CheckColorInvariant:\n{string.Join("\n", errors)}");
+
+                // Mọi phase cùng cỡ, bảng <= 8x8, tối đa 3 loại cơ chế trên cả màn.
+                for (int p = 0; p < level.PhaseCount; p++)
+                {
+                    BoardData pb = level.GetPhaseBoard(p);
+                    Assert.AreEqual(level.board.rows, pb.rows, $"Màn {lvNum} phase {p + 1} khác số hàng.");
+                    Assert.AreEqual(level.board.cols, pb.cols, $"Màn {lvNum} phase {p + 1} khác số cột.");
+                    Assert.LessOrEqual(pb.cols, 8, $"Màn {lvNum} phase {p + 1} quá 8 cột.");
+                    Assert.LessOrEqual(pb.rows, 8, $"Màn {lvNum} phase {p + 1} quá 8 hàng.");
+                }
+
+                HashSet<string> mechanics = new HashSet<string>();
+                LevelSelectRules.CollectLevelMechanics(level, mechanics);
+                Assert.LessOrEqual(mechanics.Count, 3, $"Màn {lvNum} ({level.id}) có {mechanics.Count} loại cơ chế: {string.Join(", ", mechanics)}.");
 
                 ManifestEntry entry = wrapper.items[i];
                 Assert.AreEqual(level.id, entry.id, $"Manifest lệch id ở màn {lvNum}.");

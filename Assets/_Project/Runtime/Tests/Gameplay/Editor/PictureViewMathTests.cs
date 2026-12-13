@@ -52,13 +52,16 @@ namespace SnackyGo.Features.Gameplay.Tests
         }
 
         [Test]
-        public void LayoutMath_KhungCoDinh_KhongDoiTheoTranhVaBang()
+        public void LayoutMath_KhungCoDinh_KhongDoiTheoTranh_BangThapThiKhungCaoHon()
         {
             float sin = Mathf.Sin(38f * Mathf.Deg2Rad);
-            Rect a = LayoutMath.Compute(9f / 19.5f, 0.05f, 0.03f, 15, 15, 5, 7, sin, 1.47f, 0.32f).Picture;
+            Rect a = LayoutMath.Compute(9f / 19.5f, 0.05f, 0.03f, 15, 15, 9, 11, sin, 1.47f, 0.32f).Picture;
             Rect b = LayoutMath.Compute(9f / 19.5f, 0.05f, 0.03f, 30, 20, 9, 11, sin, 1.47f, 0.32f).Picture;
+            Rect small = LayoutMath.Compute(9f / 19.5f, 0.05f, 0.03f, 30, 20, 5, 7, sin, 1.47f, 0.32f).Picture;
             Assert.AreEqual(a, b);
             Assert.AreEqual(LayoutMath.FixedPictureWidthPx / LayoutMath.PxPerUnit, a.width, Epsilon);
+            // T-106 (như HoleOut): bảng ít hàng chừa chỗ thì tranh cao lên.
+            Assert.GreaterOrEqual(small.height, a.height - Epsilon);
         }
 
         [Test]

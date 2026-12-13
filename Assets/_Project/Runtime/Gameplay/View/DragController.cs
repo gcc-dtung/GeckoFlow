@@ -971,6 +971,7 @@ namespace SnackyGo.Features.Gameplay
         private void TryPlayHoleReject(Cell cell, StepBlock reason)
         {
             if (reason != StepBlock.HoleWrongColor
+                && reason != StepBlock.TrayFull
                 && reason != StepBlock.HoleClosed
                 && reason != StepBlock.HoleFrozen)
             {

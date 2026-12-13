@@ -131,6 +131,9 @@ namespace SnackyGo.Features.Gameplay
             return col > maxCol ? maxCol : col;
         }
 
+        /// <summary>Số bước nhảy giữa ô cửa và miệng lỗ khay; các ô ảo (cửa.R + 1 .. + HopSteps) nằm dưới ô cửa, cửa.R + HopSteps + 1 là lòng lỗ.</summary>
+        public const int HopSteps = 3;
+
         public static int DoorRow(int height) => height + PictureModel.BottomCorridorRows - 1;
 
         /// <summary>
@@ -200,7 +203,8 @@ namespace SnackyGo.Features.Gameplay
                     continue;
                 }
 
-                bool outside = worm.State != WormState.Home && worm.BodyList.Count > 0;
+                // Đầu còn trong đoạn nhảy (dưới ô cửa) thì lập kế hoạch từ ô cửa.
+                bool outside = worm.State != WormState.Home && worm.BodyList.Count > 0 && worm.BodyList[0].R <= _doors[i].R;
                 _planRequests.Add(new WormPlanner.Request
                 {
                     Slot = i,
@@ -534,9 +538,11 @@ namespace SnackyGo.Features.Gameplay
                 if (FindHomeTrip(worm, slot))
                 {
                     CommitTrip(worm);
+                    // Xuất phát trong lòng lỗ, nhảy HopSteps + 1 bước lên ô cửa rồi mới đi đường (ProcessMoveSteps).
                     Cell door = _doors[worm.SlotIndex];
-                    worm.BodyList.Add(door);
-                    worm.PrevBodyList.Add(door);
+                    Cell inHole = new Cell(door.R + HopSteps + 1, door.C);
+                    worm.BodyList.Add(inHole);
+                    worm.PrevBodyList.Add(inHole);
                     worm.TurnSides.Add(default);
                     worm.Direction = Cell.Dirs4[0];
                     worm.StepProgress = 0f;
@@ -674,27 +680,24 @@ namespace SnackyGo.Features.Gameplay
 
                 if (worm.State == WormState.Back && !worm.HasRemainingPath)
                 {
-                    // Hoàn thành bước hình ảnh cuối trước khi chui xuống lỗ.
+                    // Đầu đã tới ô cửa: cả thân nhảy xuống lỗ theo từng bước (ProcessInSteps).
                     worm.State = WormState.In;
                     worm.ClearPath();
-                    worm.PrevBodyList.Clear();
-                    worm.PrevBodyList.AddRange(worm.BodyList);
                     worm.HeadEnteringHole = true;
-                    worm.StepAccumulator -= 1f;
-                    // Keep the diving head for this interval. Each follower takes its leader's old position.
-                    for (int i = worm.BodyList.Count - 1; i > 0; i--)
-                    {
-                        worm.BodyList[i] = worm.PrevBodyList[i - 1];
-                        worm.TurnSides[i] = worm.TurnSides[i - 1];
-                    }
-                    Cell lip = worm.PrevBodyList[0];
-                    worm.BodyList[0] = new Cell(lip.R + 1, lip.C); // Lòng lỗ, bên dưới hành lang cuối.
-                    worm.TurnSides[0] = default;
-                    _trafficRevision++;
                     worm.InStartCount = worm.BodyList.Count;
-                    WormSegmentEnteringTray?.Invoke(worm.SlotIndex, 0);
+                    _trafficRevision++;
                     ProcessInSteps(worm, slot);
                     return;
+                }
+
+                Cell hopHead = worm.BodyList[0];
+                if (worm.State == WormState.Seek && hopHead.R > _doors[worm.SlotIndex].R)
+                {
+                    // Đang nhảy từ lòng lỗ lên ô cửa: chưa đi đường, chưa ăn.
+                    worm.StepAccumulator -= 1f;
+                    AdvanceBody(worm, new WormStep(new Cell(hopHead.R - 1, hopHead.C)), false);
+                    _trafficRevision++;
+                    continue;
                 }
 
                 worm.StepAccumulator -= 1f;
@@ -771,25 +774,23 @@ namespace SnackyGo.Features.Gameplay
         {
             int slotIndex = worm.SlotIndex;
 
+            int holeRow = _doors[slotIndex].R + HopSteps + 1;
+
             while (worm.StepAccumulator >= 1f && worm.BodyList.Count > 0)
             {
                 worm.StepAccumulator -= 1f;
 
-                int remainingSegments = worm.BodyList.Count;
-                int newCount = remainingSegments - 1;
-
-                // Đầu dẫn qua cửa, các đốt phía sau trượt tiến lên một vị trí.
-                worm.PrevBodyList.Clear();
-                for (int k = 1; k < remainingSegments; k++)
+                // Cả thân trượt một ô theo đường nhảy: đốt dẫn xuống sâu thêm, mỗi đốt vào chỗ đốt trước.
+                Cell lead = worm.BodyList[0];
+                AdvanceBody(worm, new WormStep(new Cell(lead.R + 1, lead.C)), false);
+                _trafficRevision++;
+                if (worm.BodyList[0].R <= holeRow)
                 {
-                    worm.PrevBodyList.Add(worm.BodyList[k]);
+                    continue;
                 }
 
-                worm.HeadEnteringHole = false;
-                worm.BodyList.RemoveAt(newCount);
-                worm.TurnSides.RemoveAt(newCount);
-                _trafficRevision++;
-
+                // Đốt dẫn đã chìm hẳn trong lỗ: bỏ khỏi thân.
+                int remainingSegments = worm.BodyList.Count;
                 if (worm.Eaten > 0)
                 {
                     int share = (worm.Eaten + remainingSegments - 1) / remainingSegments;
@@ -797,11 +798,11 @@ namespace SnackyGo.Features.Gameplay
                     _tray.ReturnShown(slotIndex, share);
                 }
 
-                // Mỗi bước thêm một đốt qua cửa; bước cuối (newCount = 0) chỉ là đốt đã ở trong lỗ tụt hẳn xuống.
-                if (newCount > 0)
-                {
-                    WormSegmentEnteringTray?.Invoke(slotIndex, worm.InStartCount - newCount);
-                }
+                WormSegmentEnteringTray?.Invoke(slotIndex, worm.InStartCount - remainingSegments);
+                worm.BodyList.RemoveAt(0);
+                worm.PrevBodyList.RemoveAt(0);
+                worm.TurnSides.RemoveAt(0);
+                worm.HeadEnteringHole = false;
             }
 
             if (worm.BodyList.Count == 0)

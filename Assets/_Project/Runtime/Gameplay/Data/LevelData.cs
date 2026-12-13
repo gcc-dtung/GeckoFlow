@@ -32,6 +32,30 @@ namespace SnackyGo.Features.Gameplay
         /// <summary>Dữ liệu bố cục bảng tắc kè.</summary>
         public BoardData board;
 
+        /// <summary>Các phase sau của màn (phase 2, 3), cùng rows x cols với <see cref="board"/>; rỗng = màn 1 phase.</summary>
+        public List<BoardData> phases = new List<BoardData>();
+
+        /// <summary>Tổng số phase của màn (phase 1 = <see cref="board"/>).</summary>
+        public int PhaseCount => 1 + (phases?.Count ?? 0);
+
+        /// <summary>Lấy bảng của phase <paramref name="index"/> (0 = <see cref="board"/>, k = <c>phases[k-1]</c>).</summary>
+        public BoardData GetPhaseBoard(int index)
+        {
+            return index <= 0 ? board : phases[index - 1];
+        }
+
+        /// <summary>
+        /// Bản sao nông của màn với <see cref="board"/> là bảng phase <paramref name="index"/> và không còn phase phụ,
+        /// để code đọc <c>level.board</c> chạy được cho từng phase.
+        /// </summary>
+        public LevelData ForPhase(int index)
+        {
+            LevelData copy = (LevelData)MemberwiseClone();
+            copy.board = GetPhaseBoard(index);
+            copy.phases = new List<BoardData>();
+            return copy;
+        }
+
         /// <summary>Giải mã <see cref="LevelData"/> từ chuỗi JSON.</summary>
         public static LevelData FromJson(string json)
         {

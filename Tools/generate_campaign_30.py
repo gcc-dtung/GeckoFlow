@@ -74,10 +74,12 @@ class PictureSim:
         w, h, g = self.w, self.h, self.grid
         vis = [[False] * w for _ in range(h)]
         q = deque()
-        for c in range(w):
-            if g[h - 1][c] == -1:
-                vis[h - 1][c] = True
-                q.append((h - 1, c))
+        # Như C# PictureModel (T-085): loang từ ô trống trên cả 4 mép khung, pixel nằm trên mép nào cũng lộ.
+        for r in range(h):
+            for c in range(w):
+                if (r == 0 or r == h - 1 or c == 0 or c == w - 1) and g[r][c] == -1 and not vis[r][c]:
+                    vis[r][c] = True
+                    q.append((r, c))
         while q:
             r, c = q.popleft()
             for dr, dc in DIRS4:
@@ -92,7 +94,7 @@ class PictureSim:
                 col = g[r][c]
                 if col == -1:
                     continue
-                is_exp = (r == h - 1)
+                is_exp = (r == 0 or r == h - 1 or c == 0 or c == w - 1)
                 if not is_exp:
                     for dr, dc in DIRS4:
                         nr, nc = r + dr, c + dc
@@ -176,8 +178,8 @@ def tray_push(tray, col, val):
 # 2. Exact BoardModel + MoveFinder + All 9 Mechanics (matching C#)
 # ---------------------------------------------------------------------------
 class BoardSim:
-    def __init__(self, level_data, pic_data):
-        b = level_data["board"]
+    def __init__(self, level_data, pic_data, board=None):
+        b = level_data["board"] if board is None else board  # board: bảng của 1 phase
         self.rows = b["rows"]
         self.cols = b["cols"]
         self.key_to_idx = {e["key"]: i for i, e in enumerate(pic_data["palette"])}
@@ -593,8 +595,46 @@ class BoardSim:
 # ---------------------------------------------------------------------------
 # 3. Verification & Bot Simulation (Matches LevelPlaytester.cs)
 # ---------------------------------------------------------------------------
+def level_boards(level_data):
+    """Các bảng của màn: phase 1 = "board", phase 2..3 = "phases"."""
+    return [level_data["board"]] + level_data.get("phases", [])
+
+
+class MultiBoard:
+    """Chạy lần lượt các phase: bảng hết tắc kè thì bảng phase kế hiện ngay (tranh + khay dùng chung, giữ ở ngoài)."""
+
+    def __init__(self, level_data, pic_data):
+        self.boards = [BoardSim(level_data, pic_data, b) for b in level_boards(level_data)]
+        self.phase = 0
+
+    @property
+    def cur(self):
+        return self.boards[self.phase]
+
+    def advance(self):
+        """Sang phase kế khi bảng hiện tại hết tắc kè. False nếu còn spawner chưa nhả (lời giải hỏng)."""
+        while self.phase + 1 < len(self.boards) and all(g["gone"] for g in self.cur.geckos):
+            if not all(sp["spawned"] for sp in self.cur.spawners):
+                return False
+            self.phase += 1
+        return True
+
+    def find_all_exits(self, **kw):
+        return self.cur.find_all_exits(**kw)
+
+    def apply_exit_move(self, move):
+        return self.cur.apply_exit_move(move)
+
+    def finished(self):
+        """Mọi phase đã qua, mọi tắc kè gone, mọi spawner đã nhả."""
+        if not self.advance() or self.phase != len(self.boards) - 1:
+            return False
+        return all(g["gone"] for g in self.cur.geckos) and all(sp["spawned"] for sp in self.cur.spawners)
+
+
 def verify_solution_order(level_data, pic_data, order):
-    board = BoardSim(level_data, pic_data)
+    """order = danh sách phẳng id tắc kè: id phase 1, rồi id phase 2 (đếm lại từ 0), ..."""
+    board = MultiBoard(level_data, pic_data)
     pic = PictureSim(pic_data)
     tray = [None] * level_data.get("traySlots", 4)
     peak_tray = 0
@@ -607,6 +647,8 @@ def verify_solution_order(level_data, pic_data, order):
         resolve_tray_instant(pic, tray)
         if tray_occupied(tray) >= len(tray):
             return False, f"TrayFull before step {step}", {}
+        if not board.advance():
+            return False, f"Spawner chưa nhả khi hết phase {board.phase} tại bước {step}", {}
         exits = board.find_all_exits()
         if not exits:
             return False, f"NoMoves at step {step}", {}
@@ -627,9 +669,10 @@ def verify_solution_order(level_data, pic_data, order):
         else:
             full_drains += 1
 
-        path_cells = list(board.geckos[gid]["cells"]) + [st[1] for st in chosen["path"][:-1]]
+        path_cells = list(board.cur.geckos[gid]["cells"]) + [st[1] for st in chosen["path"][:-1]]
         traces.append({
             "step": step,
+            "phase": board.phase,
             "gecko_id": gid,
             "hole_id": chosen["hole_id"],
             "color": chosen["color"],
@@ -648,10 +691,8 @@ def verify_solution_order(level_data, pic_data, order):
         resolve_tray_instant(pic, tray)
 
     resolve_tray_instant(pic, tray)
-    all_gone = all(g["gone"] for g in board.geckos)
-    all_spawned = all(sp["spawned"] for sp in board.spawners)
-    if pic.pixels_left != 0 or tray_occupied(tray) != 0 or not all_gone or not all_spawned:
-        return False, f"Not won: pxLeft={pic.pixels_left}, tray={tray_occupied(tray)}, gone={all_gone}, spawned={all_spawned}", {}
+    if pic.pixels_left != 0 or tray_occupied(tray) != 0 or not board.finished():
+        return False, f"Not won: pxLeft={pic.pixels_left}, tray={tray_occupied(tray)}, phase={board.phase}", {}
 
     return True, "", {
         "peak_tray": peak_tray,
@@ -669,7 +710,7 @@ def run_bots(level_data, pic_data, random_runs=35, seed=123, bot_max_states=500)
     no_move_losses = 0
     peak_sum = 0
     for _ in range(random_runs):
-        board = BoardSim(level_data, pic_data)
+        board = MultiBoard(level_data, pic_data)
         pic = PictureSim(pic_data)
         tray = [None] * level_data.get("traySlots", 4)
         pk = 0
@@ -681,6 +722,9 @@ def run_bots(level_data, pic_data, random_runs=35, seed=123, bot_max_states=500)
                 break
             if tray_occupied(tray) >= len(tray):
                 outcome = "tray_full"
+                break
+            if not board.advance():
+                outcome = "no_moves"
                 break
             exits = board.find_all_exits(max_path=24, max_states=bot_max_states)
             if not exits:
@@ -702,7 +746,7 @@ def run_bots(level_data, pic_data, random_runs=35, seed=123, bot_max_states=500)
         peak_sum += pk
 
     # Deterministic Greedy bot (GDD 6.3 formula: 100 + 10*min(exp, val) - val)
-    board = BoardSim(level_data, pic_data)
+    board = MultiBoard(level_data, pic_data)
     pic = PictureSim(pic_data)
     tray = [None] * level_data.get("traySlots", 4)
     g_pk = 0
@@ -713,6 +757,8 @@ def run_bots(level_data, pic_data, random_runs=35, seed=123, bot_max_states=500)
             g_won = True
             break
         if tray_occupied(tray) >= len(tray):
+            break
+        if not board.advance():
             break
         exits = board.find_all_exits(max_path=26, max_states=1200)
         if not exits:
@@ -1120,34 +1166,47 @@ def place_gecko_blocking_walk(
 # ---------------------------------------------------------------------------
 # 6. Safe Mechanics Injection (Mirrors MechanicPlacer.cs)
 # ---------------------------------------------------------------------------
-def apply_mechanics(level_data, pic_data, order, wanted_mechs, tier, rng):
+def apply_mechanics(level_data, pic_data, orders, phase, wanted_mechs, tier, rng):
     """
     Injects each requested mechanic safely, verifying via verify_solution_order
     after every injection and rolling back if any check fails.
+    Chỉ sửa bảng của phase `phase`; orders = danh sách thứ tự giải theo từng phase (orders[phase] bị sửa tại chỗ),
+    còn kiểm chứng chạy cả màn với thứ tự phẳng.
     """
     applied = []
-    board = level_data["board"]
+    order = orders[phase]
+    pre = [x for o in orders[:phase] for x in o]
+    suf = [x for o in orders[phase + 1:] for x in o]
+    step_off = len(pre)  # bước phẳng -> bước trong phase
+
+    def get_board():
+        return level_data["board"] if phase == 0 else level_data["phases"][phase - 1]
+
+    def full_order():
+        return pre + order + suf
+    board = get_board()
     palette_keys = [e["key"] for e in pic_data["palette"]]
 
     def commit_or_rollback(snap_board, snap_order):
-        ok, _, _ = verify_solution_order(level_data, pic_data, order)
+        ok, _, _ = verify_solution_order(level_data, pic_data, full_order())
         if not ok:
             # Mutate in-place so local `board` references always stay in sync!
-            level_data["board"].clear()
-            level_data["board"].update(snap_board)
+            get_board().clear()
+            get_board().update(snap_board)
             order[:] = snap_order
             return False
         return True
 
     # Re-trace paths helper
     def get_traces():
-        ok, _, info = verify_solution_order(level_data, pic_data, order)
-        return info.get("traces", []) if ok else []
+        ok, _, info = verify_solution_order(level_data, pic_data, full_order())
+        # Chỉ lấy vết của phase đang gắn; step đổi về bước trong phase (khớp `order`)
+        return [dict(t, step=t["step"] - step_off) for t in info.get("traces", []) if t["phase"] == phase] if ok else []
 
     for mech in wanted_mechs:
-        snap_b = copy.deepcopy(level_data["board"])
+        snap_b = copy.deepcopy(get_board())
         snap_o = list(order)
-        board = level_data["board"]
+        board = get_board()
 
         if mech == "frozen_gecko":
             count_to_add = MECH_COUNT[tier]
@@ -1164,7 +1223,7 @@ def apply_mechanics(level_data, pic_data, order, wanted_mechs, tier, rng):
                 sb, so = copy.deepcopy(board), list(order)
                 board["geckos"][gid]["frozen"] = n_val
                 if commit_or_rollback(sb, so):
-                    board = level_data["board"]
+                    board = get_board()
                     added += 1
             if added > 0:
                 applied.append(mech)
@@ -1184,7 +1243,7 @@ def apply_mechanics(level_data, pic_data, order, wanted_mechs, tier, rng):
                 sb, so = copy.deepcopy(board), list(order)
                 board["geckos"][gid]["hidden"] = n_val
                 if commit_or_rollback(sb, so):
-                    board = level_data["board"]
+                    board = get_board()
                     added += 1
             if added > 0:
                 applied.append(mech)
@@ -1216,7 +1275,7 @@ def apply_mechanics(level_data, pic_data, order, wanted_mechs, tier, rng):
                     board["geckos"][locked_id]["lockColor"] = lcol
                     board["geckos"][key_id]["keyColor"] = lcol
                     if commit_or_rollback(sb, so):
-                        board = level_data["board"]
+                        board = get_board()
                         added += 1
                         break
             if added > 0:
@@ -1239,7 +1298,7 @@ def apply_mechanics(level_data, pic_data, order, wanted_mechs, tier, rng):
                 sb, so = copy.deepcopy(board), list(order)
                 board["holes"][hid]["frozen"] = n_val
                 if commit_or_rollback(sb, so):
-                    board = level_data["board"]
+                    board = get_board()
                     added += 1
             if added > 0:
                 applied.append(mech)
@@ -1286,7 +1345,7 @@ def apply_mechanics(level_data, pic_data, order, wanted_mechs, tier, rng):
                     "n": n_val,
                 })
                 if commit_or_rollback(sb, so):
-                    board = level_data["board"]
+                    board = get_board()
                     occ_static.add(cell)
                     added += 1
             if added > 0:
@@ -1336,7 +1395,7 @@ def apply_mechanics(level_data, pic_data, order, wanted_mechs, tier, rng):
                     board["holes"][hid]["colors"].insert(ins_idx, inner_col)
                     order.insert(last_tr["step"] + 1, gid)
                     if commit_or_rollback(sb, so):
-                        board = level_data["board"]
+                        board = get_board()
                         traces = get_traces()
                         added += 1
                         break
@@ -1379,7 +1438,7 @@ def apply_mechanics(level_data, pic_data, order, wanted_mechs, tier, rng):
                 for r, c in pick:
                     board["floors"].append({"r": r, "c": c, "color": ck})
                 if commit_or_rollback(sb, so):
-                    board = level_data["board"]
+                    board = get_board()
                     added += len(pick)
                     if added >= (4 if tier in ("hard", "final") else 2):
                         break
@@ -1436,7 +1495,7 @@ def apply_mechanics(level_data, pic_data, order, wanted_mechs, tier, rng):
                     })
                     order.append(spawned_gid)
                     if commit_or_rollback(sb, so):
-                        board = level_data["board"]
+                        board = get_board()
                         spawn_ok = True
                         break
             if spawn_ok:
@@ -1487,7 +1546,7 @@ def apply_mechanics(level_data, pic_data, order, wanted_mechs, tier, rng):
                     new_order.append(gid)
                 order[:] = new_order
                 if commit_or_rollback(sb, so):
-                    board = level_data["board"]
+                    board = get_board()
                     linked_ok = True
                     break
             if linked_ok:
@@ -1505,6 +1564,28 @@ CANDS_DIR = os.path.join(REPO_ROOT, "Temp", "levelresearch", "cands")
 
 # Tỉ lệ lỗ nằm sâu trong bảng theo mức.
 INTERIOR_HOLES = {"easy": 0.0, "breather": 0.2, "normal": 0.35, "hard": 0.5, "final": 0.5}
+# T-116: tỉ lệ rắn mồi (ra muộn, đường thoát thông, màu lõi) mỗi phase theo mức.
+DECOY_FRAC = {"easy": 0.0, "breather": 0.35, "normal": 0.45, "hard": 0.6, "final": 0.7}
+# T-116: số lần bot chơi bừa được phép dò nước ra (đủ lớn để không còn "hết nước" giả).
+BOT_STATES = 6000
+TOP_K = 8  # số ứng viên được đánh giá lại 50 ván
+# T-116b (feedback "khá dễ"): hạ đích ~10 điểm.
+HARD_RWR = {5: 0.28, 10: 0.24, 15: 0.20, 20: 0.16, 25: 0.12}
+
+
+def target_rwr(lv, tier):
+    """Đích tỉ lệ thắng của bot chơi bừa (đường răng cưa, GDD 6.2)."""
+    if tier == "easy":
+        return 0.9
+    if tier == "breather":
+        return 0.55
+    if tier == "final":
+        return 0.08
+    if tier == "hard":
+        return HARD_RWR.get(lv, 0.2)
+    return 0.45 - 0.008 * (lv - 4)
+
+
 # Số lần gắn mỗi cơ chế theo mức.
 MECH_COUNT = {"easy": 1, "breather": 1, "normal": 2, "hard": 3, "final": 3}
 
@@ -1512,39 +1593,40 @@ MECH_COUNT = {"easy": 1, "breather": 1, "normal": 2, "hard": 3, "final": 3}
 # ---------------------------------------------------------------------------
 # T-079: làm lại theo GekkoNew (bảng dày 0,75–0,85, thân 4–8, mỗi màu 1 lỗ, lỗ sâu trong bảng)
 # + ColorBlast (nhiều đơn vị rắn nhỏ, ~25% giấu màu, lồng nhau). Bảng rộng theo hàng để kín bề ngang (BoardWiden).
-ALL_MECHS = ["frozen_gecko", "hidden_color", "nested", "rock", "lock_key", "frozen_hole", "color_floor", "spawner", "linked"]
+# (corners, pillars, holes, sac) theo mức; bảng 7x8 nên corners/pillars nhỏ hơn bản cũ. holes = 0 -> tự tính theo từng phase.
 CAMPAIGN_BLUEPRINT = [
-    # (lv, pic, role, tier, hard, rows, cols, geckos, minL, maxL, corners, pillars, holes, sac, intro, mechs)
-    ( 1, "cb_001", "Tutorial 1",  "easy",     False, 5,  7,  5, 2, 3, 0, 0, 0, 0, [],               []),
-    ( 2, "cb_002", "Tutorial 2",  "easy",     False, 6,  8,  8, 3, 4, 2, 0, 0, 0, [],               []),
-    ( 3, "cb_003", "NEW FrozenG", "breather", False, 6,  8,  8, 3, 5, 2, 1, 0, 1, ["frozen_gecko"], ["frozen_gecko"]),
-    ( 4, "cb_004", "Normal",      "normal",   False, 7,  9, 10, 3, 5, 3, 1, 0, 1, [],               ["frozen_gecko"]),
-    ( 5, "cb_005", "HARD Boss 1", "hard",     True,  7, 10, 12, 4, 6, 3, 2, 0, 2, [],               ["frozen_gecko"]),
-    ( 6, "cb_006", "Breather+NEW","breather", False, 7,  9,  9, 3, 5, 2, 1, 0, 1, ["hidden_color"], ["hidden_color"]),
-    ( 7, "cb_007", "Normal",      "normal",   False, 7, 10, 11, 4, 6, 3, 2, 0, 1, [],               ["hidden_color", "frozen_gecko"]),
-    ( 8, "cb_008", "NEW Nested",  "breather", False, 7, 10, 10, 3, 5, 3, 1, 0, 1, ["nested"],       ["nested"]),
-    ( 9, "cb_009", "Normal",      "normal",   False, 8, 11, 12, 4, 6, 3, 2, 0, 2, [],               ["nested", "hidden_color"]),
-    (10, "cb_010", "HARD Boss 2", "hard",     True,  8, 11, 13, 4, 7, 4, 3, 0, 2, [],               ["nested", "frozen_gecko", "hidden_color"]),
-    (11, "cb_011", "Breather+NEW","breather", False, 7, 10, 10, 3, 5, 2, 1, 0, 1, ["rock"],         ["rock"]),
-    (12, "cb_012", "Normal",      "normal",   False, 8, 11, 12, 4, 6, 3, 2, 0, 2, [],               ["rock", "nested"]),
-    (13, "cb_013", "NEW LockKey", "breather", False, 8, 10, 11, 3, 5, 3, 1, 0, 1, ["lock_key"],     ["lock_key"]),
-    (14, "cb_014", "Normal",      "normal",   False, 8, 11, 13, 4, 6, 3, 2, 0, 2, [],               ["lock_key", "hidden_color"]),
-    (15, "cb_015", "HARD Boss 3", "hard",     True,  8, 11, 14, 4, 7, 4, 3, 0, 2, [],               ["lock_key", "rock", "nested"]),
-    (16, "cb_016", "Breather+NEW","breather", False, 8, 10, 11, 3, 5, 2, 1, 0, 1, ["frozen_hole"],  ["frozen_hole"]),
-    (17, "cb_017", "Normal",      "normal",   False, 8, 11, 13, 4, 6, 3, 2, 0, 2, [],               ["frozen_hole", "frozen_gecko", "nested"]),
-    (18, "cb_018", "Normal",      "normal",   False, 9, 11, 14, 4, 6, 3, 2, 0, 2, [],               ["lock_key", "hidden_color"]),
-    (19, "cb_019", "NEW Floor",   "breather", False, 8, 10, 11, 3, 5, 3, 1, 0, 1, ["color_floor"],  ["color_floor"]),
-    (20, "cb_020", "HARD Boss 4", "hard",     True,  9, 11, 15, 4, 8, 4, 3, 0, 2, [],               ["color_floor", "frozen_hole", "lock_key", "nested"]),
-    (21, "cb_021", "Breather+NEW","breather", False, 8, 10, 11, 3, 5, 2, 1, 0, 1, ["spawner"],      ["spawner"]),
-    (22, "cb_022", "Normal",      "normal",   False, 9, 11, 14, 4, 6, 3, 2, 0, 2, [],               ["spawner", "rock", "hidden_color"]),
-    (23, "cb_023", "Normal",      "normal",   False, 9, 11, 14, 4, 7, 3, 3, 0, 2, [],               ["color_floor", "nested", "frozen_gecko"]),
-    (24, "cb_024", "Escalation",  "normal",   False, 9, 11, 15, 4, 7, 4, 3, 0, 2, [],               ["spawner", "lock_key", "frozen_hole"]),
-    (25, "cb_025", "HARD Boss 5", "hard",     True,  9, 11, 16, 4, 8, 4, 4, 0, 2, [],               ["spawner", "color_floor", "nested", "hidden_color"]),
-    (26, "cb_026", "Breather+NEW","breather", False, 8, 11, 12, 3, 5, 2, 1, 0, 1, ["linked"],       ["linked"]),
-    (27, "cb_027", "Normal",      "normal",   False, 9, 11, 15, 4, 7, 3, 2, 0, 2, [],               ["linked", "rock", "frozen_hole"]),
-    (28, "cb_028", "Normal",      "normal",   False, 9, 11, 15, 4, 7, 3, 2, 0, 2, [],               ["linked", "nested", "lock_key"]),
-    (29, "cb_029", "Escalation",  "normal",   False, 9, 12, 16, 4, 7, 4, 3, 0, 2, [],               ["linked", "color_floor", "spawner", "hidden_color"]),
-    (30, "cb_030", "FINALE",      "final",    True,  9, 12, 17, 4, 8, 4, 4, 0, 2, [],               ALL_MECHS),
+    # (lv, pic, role, tier, hard, rows, cols, phases, minL, maxL, corners, pillars, holes, sac, intro, mechs)
+    # phases = số gecko mỗi phase (1..3 phase, mỗi phase <= 7 gecko); tối đa 3 loại cơ chế mỗi màn.
+    ( 1, "cb_001", "Tutorial 1", "easy", False, 5, 7, [5], 2, 3, 0, 0, 0, 0, [], []),
+    ( 2, "cb_002", "Tutorial 2", "easy", False, 6, 8, [7], 3, 4, 0, 0, 0, 0, [], []),
+    ( 3, "cb_003", "NEW FrozenG", "breather", False, 6, 8, [7], 3, 5, 2, 1, 0, 1, ["frozen_gecko"], ["frozen_gecko"]),
+    ( 4, "cb_004", "Normal", "normal", False, 7, 8, [7], 3, 5, 3, 1, 0, 1, [], ["frozen_gecko"]),
+    ( 5, "cb_005", "HARD Boss 1", "hard", True, 7, 8, [6,6], 3, 6, 3, 2, 0, 2, [], ["frozen_gecko"]),
+    ( 6, "cb_006", "Breather+NEW", "breather", False, 7, 8, [7], 3, 5, 2, 1, 0, 1, ["hidden_color"], ["hidden_color"]),
+    ( 7, "cb_007", "Normal", "normal", False, 7, 8, [6,5], 3, 6, 3, 1, 0, 1, [], ["hidden_color", "frozen_gecko"]),
+    ( 8, "cb_008", "NEW Nested", "breather", False, 7, 8, [7], 3, 5, 2, 1, 0, 1, ["nested"], ["nested"]),
+    ( 9, "cb_009", "Normal", "normal", False, 7, 8, [6,6], 3, 6, 3, 1, 0, 1, [], ["nested", "hidden_color"]),
+    (10, "cb_010", "HARD Boss 2", "hard", True, 7, 8, [7,6], 3, 6, 3, 2, 0, 2, [], ["nested", "frozen_gecko", "hidden_color"]),
+    (11, "cb_011", "Breather+NEW", "breather", False, 7, 8, [7], 3, 5, 2, 1, 0, 1, ["rock"], ["rock"]),
+    (12, "cb_012", "Normal", "normal", False, 7, 8, [6,6], 3, 6, 3, 1, 0, 1, [], ["rock", "nested"]),
+    (13, "cb_013", "NEW LockKey", "breather", False, 7, 8, [7], 3, 5, 2, 1, 0, 1, ["lock_key"], ["lock_key"]),
+    (14, "cb_014", "Normal", "normal", False, 7, 8, [7,6], 3, 6, 3, 1, 0, 1, [], ["lock_key", "hidden_color"]),
+    (15, "cb_015", "HARD Boss 3", "hard", True, 7, 8, [7,7], 3, 6, 3, 2, 0, 2, [], ["lock_key", "rock", "nested"]),
+    (16, "cb_016", "Breather+NEW", "breather", False, 7, 8, [7], 3, 5, 2, 1, 0, 1, ["frozen_hole"], ["frozen_hole"]),
+    (17, "cb_017", "Normal", "normal", False, 7, 8, [7,6], 3, 6, 3, 1, 0, 1, [], ["frozen_hole", "frozen_gecko", "nested"]),
+    (18, "cb_018", "Normal", "normal", False, 7, 8, [7,7], 3, 6, 3, 1, 0, 1, [], ["lock_key", "hidden_color"]),
+    (19, "cb_019", "NEW Floor", "breather", False, 7, 8, [7], 3, 5, 2, 1, 0, 1, ["color_floor"], ["color_floor"]),
+    (20, "cb_020", "HARD Boss 4", "hard", True, 7, 8, [5,5,5], 3, 6, 3, 2, 0, 2, [], ["color_floor", "frozen_hole", "lock_key"]),
+    (21, "cb_021", "Breather+NEW", "breather", False, 7, 8, [7], 3, 5, 2, 1, 0, 1, ["spawner"], ["spawner"]),
+    (22, "cb_022", "Normal", "normal", False, 7, 8, [7,7], 3, 6, 3, 1, 0, 1, [], ["spawner", "rock", "hidden_color"]),
+    (23, "cb_023", "Normal", "normal", False, 7, 8, [7,7], 3, 6, 3, 1, 0, 1, [], ["color_floor", "nested", "frozen_gecko"]),
+    (24, "cb_024", "Escalation", "normal", False, 7, 8, [7,7], 3, 6, 3, 1, 0, 1, [], ["spawner", "lock_key", "frozen_hole"]),
+    (25, "cb_025", "HARD Boss 5", "hard", True, 7, 8, [6,5,5], 3, 6, 3, 2, 0, 2, [], ["spawner", "color_floor", "nested"]),
+    (26, "cb_026", "Breather+NEW", "breather", False, 7, 8, [7], 3, 5, 2, 1, 0, 1, ["linked"], ["linked"]),
+    (27, "cb_027", "Normal", "normal", False, 7, 8, [7,7], 3, 6, 3, 1, 0, 1, [], ["linked", "rock", "frozen_hole"]),
+    (28, "cb_028", "Normal", "normal", False, 7, 8, [7,7], 3, 6, 3, 1, 0, 1, [], ["linked", "nested", "lock_key"]),
+    (29, "cb_029", "Escalation", "normal", False, 7, 8, [6,5,5], 3, 6, 3, 1, 0, 1, [], ["linked", "color_floor", "spawner"]),
+    (30, "cb_030", "FINALE", "final", True, 7, 8, [6,6,5], 3, 6, 3, 2, 0, 2, [], ["lock_key", "nested", "linked"]),
 ]
 
 
@@ -1607,12 +1689,14 @@ def add_tutorials_if_needed(lv, level_data, pic_data, order):
 def verify_order_all_eat_modes(level_data, pic_data, order, max_allowed_peak=4):
     """Ensure the solution wins regardless of left/right/center/C#-row-major eating order in WormSim!"""
     for mode in (0, 1, 2, 3):
-        board = BoardSim(level_data, pic_data)
+        board = MultiBoard(level_data, pic_data)
         pic = PictureSim(pic_data)
         tray = [None] * level_data.get("traySlots", 4)
         for gid in order:
             resolve_tray_instant(pic, tray, mode=mode)
             if tray_occupied(tray) >= len(tray):
+                return False
+            if not board.advance():
                 return False
             exits = board.find_all_exits()
             chosen = next((m for m in exits if m["gecko_id"] == gid), None)
@@ -1625,13 +1709,155 @@ def verify_order_all_eat_modes(level_data, pic_data, order, max_allowed_peak=4):
                 return False
             resolve_tray_instant(pic, tray, mode=mode)
         resolve_tray_instant(pic, tray, mode=mode)
-        if pic.pixels_left != 0 or tray_occupied(tray) != 0:
+        if pic.pixels_left != 0 or tray_occupied(tray) != 0 or not board.finished():
             return False
     return True
 
 
+def build_phase_board(rows, cols, ph_exit, tier, min_len, corners, pillars, hole_count, need_linked, prefer_bends, rng, hidden_colors=()):
+    """Dựng bảng 1 phase cho các spec `ph_exit` (thứ tự ra trước -> sau). Trả (board, order) hoặc None nếu lỗi."""
+    n = len(ph_exit)
+    # T-116 rắn mồi: dời vài rắn (ưu tiên màu lõi chưa lộ) xuống cuối thứ tự ra -> đặt sớm, giữ đường thoát thông
+    n_decoy = round(DECOY_FRAC[tier] * n)
+    if DECOY_FRAC[tier] > 0 and tier != "breather" and n >= 3:
+        n_decoy = max(1, n_decoy)
+    decoys = sorted(range(n), key=lambda i: (ph_exit[i]["color"] not in hidden_colors, rng.random()))[:n_decoy]
+    ph_exit = [s for i, s in enumerate(ph_exit) if i not in decoys] + [ph_exit[i] for i in sorted(decoys)]
+    # Reverse order for placement: placed[0] exits LAST, placed[-1] exits FIRST
+    create_specs = list(reversed(ph_exit))
+    keep_clear = set()  # đường thoát của rắn mồi: rắn đặt sau không được đè thân lên
+
+    # Build Gecko Out walls & alcove holes
+    walls = build_gecko_out_walls(rows, cols, corners, pillars, rng)
+    num_colors = len({s["color"] for s in create_specs})
+    actual_holes = max(num_colors, hole_count or math.ceil(n * 0.6))  # 0 = tự tính: ~0,6 lỗ / rắn
+    hole_cells = place_alcove_holes(rows, cols, walls, actual_holes, rng, INTERIOR_HOLES[tier])
+    if hole_cells is None:
+        return None
+    hole_set = set(hole_cells)
+
+    # Assign holes to colors (each color gets >=1 hole)
+    color_list = sorted({s["color"] for s in create_specs})
+    rng.shuffle(color_list)
+    hole_color_map = []
+    color_to_holes = {c: [] for c in color_list}
+    for c in color_list:
+        color_to_holes[c].append(len(hole_color_map))
+        hole_color_map.append(c)
+    while len(hole_color_map) < actual_holes:
+        # Give extra hole to color with highest gecko/hole ratio
+        best_c = max(color_list, key=lambda c: sum(1 for s in create_specs if s["color"] == c) / len(color_to_holes[c]))
+        color_to_holes[best_c].append(len(hole_color_map))
+        hole_color_map.append(best_c)
+
+    # Assign each gecko to a hole of its color (balanced)
+    hole_uses = [0] * actual_holes
+    assigned_hole = []
+    for s in create_specs:
+        cands = color_to_holes[s["color"]]
+        min_u = min(hole_uses[h] for h in cands)
+        tied = [h for h in cands if hole_uses[h] == min_u]
+        picked = rng.choice(tied)
+        assigned_hole.append(picked)
+        hole_uses[picked] += 1
+
+    # Fit body length budget to Gecko Out sweet spot (~58-62% of open cells)
+    open_cells_budget = rows * cols - len(walls)
+    max_body_budget = max(n * min_len, int(open_cells_budget * DENSITY[tier]))
+    while sum(s["len"] for s in create_specs) > max_body_budget:
+        shrinkable = [s for s in create_specs if s["len"] > min_len]
+        if not shrinkable:
+            break
+        rng.choice(shrinkable)["len"] -= 1
+
+    # Reverse-walk place all geckos with intentional corridor blocking
+    occ = {}
+    placed = []
+    hole_queues = [[] for _ in range(actual_holes)]
+    all_ok = True
+    max_wander = 2 if tier == "easy" else (4 if tier == "breather" else (6 if tier == "normal" else 9))
+
+    for k in range(n):
+        sp = create_specs[k]
+        hi = assigned_hole[k]
+        # Holes still needed by future geckos k+1..n-1
+        reserved_holes = {hole_cells[assigned_hole[j]] for j in range(k + 1, n)}
+        # Target cells to block = exit paths of previously placed geckos (which exit AFTER k!)
+        target_block = set()
+        k0 = n_decoy  # rắn mồi (đặt đầu) không bị cố tình chặn
+        if tier in ("normal", "hard", "final"):
+            for prev in placed[k0:]:
+                target_block.update(prev["exit_path"])
+        elif tier == "breather" and k > n // 2:
+            for prev in placed[-2:]:
+                target_block.update(prev["exit_path"])
+
+        anchor_tails = []
+        if need_linked and k >= 1:
+            for prev in placed:
+                if prev["spec"]["color"] != sp["color"]:
+                    anchor_tails.append(prev["cells"][-1])
+                    anchor_tails.append(prev["cells"][0])
+
+        res = place_gecko_blocking_walk(
+            rows, cols, hole_cells[hi], sp["len"], min_len, 1 if k < n_decoy else max_wander,  # mồi: đường thoát ngắn
+            walls | keep_clear, hole_set, occ, target_block, prefer_bends, reserved_holes, anchor_tails, rng
+        )
+        if res is None:
+            all_ok = False
+            break
+        body, exit_path = res
+        if k < n_decoy:
+            keep_clear.update(exit_path)
+        for c in body:
+            occ[c] = k
+        placed.append({"spec": sp, "cells": body, "exit_path": exit_path, "hole": hi})
+        hole_queues[hi].append(sp["key"])
+
+    if not all_ok:
+        return None
+
+    # Build LevelData dict
+    holes_json = []
+    for hi, hc in enumerate(hole_cells):
+        q = hole_queues[hi]
+        if not q:
+            continue
+        holes_json.append({
+            "r": hc[0],
+            "c": hc[1],
+            "colors": list(reversed(q)),
+            "kind": "normal",
+            "frozen": 0,
+        })
+
+    geckos_json = []
+    for p in placed:
+        geckos_json.append({
+            "cells": [{"r": c[0], "c": c[1]} for c in p["cells"]],
+            "segs": [{"color": p["spec"]["key"], "value": p["spec"]["value"], "len": len(p["cells"])}],
+            "frozen": 0,
+            "lockColor": "",
+            "keyColor": "",
+            "hidden": 0,
+            "inner": [],
+        })
+
+    board = {
+        "rows": rows,
+        "cols": cols,
+        "walls": [{"r": r, "c": c} for r, c in sorted(walls)],
+        "holes": holes_json,
+        "geckos": geckos_json,
+        "objects": [],
+        "floors": [],
+    }
+    return board, list(range(n - 1, -1, -1))
+
+
+
 def generate_single_level(spec_row):
-    (lv, pic_id, role, tier, is_hard, rows, cols, target_geckos,
+    (lv, pic_id, role, tier, is_hard, rows, cols, phase_counts,
      min_len, max_len, corners, pillars, hole_count, target_sac,
      intro_mechs, wanted_mechs) = spec_row
 
@@ -1643,141 +1869,49 @@ def generate_single_level(spec_row):
     prefer_bends = lv >= 6
     prefer_partial = tier in ("normal", "hard", "final")
 
-    best_candidate = None
-    best_quality = -1e9
+    top = []  # (q_score, |rwr16 - đích|, ứng viên)
+    tgt = target_rwr(lv, tier)  # T-116: đích tỉ lệ thắng của bot chơi bừa
     alts = []  # (q_score, level, order): Unity chọn lại bằng bot C# thật
 
     # Try multiple seeds to pick the best puzzle matching the target difficulty curve!
-    num_trials = 90 if tier in ("hard", "final") else (50 if tier == "normal" else 30)
+    num_trials = 400 if tier in ("hard", "final") else (120 if tier == "normal" else 30)  # T-116: nhiều ứng viên hơn để chọn sát đích
     seed_offset = int(os.environ.get("CAMPAIGN_SEED_OFFSET", "0"))
     for trial in range(num_trials):
         seed = lv * 10007 + (trial + seed_offset) * 313 + 42
         rng = random.Random(seed)
 
-        gecko_specs = build_gecko_specs(pic_data, target_geckos, min_len, max_len, tier, rng)
+        gecko_specs = build_gecko_specs(pic_data, sum(phase_counts), min_len, max_len, tier, rng)
         plan = plan_strategic_exit_order(pic_data, gecko_specs, 4, target_sac, prefer_partial, rng)
         if plan is None:
             continue
         exit_specs, planned_sac, planned_peak = plan
 
-        # Reverse order for placement: placed[0] exits LAST, placed[-1] exits FIRST
-        create_specs = list(reversed(exit_specs))
-        n = len(create_specs)
+        # Cắt thứ tự ra theo số gecko từng phase (ra trước = phase 1). Lệch số lượng (ít màu/ít pixel) -> dồn chênh vào phase cuối.
+        counts = list(phase_counts)
+        counts[-1] += len(exit_specs) - sum(counts)
+        if counts[-1] < 1:
+            continue
 
-        # Build Gecko Out walls & alcove holes
         actual_corners = corners if trial < num_trials * 2 // 3 else max(0, corners - 1)
         actual_pillars = pillars if trial < num_trials * 2 // 3 else max(0, pillars - 1)
-        walls = build_gecko_out_walls(rows, cols, actual_corners, actual_pillars, rng)
-        num_colors = len({s["color"] for s in create_specs})
-        actual_holes = max(num_colors, hole_count or math.ceil(n * 0.6))  # 0 = tự tính: ~0,6 lỗ / rắn
-        hole_cells = place_alcove_holes(rows, cols, walls, actual_holes, rng, INTERIOR_HOLES[tier])
-        if hole_cells is None:
-            continue
-        hole_set = set(hole_cells)
-
-        # Assign holes to colors (each color gets >=1 hole)
-        color_list = sorted({s["color"] for s in create_specs})
-        rng.shuffle(color_list)
-        hole_color_map = []
-        color_to_holes = {c: [] for c in color_list}
-        for c in color_list:
-            color_to_holes[c].append(len(hole_color_map))
-            hole_color_map.append(c)
-        while len(hole_color_map) < actual_holes:
-            # Give extra hole to color with highest gecko/hole ratio
-            best_c = max(color_list, key=lambda c: sum(1 for s in create_specs if s["color"] == c) / len(color_to_holes[c]))
-            color_to_holes[best_c].append(len(hole_color_map))
-            hole_color_map.append(best_c)
-
-        # Assign each gecko to a hole of its color (balanced)
-        hole_uses = [0] * actual_holes
-        assigned_hole = []
-        for s in create_specs:
-            cands = color_to_holes[s["color"]]
-            min_u = min(hole_uses[h] for h in cands)
-            tied = [h for h in cands if hole_uses[h] == min_u]
-            picked = rng.choice(tied)
-            assigned_hole.append(picked)
-            hole_uses[picked] += 1
-
-        # Fit body length budget to Gecko Out sweet spot (~58-62% of open cells)
-        open_cells_budget = rows * cols - len(walls)
-        max_body_budget = max(n * min_len, int(open_cells_budget * DENSITY[tier]))
-        while sum(s["len"] for s in create_specs) > max_body_budget:
-            shrinkable = [s for s in create_specs if s["len"] > min_len]
-            if not shrinkable:
+        boards, orders = [], []
+        start = 0
+        sim_pic, sim_tray = PictureSim(pic_data), [None] * 4  # phát lại thứ tự ra để biết màu nào chưa lộ đầu mỗi phase
+        for cnt in counts:
+            resolve_tray_instant(sim_pic, sim_tray)
+            hidden = {s["color"] for s in exit_specs[start:start + cnt] if sim_pic.count_exposed(s["color"]) == 0}
+            for s in exit_specs[start:start + cnt]:
+                tray_push(sim_tray, s["color"], s["value"])
+                resolve_tray_instant(sim_pic, sim_tray)
+            built = build_phase_board(rows, cols, exit_specs[start:start + cnt], tier, min_len,
+                                      actual_corners, actual_pillars, hole_count, need_linked, prefer_bends, rng, hidden)
+            if built is None:
                 break
-            rng.choice(shrinkable)["len"] -= 1
-
-        # Reverse-walk place all geckos with intentional corridor blocking
-        occ = {}
-        placed = []
-        hole_queues = [[] for _ in range(actual_holes)]
-        all_ok = True
-        max_wander = 2 if tier == "easy" else (4 if tier == "breather" else (6 if tier == "normal" else 9))
-
-        for k in range(n):
-            sp = create_specs[k]
-            hi = assigned_hole[k]
-            # Holes still needed by future geckos k+1..n-1
-            reserved_holes = {hole_cells[assigned_hole[j]] for j in range(k + 1, n)}
-            # Target cells to block = exit paths of previously placed geckos (which exit AFTER k!)
-            target_block = set()
-            if tier in ("normal", "hard", "final"):
-                for prev in placed:
-                    target_block.update(prev["exit_path"])
-            elif tier == "breather" and k > n // 2:
-                for prev in placed[-2:]:
-                    target_block.update(prev["exit_path"])
-
-            anchor_tails = []
-            if need_linked and k >= 1:
-                for prev in placed:
-                    if prev["spec"]["color"] != sp["color"]:
-                        anchor_tails.append(prev["cells"][-1])
-                        anchor_tails.append(prev["cells"][0])
-
-            res = place_gecko_blocking_walk(
-                rows, cols, hole_cells[hi], sp["len"], min_len, max_wander,
-                walls, hole_set, occ, target_block, prefer_bends, reserved_holes, anchor_tails, rng
-            )
-            if res is None:
-                all_ok = False
-                break
-            body, exit_path = res
-            for c in body:
-                occ[c] = k
-            placed.append({"spec": sp, "cells": body, "exit_path": exit_path, "hole": hi})
-            hole_queues[hi].append(sp["key"])
-
-        if not all_ok:
+            boards.append(built[0])
+            orders.append(built[1])
+            start += cnt
+        if len(boards) < len(counts):
             continue
-
-        # Build LevelData dict
-        holes_json = []
-        for hi, hc in enumerate(hole_cells):
-            q = hole_queues[hi]
-            if not q:
-                continue
-            holes_json.append({
-                "r": hc[0],
-                "c": hc[1],
-                "colors": list(reversed(q)),
-                "kind": "normal",
-                "frozen": 0,
-            })
-
-        geckos_json = []
-        for p in placed:
-            geckos_json.append({
-                "cells": [{"r": c[0], "c": c[1]} for c in p["cells"]],
-                "segs": [{"color": p["spec"]["key"], "value": p["spec"]["value"], "len": len(p["cells"])}],
-                "frozen": 0,
-                "lockColor": "",
-                "keyColor": "",
-                "hidden": 0,
-                "inner": [],
-            })
 
         level_data = {
             "id": f"campaign_{lv:02d}",
@@ -1786,32 +1920,38 @@ def generate_single_level(spec_row):
             "introMechanics": list(intro_mechs),
             "traySlots": 4,
             "tutorial": [],
-            "board": {
-                "rows": rows,
-                "cols": cols,
-                "walls": [{"r": r, "c": c} for r, c in sorted(walls)],
-                "holes": holes_json,
-                "geckos": geckos_json,
-                "objects": [],
-                "floors": [],
-            },
+            "board": boards[0],
+            "phases": boards[1:],
         }
-        order = list(range(n - 1, -1, -1))
 
-        # Apply mechanics safely
-        applied_mechs = apply_mechanics(level_data, pic_data, order, wanted_mechs, tier, rng)
+        # Gắn cơ chế theo phase: intro luôn ở phase 1, còn lại chia vòng tròn; cái nào hỏng thì thử phase khác
+        per_phase = [[] for _ in boards]
+        for i, m in enumerate(wanted_mechs):
+            per_phase[0 if m in intro_mechs else i % len(boards)].append(m)
+        applied_mechs = []
+        for k, ms in enumerate(per_phase):
+            if ms:
+                applied_mechs += apply_mechanics(level_data, pic_data, orders, k, ms, tier, rng)
+        for m in wanted_mechs:
+            if m in applied_mechs or m in intro_mechs:
+                continue
+            for k in range(len(boards)):
+                if apply_mechanics(level_data, pic_data, orders, k, [m], tier, rng):
+                    applied_mechs.append(m)
+                    break
         if any(m not in applied_mechs for m in intro_mechs):
             # Must contain every announced intro mechanic!
             continue
         if len(applied_mechs) < len(wanted_mechs):
             continue
+        order = [x for o in orders for x in o]  # thứ tự phẳng: id phase 1, rồi id phase 2 (đếm lại từ 0), ...
 
         # Verify final solution order across ALL 4 eating orders (WormSim safety)!
         ok, err, sol_info = verify_solution_order(level_data, pic_data, order)
         if not ok or not verify_order_all_eat_modes(level_data, pic_data, order, max_allowed_peak=4):
             continue
 
-        # Measure spatial blocking & slide-aside depth at t=0
+        # Chặn t=0 / slide đo trên phase 1 (phase sau chỉ hiện khi phase trước hết)
         b0 = BoardSim(level_data, pic_data)
         init_exits = b0.find_all_exits()
         if not init_exits:
@@ -1820,15 +1960,21 @@ def generate_single_level(spec_row):
         blocked_ratio = 1.0 - (len(init_exits) / total_g)
         slide_unblocks = b0.count_slide_unblocks()
 
-        open_cells = rows * cols - len(level_data["board"]["walls"])
-        gecko_cells = sum(len(g["cells"]) for g in level_data["board"]["geckos"])
-        gecko_occ = gecko_cells / max(1, open_cells)
-        hole_n = len(level_data["board"]["holes"])
-        obj_n = len(level_data["board"]["objects"])
-        empty_cells = open_cells - gecko_cells - hole_n - obj_n
+        # Độ phủ = trung bình các phase; ô trống = phase chật nhất
+        occs, empties, hole_n, wall_n = [], [], 0, 0
+        for bd in level_boards(level_data):
+            open_cells = rows * cols - len(bd["walls"])
+            gecko_cells = sum(len(g["cells"]) for g in bd["geckos"])
+            occs.append(gecko_cells / max(1, open_cells))
+            empties.append(open_cells - gecko_cells - len(bd["holes"]) - len(bd["objects"]))
+            hole_n += len(bd["holes"])
+            wall_n += len(bd["walls"])
+        gecko_occ = sum(occs) / len(occs)
+        empty_cells = min(empties)
+        phase_geckos = [len(bd["geckos"]) for bd in level_boards(level_data)]
 
         # Run fast bot screening during search (16 runs); winning level gets full 50-run eval
-        bots = run_bots(level_data, pic_data, random_runs=16, seed=seed + 7, bot_max_states=420)
+        bots = run_bots(level_data, pic_data, random_runs=16, seed=seed + 7, bot_max_states=BOT_STATES)
         rwr = bots["random_win_rate"]
         pk = sol_info["peak_tray"]
         sac = sol_info["unexposed_sacrifices"]
@@ -1836,29 +1982,24 @@ def generate_single_level(spec_row):
 
         # Score candidate fit to target difficulty band!
         q_score = 0.0
+        # khoảng cách tới đích (tgt) là phần nặng nhất của điểm
         if tier == "easy":
-            q_score += rwr * 40.0 - abs(pk - 1.5) * 15.0 - sac * 20.0
+            q_score += 40.0 - abs(rwr - tgt) * 150.0 - abs(pk - 1.5) * 15.0 - sac * 20.0
         elif tier == "breather":
             # Welcoming NEW/Breather: 65-95% random win rate, peak tray 1-2 (never 4!), light spatial blocking
-            q_score += 40.0 - abs(rwr - 0.60) * 65.0 - max(0, pk - 3) * 24.0 + min(slide_unblocks, 3) * 3.5
+            q_score += 40.0 - abs(rwr - tgt) * 150.0 - max(0, pk - 3) * 24.0 + min(slide_unblocks, 3) * 3.5
             if bots["greedy_won"]:
                 q_score += 12.0
         elif tier == "normal":
             # Smooth wave escalation: 35-65% random win rate (not brutally <15%!), peak tray 2-3, >=1 sacrifice + spatial slides
-            target_rwr = max(0.25, 0.52 - lv * 0.009)
-            q_score += 45.0 - abs(rwr - target_rwr) * 75.0
-            if rwr < 0.12:
-                q_score -= 35.0
+            q_score += 45.0 - abs(rwr - tgt) * 150.0
             q_score += min(sac, 2) * 14.0 + min(part, 4) * 3.5
             q_score += blocked_ratio * 24.0 + min(slide_unblocks, 3) * 6.0
             q_score -= abs(pk - 2.8) * 12.0
             q_score -= abs(gecko_occ - DENSITY[tier]) * 25.0
         elif tier in ("hard", "final"):
             # True Boss spike: LOW random win rate (5-25%), peak tray 3-4, >=1-2 unexposed sacrifices, high blocking!
-            target_hard_rwr = 0.03 if tier == "final" else max(0.05, 0.17 - lv * 0.005)
-            q_score += 65.0 - abs(rwr - target_hard_rwr) * 130.0
-            if rwr > 0.25:
-                q_score -= (rwr - 0.25) * 140.0
+            q_score += 65.0 - abs(rwr - tgt) * 150.0
             q_score += min(sac, 3) * 20.0 + min(part, 5) * 4.5
             q_score += blocked_ratio * 32.0 + min(slide_unblocks, 3) * 7.0
             q_score += (20.0 if pk >= 3 else -20.0)
@@ -1869,42 +2010,49 @@ def generate_single_level(spec_row):
             q_score -= 30.0
 
         alts.append((q_score, copy.deepcopy(level_data), list(order)))
-        if q_score > best_quality:
-            best_quality = q_score
-            best_candidate = {
-                "level": level_data,
-                "order": order,
-                "metrics": {
-                    "lv": lv,
-                    "id": level_data["id"],
-                    "pictureId": pic_id,
-                    "role": role,
-                    "tier": tier,
-                    "hard": is_hard,
-                    "board": f"{rows}x{cols}",
-                    "geckos": total_g,
-                    "holes": hole_n,
-                    "walls": len(level_data["board"]["walls"]),
-                    "gecko_occ_pct": round(gecko_occ * 100, 1),
-                    "empty_cells": empty_cells,
-                    "blocked_t0_pct": round(blocked_ratio * 100, 1),
-                    "init_exits": len(init_exits),
-                    "slide_unblocks": slide_unblocks,
-                    "sol_peak_tray": pk,
-                    "sol_unexp_sacrifices": sac,
-                    "sol_partial_drains": part,
-                    "random_win_rate": rwr,
-                    "greedy_won": bots["greedy_won"],
-                    "intro": intro_mechs,
-                    "mechs": applied_mechs,
-                },
-            }
+        cand = {
+            "level": level_data,
+            "order": order,
+            "metrics": {
+                "lv": lv,
+                "id": level_data["id"],
+                "pictureId": pic_id,
+                "role": role,
+                "tier": tier,
+                "hard": is_hard,
+                "board": f"{rows}x{cols}",
+                "phases": phase_geckos,
+                "geckos": sum(phase_geckos),
+                "holes": hole_n,
+                "walls": wall_n,
+                "gecko_occ_pct": round(gecko_occ * 100, 1),
+                "empty_cells": empty_cells,
+                "blocked_t0_pct": round(blocked_ratio * 100, 1),
+                "init_exits": len(init_exits),
+                "slide_unblocks": slide_unblocks,
+                "sol_peak_tray": pk,
+                "sol_unexp_sacrifices": sac,
+                "sol_partial_drains": part,
+                "random_win_rate": rwr,
+                "greedy_won": bots["greedy_won"],
+                "intro": intro_mechs,
+                "mechs": applied_mechs,
+            },
+        }
+        top.append((q_score, abs(rwr - tgt), cand))
 
-    if best_candidate is None:
+    if not top:
         raise RuntimeError(f"Failed to generate valid level {lv} ({pic_id}, mechs={wanted_mechs})")
 
-    # Full 50-run RandomBot evaluation on the chosen winner
-    final_bots = run_bots(best_candidate["level"], pic_data, random_runs=50, seed=lv * 7919 + 99, bot_max_states=1200)
+    # T-116: sàng 16 ván còn nhiễu -> đánh giá lại 50 ván cho TOP_K ứng viên điểm cao nhất, chọn cái sát đích nhất
+    top.sort(key=lambda x: -x[0])
+    best_final = None
+    for q_score, dist16, cand in top[:TOP_K]:
+        fb = run_bots(cand["level"], pic_data, random_runs=50, seed=lv * 7919 + 99, bot_max_states=BOT_STATES)
+        q50 = q_score + (dist16 - abs(fb["random_win_rate"] - tgt)) * 150.0
+        if best_final is None or q50 > best_final[0]:
+            best_final = (q50, cand, fb)
+    _, best_candidate, final_bots = best_final
     best_candidate["metrics"]["random_win_rate"] = final_bots["random_win_rate"]
     best_candidate["metrics"]["greedy_won"] = final_bots["greedy_won"]
 
@@ -1918,23 +2066,50 @@ def generate_single_level(spec_row):
 
 
 def generate_with_fallback(spec_row):
-    """Thử lại khi không sinh được: đổi seed, rồi hạ độ phủ, rồi bớt số lần gắn cơ chế (khôi phục sau mỗi lần)."""
+    """Thử lại khi không sinh được: đổi seed, rồi hạ độ phủ, rồi bớt số lần gắn cơ chế, cuối cùng bớt 1 gecko ở phase cuối
+    (rồi bỏ 1 cơ chế không phải intro). Khôi phục DENSITY / MECH_COUNT sau mỗi lần."""
     tier = spec_row[3]
-    relax = [(0, 0.0, 0), (1000, 0.0, 0), (2000, 0.04, 0), (3000, 0.08, 1), (4000, 0.12, 1)]
+    # (seed offset, giảm độ phủ, giảm số lần gắn, bớt gecko phase cuối, bỏ 1 cơ chế)
+    relax = [(0, 0.0, 0, 0, 0), (1000, 0.0, 0, 0, 0), (2000, 0.04, 0, 0, 0), (3000, 0.08, 1, 0, 0),
+             (4000, 0.12, 1, 0, 0), (5000, 0.12, 1, 1, 0), (6000, 0.12, 1, 1, 1)]
     last_err = None
-    for offset, d_drop, m_drop in relax:
+    for offset, d_drop, m_drop, g_drop, mech_drop in relax:
+        row = list(spec_row)
+        if g_drop:
+            row[7] = list(row[7])
+            if row[7][-1] > 1:
+                row[7][-1] -= 1
+            elif len(row[7]) > 1:
+                row[7].pop()
+        if mech_drop:
+            drop = [m for m in row[15] if m not in row[14]]
+            if drop:
+                row[15] = [m for m in row[15] if m != drop[-1]]
         old_d, old_m = DENSITY[tier], MECH_COUNT[tier]
         DENSITY[tier] = old_d - d_drop
         MECH_COUNT[tier] = max(1, old_m - m_drop)
         os.environ["CAMPAIGN_SEED_OFFSET"] = str(offset + int(os.environ.get("CAMPAIGN_BASE_OFFSET", "0")))
         try:
-            res = generate_single_level(spec_row)
-            res["metrics"]["relax"] = [offset, d_drop, m_drop]
+            res = generate_single_level(tuple(row))
+            res["metrics"]["relax"] = [offset, d_drop, m_drop, g_drop, mech_drop]
             return res
         except RuntimeError as e:
             last_err = e
         finally:
             DENSITY[tier], MECH_COUNT[tier] = old_d, old_m
+    # Nấc cuối: bỏ rắn mồi (giữ đường thoát làm hỏng vài màn giới thiệu cơ chế, vd màn 13 khóa chìa).
+    old_decoy = DECOY_FRAC[tier]
+    if old_decoy > 0:
+        DECOY_FRAC[tier] = 0.0
+        os.environ["CAMPAIGN_SEED_OFFSET"] = str(int(os.environ.get("CAMPAIGN_BASE_OFFSET", "0")))
+        try:
+            res = generate_single_level(tuple(spec_row))
+            res["metrics"]["relax"] = ["no_decoy"]
+            return res
+        except RuntimeError as e:
+            last_err = e
+        finally:
+            DECOY_FRAC[tier] = old_decoy
     raise last_err
 
 

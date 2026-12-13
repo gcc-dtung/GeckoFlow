@@ -70,7 +70,7 @@ namespace SnackyGo.Features.Gameplay.Tests
         }
 
         [Test]
-        public void BoardView_PlinthVaShadow_AnToanKhiNullVaDungKichThuocKhiGan()
+        public void BoardView_PlinthVaShadow_AnToanKhiNullVaLuonTat()
         {
             GameObject root = new GameObject("BoardView_PlinthShadow_Test");
             root.SetActive(false);
@@ -100,35 +100,9 @@ namespace SnackyGo.Features.Gameplay.Tests
 
                 view.Init(board, palette, null);
 
-                Rect expectedPlinth = BoardGeometry.ComputePlinthRect(view.Metrics, 0.12f);
-                Rect expectedShadow = BoardGeometry.ComputeShadowRect(expectedPlinth, 1.18f, 0.35f * view.CellSize);
-
-                Assert.IsTrue(plinthGo.activeSelf);
-                Assert.IsNotNull(plinthFilter.sharedMesh);
-                Assert.Greater(plinthFilter.sharedMesh.vertexCount, 0);
-                Assert.AreEqual(expectedPlinth.width, plinthFilter.sharedMesh.bounds.size.x, 1e-2f);
-                Assert.AreEqual(expectedPlinth.height, plinthFilter.sharedMesh.bounds.size.z, 1e-2f);
-                Assert.AreEqual(expectedPlinth.center.x, plinthGo.transform.localPosition.x, Epsilon);
-                Assert.AreEqual(expectedPlinth.center.y, plinthGo.transform.localPosition.z, Epsilon);
-
-                // Đáy bệ thấp hơn sàn (-0.15) đúng 0.55 ô; đỉnh bệ thấp hơn mặt sàn 0.02 đơn vị
-                // (bệ là khối đặc, nằm dưới sàn để không che ô chơi).
-                float expectedBottomY = -0.15f - (0.55f * view.CellSize);
-                Assert.AreEqual(expectedBottomY, plinthGo.transform.localPosition.y, Epsilon);
-                Assert.AreEqual(
-                    -0.15f - 0.02f,
-                    plinthGo.transform.localPosition.y + plinthFilter.sharedMesh.bounds.size.y,
-                    1e-2f);
-
-                // Bóng đổ đặt dưới đáy bệ, xoay nằm trên mặt XZ, phóng cỡ và lệch về -Z.
-                Assert.IsTrue(shadowGo.activeSelf);
-                Assert.Less(shadowGo.transform.localPosition.y, plinthGo.transform.localPosition.y);
-                Assert.AreEqual(expectedShadow.center.x, shadowGo.transform.localPosition.x, Epsilon);
-                Assert.AreEqual(expectedShadow.center.y, shadowGo.transform.localPosition.z, Epsilon);
-                Assert.AreEqual(expectedShadow.width, shadowGo.transform.localScale.x, Epsilon);
-                Assert.AreEqual(expectedShadow.height, shadowGo.transform.localScale.y, Epsilon);
-                Assert.AreEqual(1f, shadowGo.transform.localScale.z, Epsilon);
-                Assert.Less(Quaternion.Angle(Quaternion.Euler(90f, 0f, 0f), shadowGo.transform.localRotation), 0.01f);
+                // Theme tối đã bỏ (T-110): bệ đá và bóng đổ của bảng luôn tắt, khung kem thay thế.
+                Assert.IsFalse(plinthGo.activeSelf);
+                Assert.IsFalse(shadowGo.activeSelf);
 
                 // Khi xóa bảng (Init null), cả bệ và bóng đều ẩn.
                 view.Init(null, null, null);
@@ -201,7 +175,7 @@ namespace SnackyGo.Features.Gameplay.Tests
         }
 
         [Test]
-        public void PictureView_PictureShadow_AnToanKhiNullVaDatDuoiKhungTranh()
+        public void PictureView_PictureShadow_AnToanKhiNullVaLuonTat()
         {
             GameObject root = new GameObject("PictureView_Shadow_Test");
             root.SetActive(false);
@@ -239,29 +213,9 @@ namespace SnackyGo.Features.Gameplay.Tests
                 so.ApplyModifiedPropertiesWithoutUndo();
                 view.Init(picture, palette, layout);
 
-                Rect pictureRect = layout.Current.Picture;
-                // The tray has its own frame; this shadow belongs to the picture alone.
-                Rect panelRect = pictureRect;
-                float frameBorder = 0.15f;
-                // Khung mỏng: phần mở thu vào nửa innerBorder mỗi bên, rồi cộng bề dày khung.
-                float inset = PictureGeometry.DefaultBorder * 0.5f;
-                float outerWidth = panelRect.width - (inset * 2f) + (frameBorder * 2f);
-                float outerHeight = panelRect.height - (inset * 2f) + (frameBorder * 2f);
-                Rect outerFrameRect = new Rect(
-                    panelRect.center.x - (outerWidth * 0.5f),
-                    panelRect.center.y - (outerHeight * 0.5f),
-                    outerWidth,
-                    outerHeight);
-                Rect expectedShadow = BoardGeometry.ComputeShadowRect(outerFrameRect, 1.18f, 0.35f);
-
-                Assert.IsTrue(shadowGo.activeSelf);
-                Assert.Less(shadowGo.transform.localPosition.y, backPlateGo.transform.position.y);
-                Assert.AreEqual(expectedShadow.center.x, shadowGo.transform.localPosition.x, Epsilon);
-                Assert.AreEqual(expectedShadow.center.y, shadowGo.transform.localPosition.z, Epsilon);
-                Assert.AreEqual(expectedShadow.width, shadowGo.transform.localScale.x, Epsilon);
-                Assert.AreEqual(expectedShadow.height, shadowGo.transform.localScale.y, Epsilon);
-                Assert.AreEqual(1f, shadowGo.transform.localScale.z, Epsilon);
-                Assert.Less(Quaternion.Angle(Quaternion.Euler(90f, 0f, 0f), shadowGo.transform.localRotation), 0.01f);
+                // Theme tối đã bỏ (T-110): bóng và tấm nền dưới tranh luôn tắt, khung kem thay thế.
+                Assert.IsFalse(shadowGo.activeSelf);
+                Assert.IsFalse(backPlateGo.activeSelf);
 
                 // Khi xóa tranh (Init null), bóng ẩn.
                 view.Init(null, null, null);

@@ -59,6 +59,8 @@ namespace SnackyGo.Features.Gameplay
 
         [Tooltip("Khoảng dịch hàng khay về phía tranh, tính theo đơn vị thế giới.")]
         [SerializeField] private float upwardOffset = 0.15f;
+        [Tooltip("Khay nằm phẳng nhưng giãn chiều sâu cho trông như nhìn từ góc này (độ) thay vì góc camera, giống khay HoleOut (dockViewPitch 55).")]
+        [SerializeField, Range(30f, 90f)] private float trayViewPitch = 55f;
 
         [Tooltip("Giữ đầu rắn hiện trên khay và mở miệng chờ khối chạy vào (chế độ khối chạy về miệng).")]
         [SerializeField] private bool keepHeadOpenInTray = false;
@@ -94,11 +96,17 @@ namespace SnackyGo.Features.Gameplay
         private GameplayLayout _layout;
 
         private TraySlotView[] _slotViews;
-        private bool _lightTheme;
         private readonly Vector3[] _slotPositions = new Vector3[TrayModel.MaxSlots];
         private readonly Tween[] _slotMoveTweens = new Tween[TrayModel.MaxSlots];
         private int _placedVisibleCount = -1;
         private const float SlotShiftDuration = 0.35f;
+        private const float FullRejectShakeStrength = 0.12f;
+        private const float FullRejectShakeDuration = 0.25f;
+        private const int FullRejectFlashPulses = 2;
+        private const float FullRejectFlashPulseDuration = 0.2f;
+        private Tween _shakeTween;
+        private Transform _shakeTarget;
+        private Vector3 _shakeOrigin;
 
         // Ô khóa không hiện: chỉ các ô đã mở, căn giữa hàng.
         private int VisibleSlotCount => _tray != null ? Mathf.Clamp(_tray.UnlockedCount, 1, TrayModel.MaxSlots) : TrayModel.MaxSlots;
@@ -120,24 +128,6 @@ namespace SnackyGo.Features.Gameplay
         /// Gắn model khay, bảng màu và bố cục màn chơi; tạo/tái dùng <see cref="TrayModel.MaxSlots"/> ô khay,
         /// đặt đều trong vùng <see cref="LayoutMath.LayoutResult.Tray"/> và đăng ký sự kiện.
         /// </summary>
-        /// <summary>Bật / tắt theme sáng cho mọi ô khay (ô tạo sau cũng nhận cờ này).</summary>
-        public void SetLightTheme(bool on)
-        {
-            _lightTheme = on;
-            if (_slotViews == null)
-            {
-                return;
-            }
-
-            for (int i = 0; i < _slotViews.Length; i++)
-            {
-                if (_slotViews[i] != null)
-                {
-                    _slotViews[i].SetLightTheme(on);
-                }
-            }
-        }
-
         public void Init(TrayModel tray, Color[] palette, GameplayLayout layout, WormSim sim = null, PictureModel picture = null)
         {
             CancelAllCometArrivals();
@@ -316,10 +306,64 @@ namespace SnackyGo.Features.Gameplay
             }
         }
 
+        /// <summary>
+        /// Khay đầy mà người chơi vẫn kéo rắn vào lỗ: khay rung ngang ngắn, các ô mở nháy đỏ 2 nhịp.
+        /// </summary>
+        public void PlayFullReject()
+        {
+            if (_slotViews == null || !gameObject.activeInHierarchy)
+            {
+                return;
+            }
+
+            KillFullRejectShake();
+            Transform shaken = container != null ? container : transform;
+            _shakeTarget = shaken;
+            _shakeOrigin = shaken.localPosition;
+            Tween tw = null;
+            tw = shaken.DOPunchPosition(new Vector3(FullRejectShakeStrength, 0f, 0f), FullRejectShakeDuration, 12, 0.8f)
+                .SetLink(gameObject)
+                .OnKill(() =>
+                {
+                    if (_shakeTween == tw)
+                    {
+                        _shakeTween = null;
+                        if (_shakeTarget != null)
+                        {
+                            _shakeTarget.localPosition = _shakeOrigin;
+                        }
+                    }
+                });
+            _shakeTween = tw;
+
+            for (int i = 0; i < _slotViews.Length; i++)
+            {
+                if (_slotViews[i] != null)
+                {
+                    _slotViews[i].PlayFullFlash(FullRejectFlashPulses, FullRejectFlashPulseDuration);
+                }
+            }
+        }
+
+        private void KillFullRejectShake()
+        {
+            if (_shakeTween != null)
+            {
+                Tween t = _shakeTween;
+                _shakeTween = null;
+                t.Kill();
+                if (_shakeTarget != null)
+                {
+                    _shakeTarget.localPosition = _shakeOrigin;
+                }
+            }
+        }
+
         private void OnDisable()
         {
             CancelAllCometArrivals();
             KillSlotMoveTweens();
+            KillFullRejectShake();
         }
 
         private void KillSlotMoveTweens()
@@ -335,6 +379,7 @@ namespace SnackyGo.Features.Gameplay
         {
             CancelAllCometArrivals();
             KillSlotMoveTweens();
+            KillFullRejectShake();
             if (_cometCoreMesh != null) Destroy(_cometCoreMesh);
             if (_cometHaloMesh != null) Destroy(_cometHaloMesh);
             if (_cometCoreMaterial != null) Destroy(_cometCoreMaterial);
@@ -486,7 +531,7 @@ namespace SnackyGo.Features.Gameplay
                 TraySlotView instance = Instantiate(slotTemplate, parent);
                 instance.gameObject.SetActive(true);
                 _slotViews[i] = instance;
-                instance.SetLightTheme(_lightTheme);
+                instance.ApplyLook();
                 _lastShown[i] = -1;
             }
         }
@@ -526,6 +571,8 @@ namespace SnackyGo.Features.Gameplay
                     float slotScale = Mathf.Min(1f, _layout.Current.Tray.height / 1.35f,
                         TrayGeometry.SlotStep(TrayModel.MaxSlots, _layout.Current.Tray) / 1.75f);
                     _slotViews[i].SetLayoutScale(slotScale);
+                    _slotViews[i].SetDepthStretch(Mathf.Sin(trayViewPitch * Mathf.Deg2Rad)
+                        / Mathf.Max(0.01f, Mathf.Sin(_layout.CameraPitch * Mathf.Deg2Rad)));
                 }
             }
         }

@@ -29,7 +29,7 @@ namespace SnackyGo.Features.Gameplay
 
         /// <summary>
         /// Thu thập toàn bộ mã cơ chế xuất hiện trong <paramref name="level"/> (cả khai báo trong <c>introMechanics</c>
-        /// lẫn cơ chế thực tế trên <c>board</c>).
+        /// lẫn cơ chế thực tế trên mọi phase của bảng).
         /// </summary>
         public static void CollectLevelMechanics(LevelData level, HashSet<string> destination)
         {
@@ -56,79 +56,82 @@ namespace SnackyGo.Features.Gameplay
                 }
             }
 
-            BoardData board = level.board;
-            if (board == null)
+            for (int p = 0; p < level.PhaseCount; p++)
             {
-                return;
-            }
-
-            if (board.floors != null && board.floors.Count > 0)
-            {
-                destination.Add(MechanicKeys.ColorFloor);
-            }
-
-            if (board.holes != null)
-            {
-                for (int i = 0; i < board.holes.Count; i++)
+                BoardData board = level.GetPhaseBoard(p);
+                if (board == null)
                 {
-                    HoleData hole = board.holes[i];
-                    if (hole == null)
-                    {
-                        continue;
-                    }
+                    continue;
+                }
 
-                    if (hole.frozen > 0)
+                if (board.floors != null && board.floors.Count > 0)
+                {
+                    destination.Add(MechanicKeys.ColorFloor);
+                }
+
+                if (board.holes != null)
+                {
+                    for (int i = 0; i < board.holes.Count; i++)
                     {
-                        destination.Add(FrozenHoleKey);
+                        HoleData hole = board.holes[i];
+                        if (hole == null)
+                        {
+                            continue;
+                        }
+
+                        if (hole.frozen > 0)
+                        {
+                            destination.Add(FrozenHoleKey);
+                        }
                     }
                 }
-            }
 
-            if (board.geckos != null)
-            {
-                for (int i = 0; i < board.geckos.Count; i++)
+                if (board.geckos != null)
                 {
-                    GeckoData gecko = board.geckos[i];
-                    if (gecko == null)
+                    for (int i = 0; i < board.geckos.Count; i++)
                     {
-                        continue;
-                    }
+                        GeckoData gecko = board.geckos[i];
+                        if (gecko == null)
+                        {
+                            continue;
+                        }
 
-                    if (gecko.frozen > 0)
-                    {
-                        destination.Add(FrozenGeckoKey);
-                    }
+                        if (gecko.frozen > 0)
+                        {
+                            destination.Add(FrozenGeckoKey);
+                        }
 
-                    if (!string.IsNullOrEmpty(gecko.lockColor) || !string.IsNullOrEmpty(gecko.keyColor))
-                    {
-                        destination.Add(LockKeyKey);
-                    }
+                        if (!string.IsNullOrEmpty(gecko.lockColor) || !string.IsNullOrEmpty(gecko.keyColor))
+                        {
+                            destination.Add(LockKeyKey);
+                        }
 
-                    if (gecko.hidden > 0)
-                    {
-                        destination.Add(MechanicKeys.HiddenColor);
-                    }
+                        if (gecko.hidden > 0)
+                        {
+                            destination.Add(MechanicKeys.HiddenColor);
+                        }
 
-                    if (gecko.inner != null && gecko.inner.Count > 0)
-                    {
-                        destination.Add(MechanicKeys.Nested);
-                    }
+                        if (gecko.inner != null && gecko.inner.Count > 0)
+                        {
+                            destination.Add(MechanicKeys.Nested);
+                        }
 
-                    if (gecko.segs != null && gecko.segs.Count > 1)
-                    {
-                        destination.Add(MechanicKeys.Linked);
+                        if (gecko.segs != null && gecko.segs.Count > 1)
+                        {
+                            destination.Add(MechanicKeys.Linked);
+                        }
                     }
                 }
-            }
 
-            if (board.objects != null)
-            {
-                for (int i = 0; i < board.objects.Count; i++)
+                if (board.objects != null)
                 {
-                    ObjectData obj = board.objects[i];
-                    if (obj != null && !string.IsNullOrWhiteSpace(obj.type))
+                    for (int i = 0; i < board.objects.Count; i++)
                     {
-                        destination.Add(obj.type.Trim().ToLowerInvariant());
+                        ObjectData obj = board.objects[i];
+                        if (obj != null && !string.IsNullOrWhiteSpace(obj.type))
+                        {
+                            destination.Add(obj.type.Trim().ToLowerInvariant());
+                        }
                     }
                 }
             }

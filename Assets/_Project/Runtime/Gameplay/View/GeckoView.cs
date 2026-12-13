@@ -1543,7 +1543,8 @@ namespace SnackyGo.Features.Gameplay
             float dt = Time.deltaTime;
             if (_exiting)
             {
-                SetAllSkinsJointHeightReference(transform.TransformPoint(_path[_exitHoleIndex]).y);
+                // Mốc độ cao = điểm lỗ (không chỉ y thế giới): bảng nghiêng thì y thế giới đổi theo chiều sâu (T-104).
+                SetAllSkinsJointHeightReference(transform.TransformPoint(_path[_exitHoleIndex]));
 
                 // Gia tốc lực hút mượt: đầu vào êm rồi tăng tốc hút dứt khoát khi phần đuôi tụt vào lỗ.
                 float curvedProgress = Mathf.Lerp(_exitProgress, _exitProgress * _exitProgress, ExitSuctionAccelBlend);
@@ -2863,12 +2864,12 @@ namespace SnackyGo.Features.Gameplay
             skin?.SetEyesClosed(closed, duration);
         }
 
-        private void SetAllSkinsJointHeightReference(float? worldHeight)
+        private void SetAllSkinsJointHeightReference(Vector3? worldPoint)
         {
-            skin?.SetJointHeightReference(worldHeight);
+            skin?.SetJointHeightReference(worldPoint);
             for (int i = 0; i < _extraSkins.Count; i++)
             {
-                _extraSkins[i]?.SetJointHeightReference(worldHeight);
+                _extraSkins[i]?.SetJointHeightReference(worldPoint);
             }
         }
 

@@ -230,6 +230,32 @@ namespace SnackyGo.Features.Gameplay.Tests
             Assert.GreaterOrEqual(tilted.Picture.width, flat.Picture.width - Epsilon);
         }
 
+        [Test]
+        public void Compute_KhungTranhCoDinh_ManHinhDai_TranhNhanPhanDuNhuHoleOut()
+        {
+            const float aspect = 9f / 19.5f;
+            var noBoard = LayoutMath.Compute(aspect, 0f, 0f, 0, 0, 0, 0, 1f, 1f, 0.32f);
+            var withBoard = LayoutMath.Compute(aspect, 0f, 0f, 0, 0, 8, 11, 1f, 1f, 0.32f);
+
+            // Bảng 8×11 bị giới hạn bề ngang: tranh cao hơn phần chia cố định, không vượt khung vuông.
+            Assert.Greater(withBoard.Picture.height, noBoard.Picture.height);
+            Assert.LessOrEqual(withBoard.Picture.height, LayoutMath.FixedPictureWidthPx * Px + Epsilon);
+            // Phần còn dư (T-113): HUD → tranh không đổi; 1/2 trên khay, 1/4 dưới khay, 1/4 dưới đáy lưới bảng.
+            float cellPx = Mathf.Min((LayoutMath.BoardWidthPx - (2f * BoardGeometry.DefaultMargin * LayoutMath.PxPerUnit)) / 11f,
+                BoardGeometry.MaxCellSize * LayoutMath.PxPerUnit);
+            float boardUsed = ((8f * cellPx) + (2f * BoardGeometry.DefaultMargin * LayoutMath.PxPerUnit)) * Px;
+            float topGap = withBoard.Hud.yMin - withBoard.Picture.yMax;
+            float bottomGap = (withBoard.Board.yMax - boardUsed) - withBoard.Booster.yMax;
+            float baseTopGap = noBoard.Hud.yMin - noBoard.Picture.yMax;
+            Assert.AreEqual(baseTopGap, topGap, 1e-3f);
+            float trayAbove = (withBoard.Picture.yMin - withBoard.Tray.yMax) - (LayoutMath.TrayGapPx * Px);
+            float trayBelow = (withBoard.Tray.yMin - withBoard.Board.yMax) - (LayoutMath.TrayBoardGapPx * Px);
+            Assert.Greater(trayAbove, 0f);
+            Assert.AreEqual(trayAbove * 0.5f, trayBelow, 1e-3f);
+            Assert.AreEqual(trayAbove * 0.5f, bottomGap - (LayoutMath.BoardBoosterGapPx * Px), 1e-3f);
+            AssertAllRectsInsideVisibleArea(withBoard, aspect);
+        }
+
         private static void AssertRectInside(Rect rect, float halfX, float halfZ, string regionName)
         {
             Assert.GreaterOrEqual(rect.xMin, -halfX - Epsilon, $"{regionName}.xMin vượt mép trái");

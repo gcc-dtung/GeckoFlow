@@ -67,21 +67,28 @@ namespace SnackyGo.Features.Gameplay
 
             int peakTray = 0;
             bool pushFailed = false;
-            board.HasTraySpace = () => tray.HasSpace;
-            board.GeckoExited += info =>
-            {
-                if (!tray.TryPush(info.Color, info.Value, info.GeckoId, out _))
-                {
-                    pushFailed = true;
-                    return;
-                }
+            int phase = 0;
 
-                int used = LevelLabUtility.CountOccupiedSlots(tray);
-                if (used > peakTray)
+            void AttachBoard(BoardModel b)
+            {
+                b.HasTraySpace = () => tray.HasSpace;
+                b.GeckoExited += info =>
                 {
-                    peakTray = used;
-                }
-            };
+                    if (!tray.TryPush(info.Color, info.Value, info.GeckoId, out _))
+                    {
+                        pushFailed = true;
+                        return;
+                    }
+
+                    int used = LevelLabUtility.CountOccupiedSlots(tray);
+                    if (used > peakTray)
+                    {
+                        peakTray = used;
+                    }
+                };
+            }
+
+            AttachBoard(board);
 
             List<ExitMove> exits = new List<ExitMove>();
             int totalTicks = 0;
@@ -90,6 +97,21 @@ namespace SnackyGo.Features.Gameplay
             for (int step = 0; step < order.Count; step++)
             {
                 int targetGeckoId = order[step];
+
+                // Bảng hết tắc kè mà còn phase sau: dựng bảng phase kế (id tắc kè đếm lại từ 0).
+                if (board.AllGeckosGone && phase + 1 < level.PhaseCount)
+                {
+                    try
+                    {
+                        board = LevelBuilder.BuildBoard(level.ForPhase(++phase), pictureData);
+                    }
+                    catch (Exception ex)
+                    {
+                        return new VerifyResult(false, GameOutcome.None, totalTicks * FixedDeltaTime, peakTray, moves, $"Lỗi dựng phase {phase + 1}: {ex.Message}");
+                    }
+
+                    AttachBoard(board);
+                }
 
                 if (!tray.HasSpace)
                 {
@@ -154,7 +176,7 @@ namespace SnackyGo.Features.Gameplay
             DrainSim(sim, ref totalTicks);
 
             GameOutcome finalOutcome = GameRules.Evaluate(board, picture, tray, sim.IsBusy, sim);
-            bool allGeckosGone = AreAllGeckosGone(board);
+            bool allGeckosGone = AreAllGeckosGone(board) && phase + 1 >= level.PhaseCount;
             bool won = finalOutcome == GameOutcome.Won
                 && picture.PixelsLeft == 0
                 && tray.IsEmpty
@@ -321,18 +343,46 @@ namespace SnackyGo.Features.Gameplay
 
             TrayModel tray = new TrayModel(level.traySlots);
             int localPeak = 0;
-            board.HasTraySpace = () => tray.HasSpace;
-            board.GeckoExited += info =>
+            int phase = 0;
+
+            void AttachBoard(BoardModel b)
             {
-                if (tray.TryPush(info.Color, info.Value, info.GeckoId, out _))
+                b.HasTraySpace = () => tray.HasSpace;
+                b.GeckoExited += info =>
                 {
-                    int used = LevelLabUtility.CountOccupiedSlots(tray);
-                    if (used > localPeak)
+                    if (tray.TryPush(info.Color, info.Value, info.GeckoId, out _))
                     {
-                        localPeak = used;
+                        int used = LevelLabUtility.CountOccupiedSlots(tray);
+                        if (used > localPeak)
+                        {
+                            localPeak = used;
+                        }
                     }
+                };
+            }
+
+            // Bảng hết tắc kè mà còn phase sau: chuyển sang bảng phase kế; false nếu dựng lỗi.
+            bool AdvancePhase()
+            {
+                if (!board.AllGeckosGone || phase + 1 >= level.PhaseCount)
+                {
+                    return true;
                 }
-            };
+
+                try
+                {
+                    board = LevelBuilder.BuildBoard(level.ForPhase(++phase), pictureData);
+                }
+                catch
+                {
+                    return false;
+                }
+
+                AttachBoard(board);
+                return true;
+            }
+
+            AttachBoard(board);
 
             if (useRealSim)
             {
@@ -342,6 +392,12 @@ namespace SnackyGo.Features.Gameplay
 
                 for (int iter = 0; iter < MaxBotIterations && totalTicks < MaxSimulatedTicks; iter++)
                 {
+                    if (!AdvancePhase())
+                    {
+                        finalOutcome = GameOutcome.NoMoves;
+                        break;
+                    }
+
                     GameOutcome outcome = GameRules.Evaluate(board, picture, tray, sim.IsBusy, sim);
                     if (outcome != GameOutcome.None)
                     {
@@ -396,6 +452,12 @@ namespace SnackyGo.Features.Gameplay
 
                 for (int iter = 0; iter < MaxBotIterations; iter++)
                 {
+                    if (!AdvancePhase())
+                    {
+                        finalOutcome = GameOutcome.NoMoves;
+                        break;
+                    }
+
                     TrayResolver.ResolveInstant(picture, tray);
 
                     GameOutcome outcome = GameRules.Evaluate(board, picture, tray, false);

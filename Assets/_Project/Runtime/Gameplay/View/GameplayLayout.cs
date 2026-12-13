@@ -16,6 +16,8 @@ namespace SnackyGo.Features.Gameplay
 
         [SerializeField] private Camera gameplayCamera;
         [SerializeField, Range(30f, 90f)] private float cameraPitch = 90f;
+        [Tooltip("Mức dựng bảng rắn về phía camera như HoleOut (boardUpright): 0 = nằm phẳng như tranh, 1 = vuông góc hướng nhìn. HoleOut 0,6.")]
+        [SerializeField, Range(0f, 1f)] private float boardUpright = 0.6f;
         [Tooltip("Mức bù hàng tranh bẹp dưới camera nghiêng: 0 = không giãn, 1 = tranh vuông đúng trên màn hình (giãn 1/sin góc nghiêng).")]
         [SerializeField, Range(0f, 1f)] private float pictureSquareness = 0.75f;
         [Tooltip("Chiều cao vùng tranh cố định = tỉ lệ này × chiều cao dùng được của màn hình (khung ≈ 35 % như ảnh mẫu); tranh co giãn bên trong.")]
@@ -27,6 +29,26 @@ namespace SnackyGo.Features.Gameplay
         private Rect _lastSafeArea;
         private bool _hasCalculated;
         private Tween _swoopTween;
+        private Tween _shakeTween;
+        private int _boardRows;
+        private int _boardCols;
+
+        /// <summary>
+        /// Số hàng / cột bảng của màn đang chơi: tranh nhận phần chiều cao bảng không dùng, phần còn dư chia đều trên / dưới (T-106).
+        /// Gọi khi nạp màn, trước khi dựng bảng / tranh; đổi kích thước thì tính lại bố cục.
+        /// </summary>
+        public void SetBoardSize(int rows, int cols)
+        {
+            if (rows == _boardRows && cols == _boardCols && _hasCalculated)
+            {
+                return;
+            }
+
+            _boardRows = rows;
+            _boardCols = cols;
+            Recalculate();
+        }
+
         /// <summary>Kết quả bố cục hiện tại trên mặt phẳng thế giới XZ.</summary>
         public LayoutMath.LayoutResult Current => _current;
 
@@ -35,6 +57,9 @@ namespace SnackyGo.Features.Gameplay
 
         /// <summary>Góc nghiêng hiện tại của camera gameplay (độ, 90° = nhìn thẳng từ trên xuống).</summary>
         public float CameraPitch => cameraPitch;
+
+        /// <summary>Góc dựng bảng rắn về phía camera (độ): boardUpright × (90 − góc nghiêng), như BoardSpace.SetLean của HoleOut.</summary>
+        public float BoardLean => boardUpright * (90f - cameraPitch);
 
         /// <summary>Hệ số giãn khoảng cách hàng tranh theo Z: Lerp(1, 1/sin góc nghiêng, pictureSquareness).</summary>
         public float PictureRowStretch
@@ -84,10 +109,12 @@ namespace SnackyGo.Features.Gameplay
             if (screenWidth > 0 && screenHeight > 0)
             {
                 aspect = (float)screenWidth / screenHeight;
+                safeArea = SnackyGo.Shared.SafeAreaZone.Resolve(safeArea, screenWidth, screenHeight);
 
                 if (safeArea.width > 0f && safeArea.height > 0f)
                 {
-                    safeBottomFraction = Mathf.Clamp01(safeArea.yMin / screenHeight);
+                    // Cụm booster sát đáy màn hình (GameplayHUD bỏ safe area dưới, T-112) nên bố cục cũng không chừa thanh home.
+                    safeBottomFraction = 0f;
                     safeTopFraction = Mathf.Clamp01((screenHeight - safeArea.yMax) / screenHeight);
                 }
                 else
@@ -106,9 +133,10 @@ namespace SnackyGo.Features.Gameplay
             // Camera nghiêng: LayoutMath tự đổi px màn hình sang Z mặt bàn (chia sinPitch) nên các vùng phủ kín màn.
             float sinPitch = Mathf.Sin(cameraPitch * Mathf.Deg2Rad);
             // Khung tranh không đổi theo cỡ tranh hay bảng của màn, tranh tự co giãn bên trong (PictureGeometry.Fit).
-            _current = LayoutMath.Compute(aspect, safeTopFraction, safeBottomFraction, 0, 0, 0, 0,
-                sinPitch, PictureRowStretch, pictureScreenShare);
+            _current = LayoutMath.Compute(aspect, safeTopFraction, safeBottomFraction, 0, 0, _boardRows, _boardCols,
+                sinPitch, PictureRowStretch, pictureScreenShare, Mathf.Sin((cameraPitch + BoardLean) * Mathf.Deg2Rad));
             KillCameraSwoop();
+            KillCameraShake();
             ApplyCamera(_current.OrthoSize, cameraPitch);
             Changed?.Invoke();
         }
@@ -141,6 +169,7 @@ namespace SnackyGo.Features.Gameplay
         public void PlayCameraSwoop(float duration, float pitchOffset, float zoomIn)
         {
             KillCameraSwoop();
+            KillCameraShake();
             if (gameplayCamera == null || duration <= 0f)
             {
                 return;
@@ -170,9 +199,42 @@ namespace SnackyGo.Features.Gameplay
             _swoopTween?.Kill();
         }
 
+        /// <summary>
+        /// Rung camera rất nhẹ (đơn vị thế giới, tắt dần) rồi đặt lại đúng chỗ. Bỏ qua khi camera đang lướt vào màn.
+        /// </summary>
+        public void PlayCameraShake(float strength, float duration)
+        {
+            if (gameplayCamera == null || _swoopTween != null || strength <= 0f || duration <= 0f)
+            {
+                return;
+            }
+
+            KillCameraShake();
+            Tween tween = null;
+            tween = gameplayCamera.transform
+                .DOShakePosition(duration, new Vector3(strength, strength * 0.5f, strength * 0.5f), 16, 70f, false, true)
+                .SetLink(gameObject)
+                .OnKill(() =>
+                {
+                    if (_shakeTween == tween)
+                    {
+                        _shakeTween = null;
+                        ApplyCamera(_current.OrthoSize, cameraPitch);
+                    }
+                });
+            _shakeTween = tween;
+        }
+
+        /// <summary>Dừng rung camera (nếu có) và đặt camera về đúng chỗ.</summary>
+        public void KillCameraShake()
+        {
+            _shakeTween?.Kill();
+        }
+
         private void OnDisable()
         {
             KillCameraSwoop();
+            KillCameraShake();
         }
 
         private void ApplyCamera(float orthoSize, float pitch)

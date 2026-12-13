@@ -22,6 +22,9 @@ namespace SnackyGo.Features.Gameplay
         [SerializeField] private WormView wormView;
         [SerializeField] private DragController drag;
 
+        private const float FullTrayFeedbackCooldown = 0.6f;
+        private float _nextFullTrayFeedbackTime;
+
         private readonly List<string> _validationErrors = new List<string>();
         private readonly List<Cell> _exposedScratch = new List<Cell>();
         private readonly List<Gecko> _boosterGeckoScratch = new List<Gecko>();
@@ -36,6 +39,8 @@ namespace SnackyGo.Features.Gameplay
         private LevelData _currentLevelData;
         private PictureData _currentPictureData;
         private BoardModel _board;
+        private int _phaseIndex;
+        private Color[] _geckoPalette;
         private PictureModel _picture;
         private TrayModel _tray;
         private WormSim _sim;
@@ -52,6 +57,10 @@ namespace SnackyGo.Features.Gameplay
         private GameOutcome _lastOutcome = GameOutcome.None;
         private bool _wasSimBusy;
         private const float IdleEvaluateInterval = 1f;
+        // Chuyển phase: nghỉ cho thấy bảng trống, rồi bảng cũ trượt ra / bảng mới trượt vào (giây).
+        private const float PhaseEmptyPauseSeconds = 0.25f;
+        private const float PhaseSlideOutSeconds = 0.3f;
+        private const float PhaseSlideInSeconds = 0.4f;
         private const float Speed2xFactor = 2f;
         private const float EatPitchResetDelay = 0.35f;
         private const float EatPitchStep = 0.055f;
@@ -60,6 +69,11 @@ namespace SnackyGo.Features.Gameplay
         private const float ExitComboWindow = 2.5f;
         private const float ExitComboPitchStep = 0.06f;
         private const int ExitComboPitchMaxSteps = 8;
+        // Rung màn hình khi rắn chui hết vào lỗ: nền + thêm theo combo (đơn vị thế giới, màn cao ~26 đơn vị).
+        private const float ExitShakeStrength = 0.07f;
+        private const float ExitShakeComboStep = 0.025f;
+        private const int ExitShakeMaxSteps = 4;
+        private const float ExitShakeDuration = 0.18f;
         private const int PraiseTierCount = 5;
         private const float WinSlowMoScale = 0.3f;
         private const float WinSlowMoDrop = 0.06f;
@@ -75,6 +89,8 @@ namespace SnackyGo.Features.Gameplay
         private readonly ComboCounter _exitCombo = new ComboCounter(ExitComboWindow);
         private Sequence _slowMoSequence;
         private Sequence _clearColorSequence;
+        private Tween _phaseDelayTween;
+        private bool _phaseTransition;
         private float _timeScaleBeforeSlowMo = 1f;
         private float _idleEvaluateTimer;
         private bool _pendingEvaluate;
@@ -180,6 +196,15 @@ namespace SnackyGo.Features.Gameplay
         /// <summary>Model bảng tắc kè đang chạy của màn hiện tại.</summary>
         public BoardModel Board => _board;
 
+        /// <summary>Chỉ số phase đang chơi (0-based).</summary>
+        public int PhaseIndex => _phaseIndex;
+
+        /// <summary>Đang chạy hoạt ảnh chuyển phase (kéo thả bị khóa, chưa đánh giá luật).</summary>
+        public bool IsPhaseTransition => _phaseTransition;
+
+        /// <summary>Tổng số phase của màn hiện tại.</summary>
+        public int PhaseCount => _currentLevelData?.PhaseCount ?? 1;
+
         /// <summary>Model bức tranh pixel đang chạy của màn hiện tại.</summary>
         public PictureModel Picture => _picture;
 
@@ -212,6 +237,9 @@ namespace SnackyGo.Features.Gameplay
 
         /// <summary>Phát ra sau khi một màn chơi được nạp xong và chuyển sang trạng thái chơi (tham số: chỉ số màn 0-based).</summary>
         public event Action<int> LevelStarted;
+
+        /// <summary>Phát ra khi bảng phase kế được dựng (tham số: phase hiện tại tính từ 1, tổng số phase).</summary>
+        public event Action<int, int> PhaseStarted;
 
         /// <summary>Phát ra khi màn chơi kết thúc với kết quả <see cref="GameOutcome.Won"/>, <see cref="GameOutcome.TrayFull"/> hoặc <see cref="GameOutcome.NoMoves"/>.</summary>
         public event Action<GameOutcome> LevelEnded;
@@ -350,7 +378,7 @@ namespace SnackyGo.Features.Gameplay
 
             if (drag != null)
             {
-                drag.Enabled = true;
+                drag.Enabled = !_phaseTransition;
             }
 
             SetState(GameState.Playing);
@@ -946,48 +974,26 @@ namespace SnackyGo.Features.Gameplay
             }
 
             UnsubscribeModels();
-
-            if (_hasTraySpaceFunc == null)
+            // Bố cục theo cỡ bảng màn này (tranh lấp chỗ dư như HoleOut) trước khi dựng view.
+            if (layout != null)
             {
-                _hasTraySpaceFunc = HasTraySpace;
+                layout.SetBoardSize(nextBoard.Rows, nextBoard.Cols);
             }
 
             int unlockedSlots = Mathf.Clamp(level.traySlots, 1, TrayModel.MaxSlots);
             TrayModel nextTray = new TrayModel(unlockedSlots);
-            nextBoard.HasTraySpace = _hasTraySpaceFunc;
-            nextBoard.GeckoExited += HandleBoardGeckoExited;
-            nextBoard.GeckoMoved += HandleBoardGeckoMoved;
-            nextBoard.GeckoAdded += HandleBoardGeckoAdded;
-            nextBoard.GeckoChanged += HandleBoardGeckoChanged;
+            SubscribeBoard(nextBoard);
             nextTray.SlotFilled += HandleTraySlotFilled;
             nextTray.SlotCleared += HandleTraySlotCleared;
 
             WormSim nextSim = new WormSim(nextPicture, nextTray);
             nextSim.WormAte += HandleWormAte;
             nextSim.WormSegmentEnteringTray += HandleWormSegmentEnteringTray;
-            ColorBlastPalette.ApplyPendingTones();
             Color[] nextPalette = PaletteColors.FromPicture(pictureData);
-
-            if (nextBoard.TryGetMechanic(out FrozenGeckoMechanic fg))
-            {
-                _frozenGeckoMech = fg;
-                _frozenGeckoMech.CountChanged += HandleIceCountChanged;
-            }
-
-            if (nextBoard.TryGetMechanic(out FrozenHoleMechanic fh))
-            {
-                _frozenHoleMech = fh;
-                _frozenHoleMech.CountChanged += HandleIceCountChanged;
-            }
-
-            if (nextBoard.TryGetMechanic(out RockMechanic rm))
-            {
-                _rockMech = rm;
-                _rockMech.Changed += HandleRockChanged;
-            }
 
             KillClearColorSequence();
             KillWinSlowMo();
+            KillPhaseTransition();
             _eatPitchStreak = 0;
             _dragStepCount = 0;
             _exitCombo.Reset();
@@ -997,12 +1003,14 @@ namespace SnackyGo.Features.Gameplay
             _currentLevelData = level;
             _currentPictureData = pictureData;
             _board = nextBoard;
+            _phaseIndex = 0;
             _picture = nextPicture;
             _tray = nextTray;
             _sim = nextSim;
             _palette = nextPalette;
             // Tranh vẽ theo màu khối (3 tông tra trong PictureView); tắc kè, lỗ, khay, sàn màu vẽ màu mặt trên cùng chỉ số.
             Color[] geckoPalette = ColorBlastPalette.ToGeckoPalette(nextPalette);
+            _geckoPalette = geckoPalette;
             _initialPixels = nextPicture.PixelsLeft;
             _usedBooster = false;
             _maxTrayOccupied = 0;
@@ -1053,6 +1061,160 @@ namespace SnackyGo.Features.Gameplay
             LevelStarted?.Invoke(_currentLevelIndex);
         }
 
+        /// <summary>Gắn sự kiện / mechanic của bảng <paramref name="board"/> (dùng cho bảng đầu và bảng phase kế).</summary>
+        private void SubscribeBoard(BoardModel board)
+        {
+            if (_hasTraySpaceFunc == null)
+            {
+                _hasTraySpaceFunc = HasTraySpace;
+            }
+
+            board.HasTraySpace = _hasTraySpaceFunc;
+            board.GeckoExited += HandleBoardGeckoExited;
+            board.GeckoMoved += HandleBoardGeckoMoved;
+            board.GeckoAdded += HandleBoardGeckoAdded;
+            board.GeckoChanged += HandleBoardGeckoChanged;
+
+            if (board.TryGetMechanic(out FrozenGeckoMechanic fg))
+            {
+                _frozenGeckoMech = fg;
+                _frozenGeckoMech.CountChanged += HandleIceCountChanged;
+            }
+
+            if (board.TryGetMechanic(out FrozenHoleMechanic fh))
+            {
+                _frozenHoleMech = fh;
+                _frozenHoleMech.CountChanged += HandleIceCountChanged;
+            }
+
+            if (board.TryGetMechanic(out RockMechanic rm))
+            {
+                _rockMech = rm;
+                _rockMech.Changed += HandleRockChanged;
+            }
+        }
+
+        /// <summary>
+        /// Bảng hết tắc kè mà còn phase sau: khóa kéo, chờ một nhịp cho thấy bảng trống, bảng cũ trượt ra trái,
+        /// dựng bảng phase kế (giữ nguyên tranh, khay và mô phỏng) rồi trượt vào từ phải.
+        /// </summary>
+        private void AdvancePhase()
+        {
+            if (boardView == null)
+            {
+                BuildNextPhase();
+                return;
+            }
+
+            _phaseTransition = true;
+            if (drag != null)
+            {
+                drag.Enabled = false;
+            }
+
+            _phaseDelayTween = DOVirtual.DelayedCall(PhaseEmptyPauseSeconds, OnPhaseDelayDone).SetLink(gameObject);
+        }
+
+        private void OnPhaseDelayDone()
+        {
+            _phaseDelayTween = null;
+            if (_phaseTransition)
+            {
+                boardView.PlayPhaseSlideOut(PhaseSlideOutSeconds, OnPhaseSlideOutDone);
+            }
+        }
+
+        private void OnPhaseSlideOutDone()
+        {
+            if (!_phaseTransition)
+            {
+                return;
+            }
+
+            if (!BuildNextPhase())
+            {
+                _phaseTransition = false;
+                return;
+            }
+
+            boardView.PlayPhaseSlideIn(PhaseSlideInSeconds, OnPhaseSlideInDone);
+        }
+
+        private void OnPhaseSlideInDone()
+        {
+            if (!_phaseTransition)
+            {
+                return;
+            }
+
+            _phaseTransition = false;
+            _pendingEvaluate = true;
+            if (drag != null && _state == GameState.Playing)
+            {
+                drag.Enabled = true;
+            }
+        }
+
+        /// <summary>Hủy chuỗi chuyển phase đang chạy (tween của bảng tự bị hủy ở <see cref="BoardView.Init"/>, callback trễ bị cờ chặn).</summary>
+        private void KillPhaseTransition()
+        {
+            _phaseTransition = false;
+            if (_phaseDelayTween != null)
+            {
+                _phaseDelayTween.Kill();
+                _phaseDelayTween = null;
+            }
+        }
+
+        /// <summary>Dựng model + view bảng phase kế. Trả về <c>false</c> nếu dựng lỗi (đã kết thúc màn).</summary>
+        private bool BuildNextPhase()
+        {
+            BoardModel nextBoard;
+            try
+            {
+                nextBoard = LevelBuilder.BuildBoard(_currentLevelData.ForPhase(_phaseIndex + 1), _currentPictureData);
+            }
+            catch (Exception ex)
+            {
+                Debug.LogError($"[GameplayController] Không thể dựng phase {_phaseIndex + 2} của màn '{_currentLevelData.id}': {ex.Message}", this);
+                EndLevel(GameOutcome.NoMoves);
+                return false;
+            }
+
+            UnsubscribeBoard();
+            _phaseIndex++;
+            _board = nextBoard;
+            SubscribeBoard(nextBoard);
+
+            if (boardView != null)
+            {
+                boardView.Init(_board, _geckoPalette, layout);
+            }
+
+            if (mechanicsView != null)
+            {
+                mechanicsView.Init(_board, boardView, _geckoPalette);
+            }
+
+            if (drag != null)
+            {
+                drag.Init(_board, boardView, _camera);
+            }
+
+            AudioManager.Play(SoundId.LevelStart);
+            PhaseStarted?.Invoke(_phaseIndex + 1, PhaseCount);
+            return true;
+        }
+
+        /// <summary>Còn phase sau và bảng hiện tại đã hết tắc kè.</summary>
+        private bool IsBoardClearedWithPhasesLeft()
+        {
+            return _board != null
+                && _currentLevelData != null
+                && _phaseIndex + 1 < _currentLevelData.PhaseCount
+                && _board.AllGeckosGone;
+        }
+
         /// <summary>Mở khóa thêm 1 ô khay trong màn hiện tại và đồng bộ lại hiển thị khay.</summary>
         public bool UnlockTraySlot()
         {
@@ -1094,7 +1256,7 @@ namespace SnackyGo.Features.Gameplay
 
             if (drag != null)
             {
-                drag.Enabled = true;
+                drag.Enabled = !_phaseTransition;
             }
         }
 
@@ -1259,7 +1421,13 @@ namespace SnackyGo.Features.Gameplay
                 _pendingEvaluate = true;
             }
 
-            if (_pendingEvaluate)
+            if (!_phaseTransition && IsBoardClearedWithPhasesLeft() && !(boardView != null && boardView.IsAnimating) && _clearColorSequence == null)
+            {
+                AdvancePhase();
+                return;
+            }
+
+            if (_pendingEvaluate && !_phaseTransition)
             {
                 bool viewAnimating = boardView != null && boardView.IsAnimating;
                 if (!simBusy && !viewAnimating && _clearColorSequence == null)
@@ -1277,6 +1445,12 @@ namespace SnackyGo.Features.Gameplay
                 EventBus<ScreenChangedEvent>.Subscribe(HandleScreenChanged);
                 _screenChangedSubscribed = true;
             }
+
+            if (boardView != null)
+            {
+                boardView.GeckoExitedVisual -= HandleGeckoExitedVisual;
+                boardView.GeckoExitedVisual += HandleGeckoExitedVisual;
+            }
         }
 
         private void OnDisable()
@@ -1287,8 +1461,14 @@ namespace SnackyGo.Features.Gameplay
                 _screenChangedSubscribed = false;
             }
 
+            if (boardView != null)
+            {
+                boardView.GeckoExitedVisual -= HandleGeckoExitedVisual;
+            }
+
             KillClearColorSequence();
             KillWinSlowMo();
+            KillPhaseTransition();
         }
 
         private void OnDestroy()
@@ -1301,6 +1481,7 @@ namespace SnackyGo.Features.Gameplay
 
             KillClearColorSequence();
             KillWinSlowMo();
+            KillPhaseTransition();
             UnsubscribeModels();
             UnsubscribeDrag();
         }
@@ -1335,6 +1516,11 @@ namespace SnackyGo.Features.Gameplay
                 return;
             }
 
+            if (IsBoardClearedWithPhasesLeft())
+            {
+                return;
+            }
+
             bool simBusy = _sim != null && _sim.IsBusy;
             GameOutcome outcome = GameRules.Evaluate(_board, _picture, _tray, simBusy, _sim);
             if (outcome != GameOutcome.None)
@@ -1346,6 +1532,7 @@ namespace SnackyGo.Features.Gameplay
         private void EndLevel(GameOutcome outcome)
         {
             KillClearColorSequence();
+            KillPhaseTransition();
             _exitCombo.Reset();
             _lastOutcome = outcome;
             GameState nextState = outcome == GameOutcome.Won ? GameState.Won : GameState.Lost;
@@ -1521,6 +1708,18 @@ namespace SnackyGo.Features.Gameplay
             }
         }
 
+        /// <summary>Rắn chui hết vào lỗ (hết hoạt ảnh): rung màn hình nhẹ, mạnh dần theo combo.</summary>
+        private void HandleGeckoExitedVisual(Gecko gecko, ExitInfo info)
+        {
+            if (layout == null)
+            {
+                return;
+            }
+
+            int steps = Mathf.Clamp(_exitCombo.Count - 1, 0, ExitShakeMaxSteps);
+            layout.PlayCameraShake(ExitShakeStrength + (ExitShakeComboStep * steps), ExitShakeDuration);
+        }
+
         private void HandleBoardGeckoMoved(Gecko gecko, GeckoEnd end)
         {
             _dragStepCount++;
@@ -1660,12 +1859,35 @@ namespace SnackyGo.Features.Gameplay
             }
         }
 
+        // Giữ ngón cọ vào lỗ khi khay đầy: chỉ rung khay + haptic 1 lần mỗi FullTrayFeedbackCooldown.
+        private void PlayFullTrayFeedback()
+        {
+            if (Time.unscaledTime < _nextFullTrayFeedbackTime)
+            {
+                return;
+            }
+
+            _nextFullTrayFeedbackTime = Time.unscaledTime + FullTrayFeedbackCooldown;
+            AudioManager.Vibrate(HapticType.Warning);
+            if (trayView != null)
+            {
+                trayView.PlayFullReject();
+            }
+        }
+
         private void HandleDragBlocked(Gecko gecko, StepBlock block)
         {
             if (block != StepBlock.None && block != StepBlock.OutOfBounds && block != StepBlock.NotAdjacent && block != StepBlock.Self)
             {
                 AudioManager.Play(SoundId.MoveBlocked);
-                AudioManager.Vibrate(HapticType.Medium);
+                if (block == StepBlock.TrayFull)
+                {
+                    PlayFullTrayFeedback();
+                }
+                else
+                {
+                    AudioManager.Vibrate(HapticType.Medium);
+                }
             }
 
             MoveBlocked?.Invoke(block);
@@ -1699,6 +1921,29 @@ namespace SnackyGo.Features.Gameplay
 
         private void UnsubscribeModels()
         {
+            UnsubscribeBoard();
+            _board = null;
+
+            if (_tray != null)
+            {
+                _tray.SlotFilled -= HandleTraySlotFilled;
+                _tray.SlotCleared -= HandleTraySlotCleared;
+                _tray = null;
+            }
+
+            if (_sim != null)
+            {
+                _sim.WormAte -= HandleWormAte;
+                _sim.WormSegmentEnteringTray -= HandleWormSegmentEnteringTray;
+                _sim = null;
+            }
+
+            _picture = null;
+        }
+
+        /// <summary>Gỡ sự kiện / mechanic của bảng hiện tại (không đặt <c>_board</c> về null).</summary>
+        private void UnsubscribeBoard()
+        {
             if (_frozenGeckoMech != null)
             {
                 _frozenGeckoMech.CountChanged -= HandleIceCountChanged;
@@ -1723,24 +1968,7 @@ namespace SnackyGo.Features.Gameplay
                 _board.GeckoMoved -= HandleBoardGeckoMoved;
                 _board.GeckoAdded -= HandleBoardGeckoAdded;
                 _board.GeckoChanged -= HandleBoardGeckoChanged;
-                _board = null;
             }
-
-            if (_tray != null)
-            {
-                _tray.SlotFilled -= HandleTraySlotFilled;
-                _tray.SlotCleared -= HandleTraySlotCleared;
-                _tray = null;
-            }
-
-            if (_sim != null)
-            {
-                _sim.WormAte -= HandleWormAte;
-                _sim.WormSegmentEnteringTray -= HandleWormSegmentEnteringTray;
-                _sim = null;
-            }
-
-            _picture = null;
         }
 
 #if UNITY_EDITOR

@@ -15,7 +15,7 @@ namespace SnackyGo.Features.Gameplay
         private static MaterialPropertyBlock _sharedPropBlock;
 
         /// <summary>Tỉ lệ vòng xích theo kích thước ô để ôm sát bề ngang thân 0,81 ô mà không bị da xuyên qua.</summary>
-        private const float RingScaleFactor = 1.08f;
+        private const float RingScaleFactor = 0.92f; // T-105: mắt xích nhỏ, ôm sát thân (trước 1,08)
         private const float CenterHeightRatio = 0.44f;
         private const float SnapPopScale = 1.16f;
         private const float SnapPopDuration = 0.045f;

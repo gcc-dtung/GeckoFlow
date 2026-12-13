@@ -498,7 +498,16 @@ namespace SnackyGo.Features.Gameplay
                     : new List<string>(),
                 tutorial = new List<TutorialStepData>(),
                 board = CloneBoard(src.board),
+                phases = new List<BoardData>(),
             };
+
+            if (src.phases != null)
+            {
+                for (int i = 0; i < src.phases.Count; i++)
+                {
+                    dst.phases.Add(CloneBoard(src.phases[i]));
+                }
+            }
 
             if (src.tutorial != null)
             {
@@ -736,8 +745,23 @@ namespace SnackyGo.Features.Gameplay
             }
 
             List<ExitMove> exits = new List<ExitMove>();
+            int phase = 0;
             for (int step = 0; step < order.Count; step++)
             {
+                // Bảng hết tắc kè mà còn phase sau: dựng bảng phase kế.
+                if (board.AllGeckosGone && phase + 1 < level.PhaseCount)
+                {
+                    try
+                    {
+                        board = LevelBuilder.BuildBoard(level.ForPhase(++phase), picture);
+                    }
+                    catch (Exception ex)
+                    {
+                        error = $"Không dựng được phase {phase + 1} để truy vết: {ex.Message}";
+                        return false;
+                    }
+                }
+
                 int geckoId = order[step];
                 MoveFinder.FindExits(board, exits, true);
 

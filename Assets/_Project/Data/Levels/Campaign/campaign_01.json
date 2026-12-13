@@ -16,7 +16,7 @@
             "kind": "info",
             "gecko": 0,
             "message": "Tắc kè sẽ bò lên ăn các ô cùng màu đang lộ ở đáy tranh!",
-            "highlightColor": "G",
+            "highlightColor": "E",
             "duration": 3.0
         },
         {
@@ -33,20 +33,10 @@
         "walls": [],
         "holes": [
             {
-                "r": 0,
+                "r": 4,
                 "c": 0,
                 "colors": [
                     "E"
-                ],
-                "kind": "normal",
-                "frozen": 0
-            },
-            {
-                "r": 4,
-                "c": 6,
-                "colors": [
-                    "G",
-                    "G"
                 ],
                 "kind": "normal",
                 "frozen": 0
@@ -61,10 +51,20 @@
                 "frozen": 0
             },
             {
-                "r": 4,
+                "r": 0,
                 "c": 0,
                 "colors": [
                     "K"
+                ],
+                "kind": "normal",
+                "frozen": 0
+            },
+            {
+                "r": 4,
+                "c": 6,
+                "colors": [
+                    "G",
+                    "G"
                 ],
                 "kind": "normal",
                 "frozen": 0
@@ -74,19 +74,47 @@
             {
                 "cells": [
                     {
-                        "r": 2,
-                        "c": 5
+                        "r": 3,
+                        "c": 4
                     },
                     {
-                        "r": 1,
-                        "c": 5
+                        "r": 3,
+                        "c": 3
+                    }
+                ],
+                "segs": [
+                    {
+                        "color": "G",
+                        "value": 36,
+                        "len": 2
+                    }
+                ],
+                "frozen": 0,
+                "lockColor": "",
+                "keyColor": "",
+                "hidden": 0,
+                "inner": []
+            },
+            {
+                "cells": [
+                    {
+                        "r": 4,
+                        "c": 3
+                    },
+                    {
+                        "r": 4,
+                        "c": 2
+                    },
+                    {
+                        "r": 4,
+                        "c": 1
                     }
                 ],
                 "segs": [
                     {
                         "color": "G",
                         "value": 37,
-                        "len": 2
+                        "len": 3
                     }
                 ],
                 "frozen": 0,
@@ -102,36 +130,8 @@
                         "c": 2
                     },
                     {
-                        "r": 1,
-                        "c": 1
-                    },
-                    {
-                        "r": 1,
-                        "c": 0
-                    }
-                ],
-                "segs": [
-                    {
-                        "color": "E",
-                        "value": 63,
-                        "len": 3
-                    }
-                ],
-                "frozen": 0,
-                "lockColor": "",
-                "keyColor": "",
-                "hidden": 0,
-                "inner": []
-            },
-            {
-                "cells": [
-                    {
-                        "r": 2,
-                        "c": 1
-                    },
-                    {
-                        "r": 2,
-                        "c": 0
+                        "r": 0,
+                        "c": 2
                     }
                 ],
                 "segs": [
@@ -150,12 +150,12 @@
             {
                 "cells": [
                     {
-                        "r": 1,
-                        "c": 4
+                        "r": 3,
+                        "c": 6
                     },
                     {
-                        "r": 1,
-                        "c": 3
+                        "r": 3,
+                        "c": 5
                     }
                 ],
                 "segs": [
@@ -175,17 +175,17 @@
                 "cells": [
                     {
                         "r": 3,
-                        "c": 4
+                        "c": 2
                     },
                     {
                         "r": 2,
-                        "c": 4
+                        "c": 2
                     }
                 ],
                 "segs": [
                     {
-                        "color": "G",
-                        "value": 36,
+                        "color": "E",
+                        "value": 63,
                         "len": 2
                     }
                 ],
@@ -198,5 +198,6 @@
         ],
         "objects": [],
         "floors": []
-    }
+    },
+    "phases": []
 }

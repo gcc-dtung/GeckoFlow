@@ -28,6 +28,23 @@ namespace SnackyGo.Features.Gameplay
         /// <summary>Danh sách toàn bộ tắc kè đã thêm vào bảng (bao gồm cả tắc kè đã rời bảng).</summary>
         public IReadOnlyList<Gecko> Geckos => _geckos;
 
+        /// <summary>True khi mọi tắc kè đã rời bảng (hoặc bảng không có tắc kè nào).</summary>
+        public bool AllGeckosGone
+        {
+            get
+            {
+                for (int i = 0; i < _geckos.Count; i++)
+                {
+                    if (!_geckos[i].IsGone)
+                    {
+                        return false;
+                    }
+                }
+
+                return true;
+            }
+        }
+
         /// <summary>Danh sách toàn bộ lỗ đã thêm vào bảng (bao gồm cả lỗ đã biến mất).</summary>
         public IReadOnlyList<Hole> Holes => _holes;
 

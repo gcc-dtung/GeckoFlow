@@ -1167,19 +1167,14 @@ MonoBehaviour:
   shadowScale: 1.18
   shadowOffset: 0.35
   useSlimFrame: 1
-  slimFrameBorder: 0.28
-  slimFrameCornerRadius: 0.4
-  slimFrameHeight: 0.3
   slimFrameMaterial: {fileID: 2100000, guid: c9f44c0d10a1b8a4d9a6ef3fb0888061, type: 2}
+  lightSlimFrameMaterial: {fileID: 2100000, guid: a8c93f45b8b14d69a2d484bb30be20fc, type: 2}
   slimPlinthColor: {r: 0.12, g: 0.09, b: 0.34, a: 1}
-  tileColor: {r: 0.21176471, g: 0.23529412, b: 0.4627451, a: 1}
-  tileColorAlt: {r: 0.21176471, g: 0.23529412, b: 0.4627451, a: 1}
-  floorLineColor: {r: 0.14509805, g: 0.16862746, b: 0.39215687, a: 1}
   lightFrame: {fileID: 2076501441}
   lightFramePadding: 0.55
   lightFrameBorderScale: 0.8
-  lightTileColor: {r: 0.7, g: 0.585, b: 0.545, a: 1}
-  lightTileColorAlt: {r: 0.7, g: 0.585, b: 0.545, a: 1}
+  lightTileColor: {r: 0.595, g: 0.5, b: 0.465, a: 1}
+  lightTileColorAlt: {r: 0.595, g: 0.5, b: 0.465, a: 1}
   blockMaterial: {fileID: 2100000, guid: 626f884b5cda14d4eb93e29b20546b3b, type: 2}
   lightFloorLineColor: {r: 0.52, g: 0.4, b: 0.37, a: 1}
 --- !u!21 &134269365
@@ -4604,6 +4599,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   gameplayCamera: {fileID: 1041219515}
   cameraPitch: 38
+  boardUpright: 0.6
   pictureSquareness: 0.75
   pictureScreenShare: 0.32
 --- !u!114 &486963240
@@ -4763,9 +4759,6 @@ MonoBehaviour:
   - image: {fileID: 482204760}
     lightSprite: {fileID: 21300000, guid: c0edb098fdea3504a987bcdd579f0677, type: 3}
     lightColor: {r: 1, g: 1, b: 1, a: 1}
-  picture: {fileID: 223633308}
-  board: {fileID: 112829759}
-  tray: {fileID: 1978521896}
 --- !u!1 &494492929
 GameObject:
   m_ObjectHideFlags: 0
@@ -4952,17 +4945,6 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: acb073181ecb933468c3ded5d8c4a0f8, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
---- !u!114 &510866326 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 362034077147191508, guid: 968e0e553f8fd904bbad2a688ed9834c, type: 3}
-  m_PrefabInstance: {fileID: 510866323}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 760f4e6b0bab8c64cb7ec403104a1b29, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
 --- !u!1 &520371510
@@ -5429,6 +5411,69 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 542470868}
   m_Mesh: {fileID: 0}
+--- !u!1 &546650236
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 546650237}
+  - component: {fileID: 546650238}
+  m_Layer: 0
+  m_Name: PhaseDots
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &546650237
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 546650236}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 780180923}
+  m_Father: {fileID: 640151933}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0.5, y: 0}
+  m_AnchorMax: {x: 0.5, y: 0}
+  m_AnchoredPosition: {x: 0, y: -4}
+  m_SizeDelta: {x: 120, y: 24}
+  m_Pivot: {x: 0.5, y: 1}
+--- !u!114 &546650238
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 546650236}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 30649d3a9faa99c48a7b1166b86bf2a0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_Padding:
+    m_Left: 0
+    m_Right: 0
+    m_Top: 0
+    m_Bottom: 0
+  m_ChildAlignment: 4
+  m_Spacing: 14
+  m_ChildForceExpandWidth: 0
+  m_ChildForceExpandHeight: 0
+  m_ChildControlWidth: 0
+  m_ChildControlHeight: 0
+  m_ChildScaleWidth: 0
+  m_ChildScaleHeight: 0
+  m_ReverseArrangement: 0
 --- !u!1 &550185860
 GameObject:
   m_ObjectHideFlags: 0
@@ -6065,6 +6110,7 @@ RectTransform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 1854950173}
+  - {fileID: 546650237}
   m_Father: {fileID: 1916527896}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
@@ -6484,6 +6530,81 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 772277065}
   m_CullTransparentMesh: 1
+--- !u!1 &780180920
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 780180923}
+  - component: {fileID: 780180922}
+  - component: {fileID: 780180921}
+  m_Layer: 0
+  m_Name: PhaseDot
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 0
+--- !u!114 &780180921
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 780180920}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_Material: {fileID: 0}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_RaycastTarget: 0
+  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+  m_Maskable: 1
+  m_OnCullStateChanged:
+    m_PersistentCalls:
+      m_Calls: []
+  m_Sprite: {fileID: 10913, guid: 0000000000000000f000000000000000, type: 0}
+  m_Type: 0
+  m_PreserveAspect: 0
+  m_FillCenter: 1
+  m_FillMethod: 4
+  m_FillAmount: 1
+  m_FillClockwise: 1
+  m_FillOrigin: 0
+  m_UseSpriteMesh: 0
+  m_PixelsPerUnitMultiplier: 1
+--- !u!222 &780180922
+CanvasRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 780180920}
+  m_CullTransparentMesh: 1
+--- !u!224 &780180923
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 780180920}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 546650237}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 22, y: 22}
+  m_Pivot: {x: 0.5, y: 0.5}
 --- !u!1 &795497507
 GameObject:
   m_ObjectHideFlags: 0
@@ -18442,8 +18563,6 @@ MonoBehaviour:
   - {fileID: 11077483}
   - {fileID: 32260673}
   gameplayTheme: {fileID: 486963246}
-  themeButtons:
-  - {fileID: 510866326}
   screenFlow: {fileID: 413420311}
   mainMenu: {fileID: 2124992389}
   noticePopup: {fileID: 1160000050}
@@ -21177,6 +21296,11 @@ MonoBehaviour:
   speedOffSprite: {fileID: 21300000, guid: 398d6ab60a4969d45a88b34a020a466f, type: 3}
   speedOnSprite: {fileID: 21300000, guid: 24af4d2a07bb5a546b3989477fef879f, type: 3}
   speedLabel: {fileID: 374667169}
+  phaseDots: {fileID: 546650237}
+  phaseDotTemplate: {fileID: 780180921}
+  phaseDotDoneColor: {r: 0.42, g: 0.4, b: 0.78, a: 1}
+  phaseDotCurrentColor: {r: 1, g: 0.78, b: 0.18, a: 1}
+  phaseDotPendingColor: {r: 0.42, g: 0.4, b: 0.78, a: 0.35}
 --- !u!114 &1565491988
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -21190,7 +21314,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   top: 1
-  bottom: 1
+  bottom: 0
   left: 1
   right: 1
 --- !u!224 &1565491989
@@ -23532,13 +23656,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   slotTemplate: {fileID: 5352370880999678630, guid: 0930970e2e3743646b6d4cb01d4f57fe, type: 3}
   container: {fileID: 1978521895}
-  upwardOffset: 0
+  upwardOffset: 0.16
+  trayViewPitch: 55
   keepHeadOpenInTray: 0
-  cometLegacyEase: 0
-  cometWindup: 0.22
-  cometWindupBack: 0.1
-  cometAccelPower: 2.2
-  cometArcLift: 0.7
 --- !u!1 &1999759085
 GameObject:
   m_ObjectHideFlags: 0

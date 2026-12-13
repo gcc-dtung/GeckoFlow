@@ -55,6 +55,7 @@ namespace SnackyGo.Features.Gameplay
         private static readonly int MysteryAmountId = Shader.PropertyToID("_MysteryAmount");
         private static readonly int MysteryCellSizeId = Shader.PropertyToID("_MysteryCellSize");
         private static readonly int OutlineWidthId = Shader.PropertyToID("_OutlineWidth");
+        private static readonly int GuiZTestModeId = Shader.PropertyToID("unity_GUIZTestMode");
         private static readonly int OutlineColorId = Shader.PropertyToID("_OutlineColor");
         private static readonly int FaceDilateId = Shader.PropertyToID("_FaceDilate");
         private static readonly int SelectOutlineId = Shader.PropertyToID("_SelectOutline");
@@ -214,7 +215,7 @@ namespace SnackyGo.Features.Gameplay
 
         private float _cellSize;
         private float _visualScale = 1f;
-        private float? _jointHeightReference;
+        private Vector3? _jointHeightReference;
         private static readonly int StridePhaseId = Animator.StringToHash("StridePhase");
         private static readonly int HeadIdleStateId = Animator.StringToHash("Base Layer.Idle1");
         private static readonly int MouthOpenId = Animator.StringToHash("MouthOpen");
@@ -355,7 +356,18 @@ namespace SnackyGo.Features.Gameplay
         /// <summary>Cho các khớp lệch lên hoặc xuống so với độ cao bò bình thường.</summary>
         public void SetJointHeightReference(float? worldHeight)
         {
-            _jointHeightReference = worldHeight;
+            _jointHeightReference = worldHeight.HasValue
+                ? new Vector3(transform.position.x, worldHeight.Value, transform.position.z)
+                : (Vector3?)null;
+        }
+
+        /// <summary>
+        /// Mốc độ cao là một điểm thế giới (vd. tâm lỗ): đổi sang không gian skin nên đúng cả khi bảng nghiêng (T-104).
+        /// Bản <see cref="SetJointHeightReference(float?)"/> lấy y thế giới, chỉ đúng khi mặt phẳng nằm ngang.
+        /// </summary>
+        public void SetJointHeightReference(Vector3? worldPoint)
+        {
+            _jointHeightReference = worldPoint;
         }
 
         /// <summary>
@@ -1052,9 +1064,7 @@ namespace SnackyGo.Features.Gameplay
             float? referenceY = null;
             if (_jointHeightReference.HasValue)
             {
-                Vector3 reference = transform.position;
-                reference.y = _jointHeightReference.Value;
-                referenceY = transform.InverseTransformPoint(reference).y;
+                referenceY = transform.InverseTransformPoint(_jointHeightReference.Value).y;
             }
 
             Vector3 headLocal = transform.InverseTransformPoint(_head.position);
@@ -2179,6 +2189,8 @@ namespace SnackyGo.Features.Gameplay
                     _sharedValueMaterial.SetFloat(FaceDilateId, 0.08f);
                 }
 
+                // Số luôn vẽ trên cùng, không bị xích / ổ khóa che (T-105).
+                _sharedValueMaterial.SetFloat(GuiZTestModeId, (float)UnityEngine.Rendering.CompareFunction.Always);
                 _sharedValueMaterialFont = font;
             }
 
@@ -2472,12 +2484,11 @@ namespace SnackyGo.Features.Gameplay
         private static readonly int ColorSaturationId = Shader.PropertyToID("_ColorSaturation");
         private static readonly int SpotLightenId = Shader.PropertyToID("_SpotLighten");
 
-        // Màu đậm HoleOut (không giảm bão hòa, đốm sáng nhẹ) hoặc màu cũ (bão hòa 0,87, đốm 0,2) theo ColorBlastPalette.HoleOutColors.
+        // Tông màu cũ (T-111 chốt, bỏ màu đậm HoleOut): giảm bão hòa 0,87, đốm sáng 0,2.
         private static void SetColorStrength(MaterialPropertyBlock block)
         {
-            bool vivid = ColorBlastPalette.HoleOutColors;
-            block.SetFloat(ColorSaturationId, vivid ? 1f : 0.87f);
-            block.SetFloat(SpotLightenId, vivid ? 0.1f : 0.2f);
+            block.SetFloat(ColorSaturationId, 0.87f);
+            block.SetFloat(SpotLightenId, 0.2f);
         }
 
         private void ClearVisuals()

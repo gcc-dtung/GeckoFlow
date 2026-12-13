@@ -22,6 +22,7 @@ namespace SnackyGo.Features.Gameplay
         private const int ProgressTextPunchVibrato = 6;
         private const float ProgressTextPunchElasticity = 0.6f;
         private const int ProgressMilestoneStep = 25;
+        private const int MaxPhaseDots = 3;
 
         private static readonly string[] PercentLabels = BuildPercentLabels();
 
@@ -36,12 +37,21 @@ namespace SnackyGo.Features.Gameplay
         [SerializeField] private Sprite speedOffSprite;
         [SerializeField] private Sprite speedOnSprite;
         [SerializeField] private TextMeshProUGUI speedLabel;
+        [Header("Chỉ báo phase (bỏ trống thì không hiện)")]
+        [SerializeField] private RectTransform phaseDots;
+        [Tooltip("Chấm mẫu, con của phaseDots, tắt sẵn.")]
+        [SerializeField] private Image phaseDotTemplate;
+        [SerializeField] private Color phaseDotDoneColor = Color.white;
+        [SerializeField] private Color phaseDotCurrentColor = new Color(1f, 0.78f, 0.25f, 1f);
+        [SerializeField] private Color phaseDotPendingColor = new Color(1f, 1f, 1f, 0.35f);
 
         private GameplayController _controller;
         private IMenuPopups _popups;
         private Tween _progressTween;
         private Tween _progressTextPunchTween;
         private Tween _speedPunchTween;
+        private Tween _phasePunchTween;
+        private readonly Image[] _phaseDotImages = new Image[MaxPhaseDots];
         private int _lastPercent = -1;
         private bool _levelBound;
         private float _lastLevelPillTapTime = float.NegativeInfinity;
@@ -69,6 +79,17 @@ namespace SnackyGo.Features.Gameplay
         public static int ComputeProgressPercent(float progress)
         {
             return Mathf.Clamp(Mathf.RoundToInt(Mathf.Clamp01(progress) * 100f), 0, 100);
+        }
+
+        /// <summary>Hàm thuần chọn màu chấm phase: chấm trước phase hiện tại = xong, đúng phase = hiện tại, sau = chưa tới.</summary>
+        public static Color PhaseDotColor(int dotIndex, int phaseIndex, Color done, Color current, Color pending)
+        {
+            if (dotIndex < phaseIndex)
+            {
+                return done;
+            }
+
+            return dotIndex == phaseIndex ? current : pending;
         }
 
         /// <summary>
@@ -99,10 +120,12 @@ namespace SnackyGo.Features.Gameplay
             }
 
             _controller.LevelStarted += OnLevelStarted;
+            _controller.PhaseStarted += OnPhaseStarted;
             _controller.Speed2xChanged += OnSpeed2xChanged;
             RefreshLevelText(_controller.CurrentLevelIndex);
             RefreshProgress(force: true);
             RefreshSpeedButton(_controller.IsSpeed2x, animate: false);
+            RefreshPhaseDots(punch: false);
         }
 
         private void Awake()
@@ -133,6 +156,7 @@ namespace SnackyGo.Features.Gameplay
             KillProgressTweens(resetScale: true);
             _speedPunchTween?.Kill();
             _speedPunchTween = null;
+            KillPhasePunch(resetScale: true);
         }
 
         private void OnDestroy()
@@ -140,6 +164,7 @@ namespace SnackyGo.Features.Gameplay
             KillProgressTweens(resetScale: false);
             _speedPunchTween?.Kill();
             _speedPunchTween = null;
+            KillPhasePunch(resetScale: false);
             UnsubscribeController();
             UnbindButtons();
         }
@@ -151,6 +176,67 @@ namespace SnackyGo.Features.Gameplay
             if (_controller != null)
             {
                 RefreshSpeedButton(_controller.IsSpeed2x, animate: false);
+            }
+
+            RefreshPhaseDots(punch: false);
+        }
+
+        private void OnPhaseStarted(int phase1Based, int total)
+        {
+            RefreshPhaseDots(punch: true);
+        }
+
+        /// <summary>Hiện / ẩn hàng chấm theo số phase của màn và tô màu theo phase hiện tại; chấm hiện tại nảy nhẹ khi <paramref name="punch"/>.</summary>
+        private void RefreshPhaseDots(bool punch)
+        {
+            if (phaseDots == null || phaseDotTemplate == null || _controller == null)
+            {
+                return;
+            }
+
+            int count = Mathf.Clamp(_controller.PhaseCount, 1, MaxPhaseDots);
+            phaseDots.gameObject.SetActive(count > 1);
+            KillPhasePunch(resetScale: true);
+            if (count <= 1)
+            {
+                return;
+            }
+
+            int current = _controller.PhaseIndex;
+            for (int i = 0; i < MaxPhaseDots; i++)
+            {
+                if (_phaseDotImages[i] == null)
+                {
+                    _phaseDotImages[i] = Instantiate(phaseDotTemplate, phaseDots);
+                }
+
+                Image dot = _phaseDotImages[i];
+                dot.gameObject.SetActive(i < count);
+                dot.color = PhaseDotColor(i, current, phaseDotDoneColor, phaseDotCurrentColor, phaseDotPendingColor);
+            }
+
+            if (punch && Application.isPlaying && gameObject.activeInHierarchy && current < count)
+            {
+                _phasePunchTween = _phaseDotImages[current].transform
+                    .DOPunchScale(Vector3.one * 0.4f, 0.35f, 5, 0.6f)
+                    .SetUpdate(true)
+                    .SetLink(gameObject);
+            }
+        }
+
+        private void KillPhasePunch(bool resetScale)
+        {
+            _phasePunchTween?.Kill();
+            _phasePunchTween = null;
+            if (resetScale)
+            {
+                for (int i = 0; i < MaxPhaseDots; i++)
+                {
+                    if (_phaseDotImages[i] != null)
+                    {
+                        _phaseDotImages[i].transform.localScale = Vector3.one;
+                    }
+                }
             }
         }
 
@@ -419,6 +505,7 @@ namespace SnackyGo.Features.Gameplay
             }
 
             _controller.LevelStarted -= OnLevelStarted;
+            _controller.PhaseStarted -= OnPhaseStarted;
             _controller.Speed2xChanged -= OnSpeed2xChanged;
             _controller = null;
         }
