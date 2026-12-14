@@ -1074,13 +1074,13 @@ namespace SnackyGo.Features.Gameplay
         }
         /// <summary>
         /// Khối ô tranh đầu bo tròn rộng (bo cả mép trên lẫn góc theo <paramref name="roundRatio"/> × nửa bề ngang),
-        /// chân vuông dần để 4 ô gặp nhau vẫn kín. Đáy 1 × 1 tâm ở gốc, cao từ y = 0 tới <paramref name="height"/>, không có mặt đáy.
+        /// góc đứng và mép đáy cũng bo cùng bán kính (4 ô gặp nhau để hở khe nhỏ). Đáy 1 × 1 tâm ở gốc, cao từ y = 0 tới <paramref name="height"/>, không có mặt đáy.
         /// </summary>
         public static Mesh PictureCell(float height, float roundRatio, int bevelSegments, int cornerSegments, int wallSegments)
         {
             const float half = 0.5f;
             float r = half * Mathf.Clamp(roundRatio, 0.05f, 1f);
-            height = Mathf.Max(r + MinExtent, height);
+            height = Mathf.Max((2f * r) + MinExtent, height);
             bevelSegments = Mathf.Max(1, bevelSegments);
             cornerSegments = Mathf.Max(1, cornerSegments);
             wallSegments = Mathf.Max(1, wallSegments);
@@ -1100,12 +1100,19 @@ namespace SnackyGo.Features.Gameplay
             }
 
             int ringSize = dirs.Count;
-            // Mỗi vòng: (nửa bề ngang, bán kính góc, độ cao, góc vát). Thân: góc vuông ở chân → tròn sát mép bo.
+            // Mỗi vòng: (nửa bề ngang, bán kính góc, độ cao, góc vát). Mép đáy bo (góc vát -90° → 0°), thân thẳng, mép trên bo.
             var rings = new List<Vector4>();
-            for (int i = 0; i <= wallSegments; i++)
+            for (int i = 0; i <= bevelSegments; i++)
+            {
+                float a = (i - bevelSegments) * Mathf.PI * 0.5f / bevelSegments;
+                float k = r * Mathf.Cos(a);
+                rings.Add(new Vector4(half - r + k, k, r + (r * Mathf.Sin(a)), a));
+            }
+
+            for (int i = 1; i <= wallSegments; i++)
             {
                 float t = (float)i / wallSegments;
-                rings.Add(new Vector4(half, r * t * t, (height - r) * t, 0f));
+                rings.Add(new Vector4(half, r, r + ((height - (2f * r)) * t), 0f));
             }
 
             for (int i = 1; i <= bevelSegments; i++)

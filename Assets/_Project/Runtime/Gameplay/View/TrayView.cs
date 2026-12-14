@@ -1,5 +1,8 @@
 using System.Collections.Generic;
 using DG.Tweening;
+using SnackyGo.Core.Contracts;
+using SnackyGo.Core.Foundation;
+using TMPro;
 using UnityEngine;
 
 namespace SnackyGo.Features.Gameplay
@@ -56,6 +59,8 @@ namespace SnackyGo.Features.Gameplay
         [Header("References")]
         [SerializeField] private TraySlotView slotTemplate;
         [SerializeField] private Transform container;
+        [Tooltip("Chữ \"FULL!\" nảy lên trên khay khi khay đầy mà vẫn kéo rắn vào lỗ (để tắt sẵn).")]
+        [SerializeField] private TextMeshPro fullLabel;
 
         [Tooltip("Khoảng dịch hàng khay về phía tranh, tính theo đơn vị thế giới.")]
         [SerializeField] private float upwardOffset = 0.15f;
@@ -100,11 +105,17 @@ namespace SnackyGo.Features.Gameplay
         private readonly Tween[] _slotMoveTweens = new Tween[TrayModel.MaxSlots];
         private int _placedVisibleCount = -1;
         private const float SlotShiftDuration = 0.35f;
-        private const float FullRejectShakeStrength = 0.12f;
-        private const float FullRejectShakeDuration = 0.25f;
-        private const int FullRejectFlashPulses = 2;
+        private const float FullRejectShakeStrength = 0.22f;
+        private const float FullRejectShakeDuration = 0.4f;
+        private const int FullRejectFlashPulses = 3;
         private const float FullRejectFlashPulseDuration = 0.2f;
+        private const float FullLabelHeight = 0.9f;
+        private const float FullLabelPopDuration = 0.14f;
+        private const float FullLabelHold = 0.45f;
+        private const float FullLabelFadeDuration = 0.2f;
         private Tween _shakeTween;
+        private Sequence _fullLabelSequence;
+        private bool _fullAlertOn;
         private Transform _shakeTarget;
         private Vector3 _shakeOrigin;
 
@@ -304,6 +315,35 @@ namespace SnackyGo.Features.Gameplay
                     slotView.SetWarning(i == warningSlot);
                 }
             }
+
+            UpdateFullAlert(enabled && _tray != null && _tray.IsFull);
+        }
+
+        // Khay vừa đầy: các ô nảy 1 nhịp + âm + rung nhẹ; còn đầy thì các ô đập đỏ liên tục.
+        private void UpdateFullAlert(bool full)
+        {
+            bool justFull = full && !_fullAlertOn;
+            _fullAlertOn = full;
+            for (int i = 0; i < _slotViews.Length; i++)
+            {
+                TraySlotView slotView = _slotViews[i];
+                if (slotView == null)
+                {
+                    continue;
+                }
+
+                slotView.SetFullAlert(full);
+                if (justFull && slotView.gameObject.activeInHierarchy)
+                {
+                    slotView.Punch();
+                }
+            }
+
+            if (justFull)
+            {
+                AudioManager.Play(SoundId.TrayFull);
+                AudioManager.Vibrate(HapticType.Light);
+            }
         }
 
         /// <summary>
@@ -343,6 +383,58 @@ namespace SnackyGo.Features.Gameplay
                     _slotViews[i].PlayFullFlash(FullRejectFlashPulses, FullRejectFlashPulseDuration);
                 }
             }
+
+            PlayFullLabel();
+        }
+
+        private void PlayFullLabel()
+        {
+            if (fullLabel == null || _layout == null)
+            {
+                return;
+            }
+
+            KillFullLabel();
+            Rect tray = _layout.Current.Tray;
+            Transform label = fullLabel.transform;
+            label.position = new Vector3(tray.center.x, FullLabelHeight, tray.yMax);
+            label.rotation = GeckoSkin.CameraFacingRotation;
+            label.localScale = Vector3.zero;
+            fullLabel.alpha = 1f;
+            fullLabel.gameObject.SetActive(true);
+
+            Sequence seq = DOTween.Sequence().SetLink(gameObject);
+            seq.Append(label.DOScale(1.15f, FullLabelPopDuration).SetEase(Ease.OutBack));
+            seq.Append(label.DOScale(1f, FullLabelPopDuration * 0.5f));
+            seq.AppendInterval(FullLabelHold);
+            seq.Append(DOTween.To(() => fullLabel.alpha, a => fullLabel.alpha = a, 0f, FullLabelFadeDuration));
+            seq.OnKill(() =>
+            {
+                if (_fullLabelSequence == seq)
+                {
+                    _fullLabelSequence = null;
+                    if (fullLabel != null)
+                    {
+                        fullLabel.gameObject.SetActive(false);
+                    }
+                }
+            });
+            _fullLabelSequence = seq;
+        }
+
+        private void KillFullLabel()
+        {
+            if (_fullLabelSequence != null)
+            {
+                Sequence toKill = _fullLabelSequence;
+                _fullLabelSequence = null;
+                toKill.Kill();
+            }
+
+            if (fullLabel != null)
+            {
+                fullLabel.gameObject.SetActive(false);
+            }
         }
 
         private void KillFullRejectShake()
@@ -364,6 +456,7 @@ namespace SnackyGo.Features.Gameplay
             CancelAllCometArrivals();
             KillSlotMoveTweens();
             KillFullRejectShake();
+            KillFullLabel();
         }
 
         private void KillSlotMoveTweens()
@@ -380,6 +473,7 @@ namespace SnackyGo.Features.Gameplay
             CancelAllCometArrivals();
             KillSlotMoveTweens();
             KillFullRejectShake();
+            KillFullLabel();
             if (_cometCoreMesh != null) Destroy(_cometCoreMesh);
             if (_cometHaloMesh != null) Destroy(_cometHaloMesh);
             if (_cometCoreMaterial != null) Destroy(_cometCoreMaterial);

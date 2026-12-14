@@ -17,8 +17,11 @@ namespace SnackyGo.Features.Gameplay
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         private static readonly int RingBandsId = Shader.PropertyToID("_RingBands");
         private static readonly int RingSpinSpeedId = Shader.PropertyToID("_RingSpinSpeed");
+        private static readonly int ShadowTintId = Shader.PropertyToID("_ShadowTint");
+        private static readonly int HighlightTintId = Shader.PropertyToID("_HighlightTint");
+        private static readonly int ColorSaturationId = Shader.PropertyToID("_ColorSaturation");
+        private static readonly int TopHighlightId = Shader.PropertyToID("_TopHighlight");
         private static readonly int SpecColorId = Shader.PropertyToID("_SpecColor");
-        private static readonly int GlossId = Shader.PropertyToID("_Gloss");
         private static readonly int RimColorId = Shader.PropertyToID("_RimColor");
 
         // Viền xoay như Gecko Out: 8 vệt sáng, quay ~50°/giây (0.14 vòng/giây). Lúc hút giữ cùng tốc độ:
@@ -26,11 +29,10 @@ namespace SnackyGo.Features.Gameplay
         internal const float RingBandsStrength = 1f;
         internal const float RingIdleSpinSpeed = 0.14f;
         private const float RingReceiveSpinSpeed = RingIdleSpinSpeed;
-        private const float RingGloss = 36f;
-        private static readonly Color RingSpecColor = new Color(1f, 1f, 1f, 0.34f);
-        private static readonly Color RingRimColor = new Color(1f, 1f, 1f, 0.18f);
-        private static readonly Color UsedRingSpecColor = new Color(1f, 1f, 1f, 0.14f);
-        private static readonly Color UsedRingRimColor = new Color(1f, 1f, 1f, 0.08f);
+        // Đồng bộ với GeckoSkin (T-111): giảm bão hòa sRGB 0,87 và top highlight 0,17 để màu lỗ khớp rắn.
+        private const float RingColorSaturation = 0.87f;
+        private const float RingTopHighlight = 0.17f;
+        private const float UsedRingTopHighlight = 0.06f;
 
         private const float ReceiveCoreScale = 1.36f;
         private const float ReceiveRingScale = 1.09f;
@@ -401,9 +403,10 @@ namespace SnackyGo.Features.Gameplay
             _propertyBlock.SetColor(BaseColorId, color);
             _propertyBlock.SetFloat(RingBandsId, RingBandsStrength);
             _propertyBlock.SetFloat(RingSpinSpeedId, RingIdleSpinSpeed);
-            _propertyBlock.SetColor(SpecColorId, RingSpecColor);
-            _propertyBlock.SetFloat(GlossId, RingGloss);
-            _propertyBlock.SetColor(RimColorId, RingRimColor);
+            _propertyBlock.SetColor(ShadowTintId, ShadowTintFor(color));
+            _propertyBlock.SetColor(HighlightTintId, HighlightTintFor(color));
+            _propertyBlock.SetFloat(ColorSaturationId, RingColorSaturation);
+            _propertyBlock.SetFloat(TopHighlightId, RingTopHighlight);
             _queueRing.SetPropertyBlock(_propertyBlock);
 
             if (_queueCore != null)
@@ -965,9 +968,10 @@ namespace SnackyGo.Features.Gameplay
             {
                 _propertyBlock.SetFloat(RingBandsId, RingBandsStrength);
                 _propertyBlock.SetFloat(RingSpinSpeedId, GetTargetRingSpinSpeed());
-                _propertyBlock.SetColor(SpecColorId, _isUsed ? UsedRingSpecColor : RingSpecColor);
-                _propertyBlock.SetFloat(GlossId, RingGloss);
-                _propertyBlock.SetColor(RimColorId, _isUsed ? UsedRingRimColor : RingRimColor);
+                _propertyBlock.SetColor(ShadowTintId, _isUsed ? Color.clear : ShadowTintFor(color));
+                _propertyBlock.SetColor(HighlightTintId, _isUsed ? Color.clear : HighlightTintFor(color));
+                _propertyBlock.SetFloat(ColorSaturationId, RingColorSaturation);
+                _propertyBlock.SetFloat(TopHighlightId, _isUsed ? UsedRingTopHighlight : RingTopHighlight);
             }
             else if (targetRenderer == core)
             {
@@ -978,6 +982,20 @@ namespace SnackyGo.Features.Gameplay
             }
 
             targetRenderer.SetPropertyBlock(_propertyBlock);
+        }
+
+        private static Color ShadowTintFor(Color color)
+        {
+            return ColorBlastPalette.TryGetTopTones(color, out ColorBlastPalette.Entry e)
+                ? new Color(e.Edge.r, e.Edge.g, e.Edge.b, 1f)
+                : Color.clear;
+        }
+
+        private static Color HighlightTintFor(Color color)
+        {
+            return ColorBlastPalette.TryGetTopTones(color, out ColorBlastPalette.Entry e)
+                ? new Color(e.Highlight.r, e.Highlight.g, e.Highlight.b, 1f)
+                : Color.clear;
         }
     }
 }

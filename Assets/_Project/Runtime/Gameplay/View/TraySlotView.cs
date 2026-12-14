@@ -39,6 +39,9 @@ namespace SnackyGo.Features.Gameplay
         private const float HoleCloseShrinkDuration = 0.20f;
         private const float WarningPulseHalfPeriod = 0.45f;
         private static readonly Color FullFlashColor = new Color(1f, 0.25f, 0.25f, 1f);
+        // Khay đầy (mọi ô mở đều có rắn): ô đập đỏ nhẹ liên tục tới khi có ô trống.
+        private const float FullAlertMax = 0.45f;
+        private const float FullAlertHalfPeriod = 0.5f;
 
         // Hố khay theme sáng: lòng đen (bán kính mesh 0.30) nới ra gần mép viền (0.46), nhấc lên trên mặt viền; số nhỏ lại.
         private const float LightCoreScale = 1.2f;
@@ -115,6 +118,8 @@ namespace SnackyGo.Features.Gameplay
         private bool _isWarning;
         private Tween _fullFlashTween;
         private float _fullFlash; // 0..1: mức phủ đỏ lên màu ô khi khay đầy mà vẫn kéo thêm
+        private Tween _fullAlertTween;
+        private float _fullAlert; // 0..FullAlertMax: mức phủ đỏ liên tục khi khay đang đầy
         private Sequence _popSequence;
         private Sequence _shockwaveSequence;
         private Transform _shockwaveRing;
@@ -133,6 +138,7 @@ namespace SnackyGo.Features.Gameplay
             KillTweens();
             StopShockwave();
             SetWarning(false);
+            SetFullAlert(false);
         }
 
         private void OnDestroy()
@@ -141,6 +147,7 @@ namespace SnackyGo.Features.Gameplay
             StopShockwave();
             _isWarning = false;
             KillWarningTween();
+            KillFullAlert();
             if (_shockwaveMesh != null)
             {
                 Destroy(_shockwaveMesh);
@@ -843,6 +850,57 @@ namespace SnackyGo.Features.Gameplay
             _fullFlashTween = tw;
         }
 
+        /// <summary>Bật / tắt phủ đỏ đập nhẹ liên tục khi khay đang đầy (không bị <see cref="KillTweens"/> tắt khi ô đổi số).</summary>
+        public void SetFullAlert(bool on)
+        {
+            if (on == (_fullAlertTween != null))
+            {
+                return;
+            }
+
+            KillFullAlert();
+            if (!on || _isLocked || !gameObject.activeInHierarchy)
+            {
+                return;
+            }
+
+            Tween tw = null;
+            tw = DOVirtual.Float(0f, FullAlertMax, FullAlertHalfPeriod, t =>
+                {
+                    _fullAlert = t;
+                    ApplyBaseColor(_lastBaseColor);
+                })
+                .SetEase(Ease.InOutSine)
+                .SetLoops(-1, LoopType.Yoyo)
+                .SetLink(gameObject)
+                .OnKill(() =>
+                {
+                    if (_fullAlertTween == tw)
+                    {
+                        _fullAlertTween = null;
+                        _fullAlert = 0f;
+                        ApplyBaseColor(_lastBaseColor);
+                    }
+                });
+            _fullAlertTween = tw;
+        }
+
+        private void KillFullAlert()
+        {
+            if (_fullAlertTween != null)
+            {
+                Tween toKill = _fullAlertTween;
+                _fullAlertTween = null;
+                toKill.Kill();
+            }
+
+            if (_fullAlert != 0f)
+            {
+                _fullAlert = 0f;
+                ApplyBaseColor(_lastBaseColor);
+            }
+        }
+
         private void KillFullFlash()
         {
             if (_fullFlashTween != null)
@@ -1111,12 +1169,13 @@ namespace SnackyGo.Features.Gameplay
         private void ApplyBaseColor(Color color)
         {
             _lastBaseColor = color;
+            float red = Mathf.Max(_fullFlash, _fullAlert);
             if (holeSprite != null)
             {
-                holeSprite.color = Color.Lerp(LightTintFor(color), FullFlashColor, _fullFlash);
+                holeSprite.color = Color.Lerp(LightTintFor(color), FullFlashColor, red);
             }
 
-            ApplyColor(baseRenderer, color);
+            ApplyColor(baseRenderer, Color.Lerp(color, FullFlashColor, red));
             if (baseRenderer == null)
             {
                 return;

@@ -25,7 +25,7 @@ namespace SnackyGo.Features.Gameplay
 
             SaveOrUpdateMesh(
                 OutputFolder + "/SM_PictureCell.asset",
-                // Ô tranh đầu bo tròn rộng (bo 60 % nửa cạnh), chân vuông, cao 0,95 ô; 4 đoạn bo, 3 đoạn góc, 1 đoạn thân (97 đỉnh / ô, ngang SM_PixelBlock).
+                // Ô tranh đầu bo tròn rộng (bo 60 % nửa cạnh), góc đứng và mép đáy cũng bo, cao 0,95 ô; 4 đoạn bo, 3 đoạn góc, 1 đoạn thân (161 đỉnh / ô).
                 ProceduralMeshes.PictureCell(0.95f, 0.6f, 4, 3, 1));
 
             SaveOrUpdateMesh(

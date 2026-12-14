@@ -1867,6 +1867,7 @@ namespace SnackyGo.Features.Gameplay
             }
 
             _nextFullTrayFeedbackTime = Time.unscaledTime + FullTrayFeedbackCooldown;
+            AudioManager.Play(SoundId.TrayFull);
             AudioManager.Vibrate(HapticType.Warning);
             if (trayView != null)
             {
@@ -1878,13 +1879,13 @@ namespace SnackyGo.Features.Gameplay
         {
             if (block != StepBlock.None && block != StepBlock.OutOfBounds && block != StepBlock.NotAdjacent && block != StepBlock.Self)
             {
-                AudioManager.Play(SoundId.MoveBlocked);
                 if (block == StepBlock.TrayFull)
                 {
                     PlayFullTrayFeedback();
                 }
                 else
                 {
+                    AudioManager.Play(SoundId.MoveBlocked);
                     AudioManager.Vibrate(HapticType.Medium);
                 }
             }

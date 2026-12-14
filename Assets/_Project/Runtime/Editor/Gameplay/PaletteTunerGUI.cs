@@ -23,7 +23,7 @@ namespace SnackyGo.Features.Gameplay
         private const float NameWidth = 92f;
         private const float BlockSwatchWidth = 22f;
 
-        private static readonly string[] SnakeShaderNames = { "SnackyGo/GeckoSkin", "SnackyGo/GeckoHead" };
+        private static readonly string[] SnakeShaderNames = { "SnackyGo/GeckoSkin", "SnackyGo/GeckoHead", "SnackyGo/HoleRing" };
         private static readonly GUIContent TopLabel = new GUIContent("Mặt trên", "Màu chính của khối tranh và tắc kè");
         private static readonly GUIContent HighlightLabel = new GUIContent("Vạch sáng", "Vạch sáng / ánh bóng");
         private static readonly GUIContent EdgeLabel = new GUIContent("Viền tối", "Cạnh / viền tối phía dưới");
@@ -172,7 +172,7 @@ namespace SnackyGo.Features.Gameplay
             {
                 float current = _snakeMaterials[0].GetFloat(SnakeSaturationProperty);
                 EditorGUI.BeginChangeCheck();
-                float next = EditorGUILayout.Slider(new GUIContent("Độ bão hòa tắc kè", "1 = đúng màu bảng, nhỏ hơn thì dịu hơn"), current, 0.5f, 1.2f);
+                float next = EditorGUILayout.Slider(new GUIContent("Độ bão hòa tắc kè & lỗ", "1 = đúng màu bảng, nhỏ hơn thì dịu hơn"), current, 0.5f, 1.2f);
                 if (EditorGUI.EndChangeCheck())
                 {
                     foreach (Material m in _snakeMaterials)
