@@ -534,7 +534,13 @@ namespace SnackyGo.Features.Gameplay
                 textAssets.HudFont,
                 textAssets.HudOutlineMaterial);
             StretchWithPadding(levelText.rectTransform, horizontalPadding: 20f, verticalPadding: 4f);
+
+            // Nút ẩn (chạm đúp mở Chọn màn): không lún / tối / âm / rung để người chơi không nhận ra, tránh bấm nhầm
+            levelButton.transition = Selectable.Transition.None;
             AttachButtonPress(levelPill.gameObject);
+            levelPill.GetComponent<ButtonPress>().enabled = false;
+            EditorChildren.On<NoClickSound>(levelPill.gameObject);
+            EditorChildren.On<NoClickVibrate>(levelPill.gameObject);
 
             // Giữa dưới (vẫn nằm gọn trong 124 px): thanh tiến độ 340×26 gồm track tối bo tròn, fill xanh lá và chữ "0%".
             RectTransform progressBar = EditorChildren.Rect(topBar, "ProgressBar");

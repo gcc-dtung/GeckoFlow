@@ -1,10 +1,14 @@
 using System;
 using UnityEngine;
+using SnackyGo.Core.Contracts;
 using SnackyGo.Core.Foundation;
 using SnackyGo.Features.Economy;
 using SnackyGo.Features.Gameplay;
+using SnackyGo.Features.Lives;
+using SnackyGo.Features.Profile;
 using SnackyGo.Features.Settings;
 using SnackyGo.Features.Shop;
+using SnackyGo.Features.Teams;
 using SnackyGo.Shared;
 
 namespace SnackyGo.Game
@@ -59,12 +63,33 @@ namespace SnackyGo.Game
         [SerializeField] private NoticePopup noticePopup;
         [SerializeField] private LevelSelectPopup levelSelectPopup;
 
+        [Header("Tab menu")]
+        [SerializeField] private ShopPanel shopPanel;
+        [SerializeField] private LeaderboardPanel leaderboardPanel;
+        [SerializeField] private TeamsPanel teamsPanel;
+        [SerializeField] private AlbumPanel albumPanel;
+        [Tooltip("Hỏi lại khi rời đội")]
+        [SerializeField] private ConfirmPopup confirmPopup;
+
         [Header("Economy")]
         [SerializeField] private CoinHUD[] coinHuds;
+
+        [Header("Tim")]
+        [SerializeField] private LivesRefillPopup livesRefillPopup;
+        [SerializeField] private LivesHUD[] livesHuds;
 
         private WinCoinReward _winCoinReward;
 
         public GameServices Services { get; private set; }
+
+        /// <summary>Hồ sơ người chơi (tên, avatar) cho Xếp hạng / Đội.</summary>
+        public PlayerProfileService Profile { get; private set; }
+
+        /// <summary>Đội giả lập (Cheat đọc).</summary>
+        public TeamService Teams { get; private set; }
+
+        /// <summary>Hệ tim (Cheat đọc).</summary>
+        public LivesService Lives { get; private set; }
 
         /// <summary>Config đang dùng (Cheat / Debug Panel đọc).</summary>
         public GameConfig Config => config;
@@ -103,6 +128,20 @@ namespace SnackyGo.Game
             GameServices s = Services = new GameServices(save, clock, ads, iap, coins, shop);
 
             // Feature: Require(component)?.Init(...) theo thứ tự phụ thuộc
+            var lives = Lives = new LivesService(save, clock, config.maxLives, config.lifeRefillSeconds);
+            Require(livesRefillPopup)?.Init(lives, coins, ads, config.livesRefillCoinCost);
+            ILivesGate livesGate = livesRefillPopup;
+            if (livesHuds != null)
+            {
+                for (int i = 0; i < livesHuds.Length; i++)
+                {
+                    if (livesHuds[i] != null)
+                    {
+                        livesHuds[i].Init(lives, livesRefillPopup);
+                    }
+                }
+            }
+
             if (config.levels == null)
             {
                 Debug.LogError("[GameBootstrap] Thiếu LevelDatabase trong GameConfig (config.levels)", this);
@@ -119,11 +158,11 @@ namespace SnackyGo.Game
             Require(boosterBar)?.Init(gameplay, save, coins, boosterBuyPopup);
 
             Require(winPopup)?.Init(coins, ads, screenFlow, config.winCoins, config.winCoinsHard);
-            Require(losePopup)?.Init(gameplay);
+            Require(losePopup)?.Init(gameplay, livesGate);
             Require(trayFullPopup)?.Init(coins, ads, losePopup, config.traySlotCoinCost);
             Require(quitLevelPopup)?.Init(screenFlow, gameplay);
 
-            Require(settingsPopup)?.Init(screenFlow, gameplay, screenFlow);
+            Require(settingsPopup)?.Init(screenFlow, gameplay, screenFlow, livesGate);
             if (settingsButtons != null)
             {
                 for (int i = 0; i < settingsButtons.Length; i++)
@@ -153,11 +192,27 @@ namespace SnackyGo.Game
                 noticePopup.Init(gameplay);
             }
 
-            Require(screenFlow)?.Init(gameplay, gameplayUI, iap, save, settingsPopup, quitLevelPopup);
+            Require(screenFlow)?.Init(gameplay, gameplayUI, iap, save, settingsPopup, quitLevelPopup, livesGate);
             Require(levelSelectPopup)?.Init(config.levels, config.mechanicInfos, gameplay, screenFlow);
 
             Func<int> getCurrentLevelNumber = () => gameplay != null ? gameplay.SavedLevelIndex + 1 : 1;
             Require(mainMenu)?.Init(screenFlow, getCurrentLevelNumber, coins);
+
+            // Tab menu: Shop, Xếp hạng, Đội, Album
+            var profile = Profile = new PlayerProfileService(save, clock);
+            Require(shopPanel)?.Init(shop, config.shop);
+                        Require(albumPanel)?.Init(config.levels, getCurrentLevelNumber);
+            if (config.teams != null)
+            {
+                Teams = new TeamService(save, coins, getCurrentLevelNumber, config.teams, clock,
+                    () => (profile.Name, profile.AvatarId), lives.Add);
+                Require(teamsPanel)?.Init(Teams, coins, profile, noticePopup, confirmPopup);
+            }
+            Require(leaderboardPanel)?.Init(profile, save, clock, getCurrentLevelNumber, Teams);
+            if (config.teams == null)
+            {
+                Debug.LogError("[GameBootstrap] Thiếu TeamsDatabase trong GameConfig (config.teams)", this);
+            }
 
             if (coinHuds != null)
             {

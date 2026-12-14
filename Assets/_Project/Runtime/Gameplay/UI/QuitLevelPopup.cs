@@ -7,7 +7,7 @@ using UnityEngine.UI;
 namespace SnackyGo.Features.Gameplay
 {
     /// <summary>
-    /// Popup "QUIT LEVEL": đang chơi mà bấm Home (HUD hoặc Settings → Home) thì hỏi lại trước khi thoát màn.
+    /// Popup "Quit Level?": đang chơi mà bấm Home (HUD hoặc Settings → Home) thì hỏi lại trước khi thoát màn.
     /// Mở thì tạm dừng ván (nếu đang chơi); Quit → về Main Menu; X → chơi tiếp ván đang dở.
     /// </summary>
     public class QuitLevelPopup : PopupView
@@ -64,6 +64,7 @@ namespace SnackyGo.Features.Gameplay
         private void OnQuit()
         {
             Close();
+            EventBus<LevelFailedEvent>.Raise(default); // bỏ dở màn: trừ 1 tim
             if (_screens != null)
             {
                 _screens.ShowMenu();

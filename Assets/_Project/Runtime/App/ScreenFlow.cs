@@ -31,6 +31,7 @@ namespace SnackyGo.Game
         private GameplayController _gameplay;
         private GameplayUI _gameplayUI;
         private IIAPService _iap;
+        private ILivesGate _lives;
         private TutorialSave _tutorialSave;
         private bool _subscribed;
 
@@ -62,9 +63,11 @@ namespace SnackyGo.Game
             IIAPService iap,
             ISaveService save,
             SettingsPopup settings,
-            QuitLevelPopup quitLevel)
+            QuitLevelPopup quitLevel,
+            ILivesGate lives = null)
         {
             UnsubscribeEvents();
+            _lives = lives;
             _gameplay = gameplay;
             _gameplayUI = gameplayUI;
             _iap = iap;
@@ -225,6 +228,12 @@ namespace SnackyGo.Game
         public void Play()
         {
             if (!IsMenu)
+            {
+                return;
+            }
+
+            // Hết tim: mở popup nạp tim thay vì vào màn.
+            if (_lives != null && !_lives.TryPlay())
             {
                 return;
             }

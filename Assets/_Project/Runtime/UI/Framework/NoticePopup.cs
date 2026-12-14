@@ -7,7 +7,7 @@ using SnackyGo.Core.Contracts;
 namespace SnackyGo.Shared
 {
     /// <summary>
-    /// Thông báo chung ("NOTICE"): tiêu đề, nội dung trong khung trắng, nút Continue và X (cả hai chỉ đóng).
+    /// Thông báo chung ("Notice"): tiêu đề trên ruy băng vàng, nội dung trên panel kem, nút Continue và X (cả hai chỉ đóng).
     /// Show(message, title, onClose). Mở trong ván thì ván tạm dừng, đóng thì chơi tiếp.
     /// </summary>
     public class NoticePopup : PopupView
@@ -35,7 +35,7 @@ namespace SnackyGo.Shared
             if (closeButton != null) closeButton.onClick.AddListener(OnClose);
         }
 
-        public void Show(string message, string title = "NOTICE", Action onClose = null)
+        public void Show(string message, string title = "Notice", Action onClose = null)
         {
             if (titleText != null) titleText.SetText(title);
             if (messageText != null) messageText.SetText(message);

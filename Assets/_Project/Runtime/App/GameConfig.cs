@@ -2,6 +2,7 @@ using UnityEngine;
 using SnackyGo.Core.Foundation;
 using SnackyGo.Features.Gameplay;
 using SnackyGo.Features.Shop;
+using SnackyGo.Features.Teams;
 
 namespace SnackyGo.Game
 {
@@ -30,8 +31,19 @@ namespace SnackyGo.Game
         [Tooltip("Giá coin để mở thêm 1 ô khay khi khay đầy (TrayFullPopup)")]
         public int traySlotCoinCost = 100;
 
+        [Header("Tim")]
+        [Tooltip("Số tim tối đa")]
+        [Min(1)] public int maxLives = 5;
+        [Tooltip("Hồi 1 tim sau bao nhiêu giây")]
+        [Min(1)] public int lifeRefillSeconds = 1800;
+        [Tooltip("Giá coin nạp đầy tim (LivesRefillPopup)")]
+        [Min(0)] public int livesRefillCoinCost = 300;
+
         [Header("Shop")]
         public ShopDatabase shop;
+
+        [Header("Đội (giả lập offline)")]
+        public TeamsDatabase teams;
 
         [Header("Quảng cáo / IAP giả lập (chưa có SDK)")]
         [Tooltip("Giây chờ của quảng cáo có thưởng giả lập (luôn thành công)")]

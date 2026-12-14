@@ -1,4 +1,5 @@
 using SnackyGo.Core.Contracts;
+using SnackyGo.Core.Foundation;
 using SnackyGo.Shared;
 using UnityEngine;
 using UnityEngine.UI;
@@ -21,17 +22,19 @@ namespace SnackyGo.Features.Settings
         private IGamePause _pause;
         private IMenuPopups _popups;
         private IScreenNavigator _screens;
+        private ILivesGate _lives;
 
         private bool _pausedGame; // popup này đã tạm dừng ván -> đóng thì chơi tiếp
         private Vector2 _panelSize;
         private Vector2 _panelPos;
 
         /// <summary>GameBootstrap gọi trước Awake / OnEnable / Start.</summary>
-        public void Init(IScreenNavigator screens, IGamePause pause, IMenuPopups popups)
+        public void Init(IScreenNavigator screens, IGamePause pause, IMenuPopups popups, ILivesGate lives = null)
         {
             _screens = screens;
             _pause = pause;
             _popups = popups;
+            _lives = lives;
         }
 
         protected override void Awake()
@@ -126,6 +129,13 @@ namespace SnackyGo.Features.Settings
         {
             _pausedGame = false;
             Close();
+            EventBus<LevelFailedEvent>.Raise(default); // chơi lại giữa chừng: trừ 1 tim
+            if (_lives != null && !_lives.TryPlay())
+            {
+                _screens?.ShowMenu(); // hết tim: về Home, popup nạp tim đang mở
+                return;
+            }
+
             _pause?.Restart(); // màn mới bắt đầu ở trạng thái Playing, không cần Resume
         }
 

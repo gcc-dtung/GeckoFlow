@@ -11,8 +11,16 @@ namespace SnackyGo.Features.Shop
     public class ShopPanel : MenuPanel
     {
         [Header("View con")]
+        [Tooltip("Khu Bundles: thẻ Starter / No Ads")]
         [SerializeField] private RectTransform content;
+        [Tooltip("Thẻ gói xu (lưới Coins)")]
         [SerializeField] private ShopCardView cardTemplate;
+        [Tooltip("Lưới Coins; trống thì gói xu cũng vào content")]
+        [SerializeField] private RectTransform coinContent;
+        [Tooltip("Thẻ lớn gói Starter; trống thì dùng cardTemplate")]
+        [SerializeField] private ShopCardView starterTemplate;
+        [Tooltip("Thẻ gói No Ads; trống thì dùng cardTemplate")]
+        [SerializeField] private ShopCardView noAdsTemplate;
 
         private readonly List<ShopCardView> _cards = new List<ShopCardView>();
         private ShopService _shop;
@@ -79,10 +87,9 @@ namespace SnackyGo.Features.Shop
                 return;
             }
 
-            if (cardTemplate.gameObject.activeSelf)
-            {
-                cardTemplate.gameObject.SetActive(false);
-            }
+            cardTemplate.gameObject.SetActive(false);
+            if (starterTemplate != null) starterTemplate.gameObject.SetActive(false);
+            if (noAdsTemplate != null) noAdsTemplate.gameObject.SetActive(false);
 
             if (_database == null || _database.products == null)
             {
@@ -99,11 +106,20 @@ namespace SnackyGo.Features.Shop
                     continue;
                 }
 
-                ShopCardView card = Instantiate(cardTemplate, content);
+                ShopCardView template = TemplateFor(product.kind);
+                RectTransform parent = product.kind == ShopProductKind.Coins && coinContent != null ? coinContent : content;
+                ShopCardView card = Instantiate(template, parent);
                 card.gameObject.SetActive(true);
                 card.Bind(product, _shop);
                 _cards.Add(card);
             }
+        }
+
+        private ShopCardView TemplateFor(ShopProductKind kind)
+        {
+            if (kind == ShopProductKind.Starter && starterTemplate != null) return starterTemplate;
+            if (kind == ShopProductKind.NoAds && noAdsTemplate != null) return noAdsTemplate;
+            return cardTemplate;
         }
 
 #if UNITY_EDITOR

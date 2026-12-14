@@ -5,12 +5,13 @@ using SnackyGo.Features.Gameplay;
 namespace SnackyGo.Game
 {
     /// <summary>
-    /// Tab "Màn chơi" trong Cheat / Debug Panel: chuyển màn, chơi lại, thắng ngay, mở thêm ô khay và ăn nhanh theo màu (GDD mục 6.4).
+    /// Tab "Màn chơi" (chuyển màn, tiến trình) và "Trong ván" (thắng ngay, thêm ô khay, booster, ăn nhanh theo màu) của Cheat / Debug Panel (GDD mục 6.4).
     /// Đăng ký trước <see cref="CoreCheats"/> để nằm ở tab đầu.
     /// </summary>
     public static class GameplayCheats
     {
         public const string Tab = "Màn chơi";
+        public const string PlayTab = "Trong ván";
 
         private const int MaxPaletteButtons = 8;
         private const int PaletteButtonsPerRow = 4;
@@ -65,15 +66,14 @@ namespace SnackyGo.Game
                 },
                 confirm: "Đặt lại tiến trình màn chơi về Màn 1?");
 
-            menu.Header(Tab, "Thao tác nhanh");
-            menu.Row(Tab,
+            menu.Header(PlayTab, "Thao tác nhanh");
+            menu.Row(PlayTab,
                 new CheatButton("Thắng ngay", gameplay.CheatWin, closePanel: true),
                 new CheatButton("+1 ô khay", () => gameplay.CheatAddTraySlot()));
-            menu.Button(Tab, "Booster +5 mỗi loại", () => AddBoosters(gameplay, 5));
-            menu.Button(Tab, "Reset tutorial booster", () => ResetBoosterTutorials(gameplay));
+            menu.Button(PlayTab, "Booster +5 mỗi loại", () => AddBoosters(gameplay, 5));
 
             // Hàng nút ăn theo bảng màu của tranh hiện tại (tối đa 8 màu, nhãn đọc động theo tranh đang chơi).
-            menu.Header(Tab, "Ăn pixel đang lộ theo màu");
+            menu.Header(PlayTab, "Ăn pixel đang lộ theo màu");
             menu.When(() => gameplay.PaletteCount > 0, "Chưa nạp tranh.");
             for (int rowStart = 0; rowStart < MaxPaletteButtons; rowStart += PaletteButtonsPerRow)
             {
@@ -89,8 +89,12 @@ namespace SnackyGo.Game
                         () => EatColorIfValid(gameplay, colorIndex));
                 }
 
-                menu.Row(Tab, buttons);
+                menu.Row(PlayTab, buttons);
             }
+
+            // Tab Tutorial (TutorialCheats thêm mục tutorial màn vào cùng tab)
+            menu.Header(TutorialCheats.Tab, "Tutorial booster");
+            menu.Button(TutorialCheats.Tab, "Reset tutorial booster", () => ResetBoosterTutorials(gameplay));
         }
 
         private static string FormatStatus(GameplayController gameplay)

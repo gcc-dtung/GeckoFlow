@@ -21,6 +21,7 @@ namespace SnackyGo.Game
         private const int TapsToOpen = 3;
         private const float TapGap = 0.5f;
 
+        private const int TabsPerRow = 4;
         private const float RefWidth = 720f; // kích thước tham chiếu để phóng chữ / nút theo màn hình
         private const string PrefShowFps = "Debug_ShowFps";
 
@@ -38,7 +39,7 @@ namespace SnackyGo.Game
         private GameObject _blocker;
         private bool _stylesReady;
         private float _stylesScale;
-        private GUIStyle _box, _title, _label, _small, _button, _tabOn, _tabOff, _fpsStyle;
+        private GUIStyle _box, _title, _label, _small, _button, _tabOn, _tabOff, _tabEmpty, _fpsStyle;
 
         public static CheatPanel Instance { get; private set; }
 
@@ -188,6 +189,7 @@ namespace SnackyGo.Game
             Rect panel = new Rect(12f, top + 12f, w - 24f, h - top - bottom - 24f);
             GUI.Box(panel, GUIContent.none, _box);
             GUILayout.BeginArea(new Rect(panel.x + 12f, panel.y + 12f, panel.width - 24f, panel.height - 24f));
+            float tabWidth = (panel.width - 24f - 4f * (TabsPerRow + 1)) / TabsPerRow; // margin 4 giữa các nút (IMGUI gộp margin kề nhau) và 2 mép
 
             using (new GUILayout.HorizontalScope())
             {
@@ -201,15 +203,24 @@ namespace SnackyGo.Game
 
             IReadOnlyList<CheatMenu.Tab> tabs = menu.Tabs;
             _tab = Mathf.Clamp(_tab, 0, Mathf.Max(0, tabs.Count - 1));
-            using (new GUILayout.HorizontalScope())
+            // Nhiều tab thì xuống dòng, mỗi hàng TabsPerRow tab cho vừa màn điện thoại dọc
+            for (int row = 0; row < tabs.Count; row += TabsPerRow)
             {
-                for (int i = 0; i < tabs.Count; i++)
+                using (new GUILayout.HorizontalScope())
                 {
-                    if (GUILayout.Button(tabs[i].Name, i == _tab ? _tabOn : _tabOff))
+                    for (int i = row; i < row + TabsPerRow; i++)
                     {
-                        _tab = i;
-                        _scroll = Vector2.zero;
-                        _confirming = null;
+                        if (i >= tabs.Count)
+                        {
+                            GUILayout.Label(GUIContent.none, _tabEmpty, GUILayout.Width(tabWidth)); // ô trống giữ độ rộng tab đều
+                            continue;
+                        }
+                        if (GUILayout.Button(tabs[i].Name, i == _tab ? _tabOn : _tabOff, GUILayout.Width(tabWidth)))
+                        {
+                            _tab = i;
+                            _scroll = Vector2.zero;
+                            _confirming = null;
+                        }
                     }
                 }
             }
@@ -314,11 +325,12 @@ namespace SnackyGo.Game
         private void DrawPicker(CheatMenu.Item item)
         {
             item.Value = CheatMenu.Clamp(item, item.Value);
+            GUILayout.Label(item.Text(), _small); // nhãn dài để dòng riêng, giữa hàng chỉ hiện số
             using (new GUILayout.HorizontalScope())
             {
                 if (Btn("-10")) item.Value = CheatMenu.Clamp(item, item.Value - 10);
                 if (Btn("-1")) item.Value = CheatMenu.Clamp(item, item.Value - 1);
-                GUILayout.Label($"{item.Text()} {item.Value}", _title, GUILayout.Width(170f));
+                GUILayout.Label(item.Value.ToString(), _title, GUILayout.Width(110f));
                 if (Btn("+1")) item.Value = CheatMenu.Clamp(item, item.Value + 1);
                 if (Btn("+10")) item.Value = CheatMenu.Clamp(item, item.Value + 10);
             }
@@ -373,7 +385,8 @@ namespace SnackyGo.Game
                 hover = { background = btn, textColor = Color.white },
                 active = { background = btnDown, textColor = Color.white },
             };
-            _tabOff = new GUIStyle(_button) { fontStyle = FontStyle.Bold };
+            _tabOff = new GUIStyle(_button) { fontStyle = FontStyle.Bold, fontSize = 19, fixedHeight = 52f };
+            _tabEmpty = new GUIStyle(_tabOff) { normal = { background = null }, hover = { background = null }, active = { background = null } };
             _tabOn = new GUIStyle(_tabOff) { normal = { background = tabOn, textColor = Color.white }, hover = { background = tabOn, textColor = Color.white } };
             _fpsStyle = new GUIStyle(GUI.skin.label)
             {

@@ -7,12 +7,14 @@ using SnackyGo.Core.Foundation;
 namespace SnackyGo.Game
 {
     /// <summary>
-    /// Tab "Khác" dùng chung mọi game: FPS, tốc độ game, thử rung, âm thanh, save, IAP giả lập, xóa dữ liệu.
+    /// 3 tab dùng chung mọi game: Hiệu năng (FPS, tốc độ game), Âm & Rung, Save (lưu, IAP giả lập, xóa dữ liệu).
     /// Luôn đăng ký sau cùng nên nằm ở tab cuối.
     /// </summary>
     public static class CoreCheats
     {
-        public const string Tab = "Khác";
+        public const string PerfTab = "Hiệu năng";
+        public const string FeelTab = "Âm & Rung";
+        public const string SaveTab = "Save";
 
         private static readonly int[] FpsOptions = { 30, 60, 90, 120 };
         private static readonly float[] Speeds = { 0.25f, 0.5f, 1f, 2f, 4f };
@@ -20,18 +22,18 @@ namespace SnackyGo.Game
         public static void Register(CheatMenu menu, GameServices services)
         {
             // FPS
-            menu.Header(Tab, () => $"FPS mục tiêu: {(FrameRateSetup.TargetFps > 0 ? FrameRateSetup.TargetFps.ToString() : "mặc định")} · đang chạy {CheatPanel.Fps:0}");
-            menu.Row(Tab, Array.ConvertAll(FpsOptions, fps => new CheatButton(fps.ToString(), () => FrameRateSetup.Apply(fps))));
-            menu.Row(Tab, new CheatButton(() => CheatPanel.ShowFps ? "Ẩn bộ đếm FPS" : "Hiện bộ đếm FPS", () => CheatPanel.ShowFps = !CheatPanel.ShowFps));
+            menu.Header(PerfTab, () => $"FPS mục tiêu: {(FrameRateSetup.TargetFps > 0 ? FrameRateSetup.TargetFps.ToString() : "mặc định")} · đang chạy {CheatPanel.Fps:0}");
+            menu.Row(PerfTab, Array.ConvertAll(FpsOptions, fps => new CheatButton(fps.ToString(), () => FrameRateSetup.Apply(fps))));
+            menu.Row(PerfTab, new CheatButton(() => CheatPanel.ShowFps ? "Ẩn bộ đếm FPS" : "Hiện bộ đếm FPS", () => CheatPanel.ShowFps = !CheatPanel.ShowFps));
 
             // Tốc độ
-            menu.Header(Tab, () => $"Tốc độ game: x{Time.timeScale:0.##}");
-            menu.Row(Tab, Array.ConvertAll(Speeds, s => new CheatButton("x" + s, () => Time.timeScale = s)));
-            menu.Note(Tab, () => "Popup / hiệu ứng UI chạy theo thời gian thực nên không đổi tốc độ.");
+            menu.Header(PerfTab, () => $"Tốc độ game: x{Time.timeScale:0.##}");
+            menu.Row(PerfTab, Array.ConvertAll(Speeds, s => new CheatButton("x" + s, () => Time.timeScale = s)));
+            menu.Note(PerfTab, () => "Popup / hiệu ứng UI chạy theo thời gian thực nên không đổi tốc độ.");
 
             // Rung: 3 nút 1 hàng cho vừa màn điện thoại
-            menu.Header(Tab, "Thử rung");
-            menu.Note(Tab, () => $"{Haptics.Status}\nĐã gọi rung: {Haptics.PlayCount} lần · cách rung lần cuối: {Haptics.LastMethod}" +
+            menu.Header(FeelTab, "Thử rung");
+            menu.Note(FeelTab, () => $"{Haptics.Status}\nĐã gọi rung: {Haptics.PlayCount} lần · cách rung lần cuối: {Haptics.LastMethod}" +
                                  (string.IsNullOrEmpty(Haptics.LastError) ? "" : $"\nLỗi: {Haptics.LastError}"));
             var types = (HapticType[])Enum.GetValues(typeof(HapticType));
             for (int i = 0; i < types.Length; i += 3)
@@ -43,24 +45,24 @@ namespace SnackyGo.Game
                     HapticType type = types[i + j];
                     row[j] = new CheatButton(type.ToString(), () => Haptics.Play(type)); // gọi thẳng, bỏ qua cài đặt Rung
                 }
-                menu.Row(Tab, row);
+                menu.Row(FeelTab, row);
             }
-            menu.Row(Tab,
+            menu.Row(FeelTab,
                 new CheatButton("Rung dài (kiểu cũ)", Haptics.PlayLegacy),
                 new CheatButton(() => $"Cài đặt Rung: {(AudioManager.VibrateOn ? "BẬT" : "TẮT")}", () => AudioManager.VibrateOn = !AudioManager.VibrateOn));
 
             // Âm thanh
-            menu.Header(Tab, "Âm thanh");
-            menu.Row(Tab,
+            menu.Header(FeelTab, "Âm thanh");
+            menu.Row(FeelTab,
                 new CheatButton(() => $"Nhạc: {(AudioManager.MusicOn ? "BẬT" : "TẮT")}", () => AudioManager.MusicOn = !AudioManager.MusicOn),
                 new CheatButton(() => $"Âm: {(AudioManager.SoundOn ? "BẬT" : "TẮT")}", () => AudioManager.SoundOn = !AudioManager.SoundOn));
 
             // Save
-            menu.Header(Tab, "Save");
-            menu.Row(Tab,
+            menu.Header(SaveTab, "Save");
+            menu.Row(SaveTab,
                 new CheatButton("Lưu save ngay", () => SaveNow(services)),
                 new CheatButton("Thử mua IAP", () => services.Iap.Purchase("debug_test_pack")));
-            menu.Button(Tab, "Xóa hết dữ liệu, chơi lại từ đầu", () => WipeAllData(services), closePanel: true,
+            menu.Button(SaveTab, "Xóa hết dữ liệu, chơi lại từ đầu", () => WipeAllData(services), closePanel: true,
                 confirm: "Xóa toàn bộ save (tiến trình, tiền, cài đặt...) rồi chạy lại game?");
         }
 

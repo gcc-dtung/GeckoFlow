@@ -18,6 +18,11 @@ MonoBehaviour:
   startCoins: 100
   winCoins: 20
   winCoinsHard: 40
+  traySlotCoinCost: 100
+  maxLives: 5
+  lifeRefillSeconds: 1800
+  livesRefillCoinCost: 300
   shop: {fileID: 11400000, guid: 8cf2a6f369f0676479ce0fa2bdb0fa10, type: 2}
+  teams: {fileID: 11400000, guid: e16f83795064d2a47924aca0b911d578, type: 2}
   adsSimulatedDuration: 0.5
   iapSimulateSuccess: 1

@@ -22,6 +22,7 @@ namespace SnackyGo.Features.Gameplay
         [SerializeField] private Button homeButton;
 
         private GameplayController _initController;
+        private ILivesGate _lives;
         private GameplayController _activeController;
         private Texture2D _pictureTex;
 
@@ -36,9 +37,10 @@ namespace SnackyGo.Features.Gameplay
         }
 
         /// <summary>GameBootstrap gọi trước Awake / OnEnable / Start.</summary>
-        public void Init(GameplayController controller)
+        public void Init(GameplayController controller, ILivesGate lives = null)
         {
             _initController = controller;
+            _lives = lives;
         }
 
         /// <summary>Mở popup thua cho màn chơi đang chạy trên <paramref name="controller"/>.</summary>
@@ -46,6 +48,7 @@ namespace SnackyGo.Features.Gameplay
         {
             _activeController = controller;
             Open();
+            EventBus<LevelFailedEvent>.Raise(default); // thua hẳn: trừ 1 tim
         }
 
         protected override void Awake()
@@ -102,6 +105,12 @@ namespace SnackyGo.Features.Gameplay
 
         private void OnRetry()
         {
+            // Hết tim: popup nạp mở đè lên, popup thua vẫn mở để bấm lại sau khi nạp.
+            if (_lives != null && !_lives.TryPlay())
+            {
+                return;
+            }
+
             GameplayController controller = ResolveController();
             _activeController = null;
             Close();

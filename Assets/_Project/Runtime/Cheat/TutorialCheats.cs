@@ -5,11 +5,13 @@ using SnackyGo.Features.Gameplay;
 namespace SnackyGo.Game
 {
     /// <summary>
-    /// Mục cheat cho tutorial và popup giới thiệu cơ chế (đặt trong tab "Màn chơi"):
+    /// Mục cheat cho tutorial và popup giới thiệu cơ chế (tab "Tutorial"):
     /// "Chơi lại tutorial" (xóa <see cref="TutorialSave"/>, về màn 0) và "Xem lại popup cơ chế" (xóa <c>seenMechanics</c>).
     /// </summary>
     public static class TutorialCheats
     {
+        public const string Tab = "Tutorial";
+
         public static void Register(
             CheatMenu menu,
             ISaveService save,
@@ -24,9 +26,9 @@ namespace SnackyGo.Game
 
             TutorialProgress progress = new TutorialProgress(save);
 
-            menu.Header(GameplayCheats.Tab, () => FormatStatus(progress));
+            menu.Header(Tab, () => FormatStatus(progress));
             menu.Row(
-                GameplayCheats.Tab,
+                Tab,
                 new CheatButton(
                     "Chơi lại tutorial",
                     () => ReplayTutorial(progress, gameplay, screenFlow, mainMenu),

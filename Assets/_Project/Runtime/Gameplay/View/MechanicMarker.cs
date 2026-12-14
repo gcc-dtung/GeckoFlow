@@ -127,7 +127,7 @@ namespace SnackyGo.Features.Gameplay
             _iceMesh.bounds = bounds;
             if (countText != null)
             {
-                countText.transform.localPosition = new Vector3(0f, top + 0.07f, labelOffset);
+                countText.transform.localPosition = new Vector3(0f, top + IceShellMesh.Dome + 0.07f, labelOffset);
             }
         }
 

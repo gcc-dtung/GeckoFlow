@@ -1,0 +1,88 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6446c22cd35806d49bd015f68b5ece09, type: 3}
+  m_Name: TeamsDatabase
+  m_EditorClassIdentifier: 
+  logos:
+  - {fileID: 21300000, guid: efb5900526bf4de4aaba30e7791ddf51, type: 3}
+  - {fileID: 21300000, guid: 6296ef5c641403440947265b83cdde01, type: 3}
+  - {fileID: 21300000, guid: a56a04be46793f7419cfacf775babaa7, type: 3}
+  - {fileID: 21300000, guid: be346878f04da2541b891df9db9101cf, type: 3}
+  - {fileID: 21300000, guid: 789c7a96e9b8d1e438a7082c0f4c2b30, type: 3}
+  - {fileID: 21300000, guid: 017dd2b983db6c9498c9b31d1f4c9e35, type: 3}
+  - {fileID: 21300000, guid: 905d59a1e9b20444ea0dd5b7a9e60a46, type: 3}
+  - {fileID: 21300000, guid: 3d235de0ed6b02049a60df6b5549606c, type: 3}
+  - {fileID: 21300000, guid: a02b42075fcb5164891799a9e1dbb90f, type: 3}
+  - {fileID: 21300000, guid: c1603aae4a1044a41a625dc4e5c95699, type: 3}
+  - {fileID: 21300000, guid: e64593f45be4fa44d8748bfe84d163a6, type: 3}
+  - {fileID: 21300000, guid: 150e36f0036524f45be4ee4c031ad1c9, type: 3}
+  capacity: 50
+  createCost: 3000
+  minRequiredLevel: 1
+  maxRequiredLevel: 200
+  requiredLevelStep: 5
+  defaultRequiredLevel: 1
+  feedMax: 40
+  messageMaxLength: 80
+  lifeRequestMax: 5
+  lifeRequestCooldownHours: 4
+  lifeHelpMinutes: 20
+  greetings:
+  - Hi!
+  - Welcome!
+  - Hello :)
+  - Glad you're here!
+  seed: 2026
+  teamNames:
+  - Snake Squad
+  - Noodle Gang
+  - Pixel Eaters
+  - Wiggle Crew
+  - Hiss Club
+  - Coil Kings
+  - Tail Chasers
+  - Sly Scales
+  - Zigzag
+  - Mango Bites
+  - Slither Stars
+  - Pretzel Pals
+  - Lucky Loops
+  - Bubble Boas
+  - Sunny Slinks
+  - Jelly Jaws
+  teamDescriptions:
+  - Play every day, help each other!
+  - Chill team, all welcome.
+  - We clear hard levels together.
+  - Active players only :)
+  memberNames:
+  - Noodle
+  - Ziggy
+  - Mango
+  - Pickle
+  - Slinky
+  - Biscuit
+  - Wasabi
+  - Coco
+  - Sprout
+  - Taffy
+  - Kiwi
+  - Doodle
+  - Pretzel
+  - Jelly
+  - Nori
+  - Peanut
+  - Bean
+  - Mochi
+  - Tofu
+  - Olive
+  avatarCount: 1

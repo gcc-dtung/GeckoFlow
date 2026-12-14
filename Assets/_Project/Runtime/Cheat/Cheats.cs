@@ -5,7 +5,7 @@ namespace SnackyGo.Game
 {
     /// <summary>
     /// Cài cheat lúc mở game: GameBootstrap gọi <see cref="Install"/> cuối Awake (sau khi mọi service / component đã Init).
-    /// Tạo <see cref="CheatMenu"/> mới, cho từng feature đăng ký tab của nó, rồi thêm tab "Khác" dùng chung (<see cref="CoreCheats"/>).
+    /// Tạo <see cref="CheatMenu"/> mới, cho từng feature đăng ký tab của nó, rồi thêm các tab dùng chung (Hiệu năng / Âm & Rung / Save) (<see cref="CoreCheats"/>).
     ///
     /// Thêm cheat cho feature mới:
     /// 1. Tạo Runtime/Cheat/XxxCheats.cs (bọc trong #if !DISABLE_CHEATS), có hàm static Register(CheatMenu menu, ...).
@@ -37,6 +37,7 @@ namespace SnackyGo.Game
             if (services != null && services.Coins != null)
             {
                 EconomyCheats.Register(menu, services.Coins);
+                LivesCheats.Register(menu, bootstrap.Lives, bootstrap.Config.lifeRefillSeconds);
             }
 
             if (services != null && services.Shop != null)
