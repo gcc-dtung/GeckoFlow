@@ -1891,7 +1891,7 @@ MonoBehaviour:
   seamlessPixels: 1
   innerBorder: 0.1
   frameBorder: 0.105
-  cellDepthRatio: 0.87
+  cellDepthRatio: 1
   slimPictureFrame: 1
   openBottomWall: 1
   lightFrame: {fileID: 1728707751}

@@ -18,6 +18,8 @@ namespace SnackyGo.Features.Gameplay
         private const string MaterialsFolder = "Assets/_Project/Source/Effect/Materials";
         private const string SnakeSaturationProperty = "_ColorSaturation";
         private const string PictureSaturationProperty = "_Saturation";
+        private const string PictureDepthProperty = "_ColorDepth";
+        private const string PictureCellShaderName = "SnackyGo/PictureCellUnlit";
         private const string PictureShaderName = "SnackyGo/PicturePixel";
         private const double ReplayDelaySeconds = 0.35;
         private const float NameWidth = 92f;
@@ -186,14 +188,30 @@ namespace SnackyGo.Features.Gameplay
 
             if (_pictureMaterial != null)
             {
-                float current = _pictureMaterial.GetFloat(PictureSaturationProperty);
-                EditorGUI.BeginChangeCheck();
-                float next = EditorGUILayout.Slider(new GUIContent("Độ bão hòa tranh", "1 = đúng màu bảng, nhỏ hơn thì dịu hơn"), current, 0.5f, 1.2f);
-                if (EditorGUI.EndChangeCheck())
+                if (_pictureMaterial.HasProperty(PictureSaturationProperty))
                 {
-                    Undo.RecordObject(_pictureMaterial, "Đổi độ bão hòa tranh");
-                    _pictureMaterial.SetFloat(PictureSaturationProperty, next);
-                    EditorUtility.SetDirty(_pictureMaterial);
+                    float current = _pictureMaterial.GetFloat(PictureSaturationProperty);
+                    EditorGUI.BeginChangeCheck();
+                    float next = EditorGUILayout.Slider(new GUIContent("Độ bão hòa tranh", "1 = đúng màu bảng, lớn hơn thì tươi hơn"), current, 0.5f, 1.5f);
+                    if (EditorGUI.EndChangeCheck())
+                    {
+                        Undo.RecordObject(_pictureMaterial, "Đổi độ bão hòa tranh");
+                        _pictureMaterial.SetFloat(PictureSaturationProperty, next);
+                        EditorUtility.SetDirty(_pictureMaterial);
+                    }
+                }
+
+                if (_pictureMaterial.HasProperty(PictureDepthProperty))
+                {
+                    float currentDepth = _pictureMaterial.GetFloat(PictureDepthProperty);
+                    EditorGUI.BeginChangeCheck();
+                    float nextDepth = EditorGUILayout.Slider(new GUIContent("Độ đậm tranh", "1 = nguyên bản, lớn hơn thì màu chắc và sâu hơn"), currentDepth, 0.8f, 1.5f);
+                    if (EditorGUI.EndChangeCheck())
+                    {
+                        Undo.RecordObject(_pictureMaterial, "Đổi độ đậm tranh");
+                        _pictureMaterial.SetFloat(PictureDepthProperty, nextDepth);
+                        EditorUtility.SetDirty(_pictureMaterial);
+                    }
                 }
             }
         }
@@ -368,6 +386,10 @@ namespace SnackyGo.Features.Gameplay
                 if (System.Array.IndexOf(SnakeShaderNames, m.shader.name) >= 0 && m.HasProperty(SnakeSaturationProperty))
                 {
                     _snakeMaterials.Add(m);
+                }
+                else if (m.shader.name == PictureCellShaderName)
+                {
+                    _pictureMaterial = m;
                 }
                 else if (_pictureMaterial == null && m.shader.name == PictureShaderName)
                 {

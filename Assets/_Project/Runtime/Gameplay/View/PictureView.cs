@@ -179,13 +179,16 @@ namespace SnackyGo.Features.Gameplay
         private const int FallbackIndicesPerPixel = 30;
         private const int MaxUInt16Vertices = 65535;
         private const float GapFraction = 0.01f;
+        // Chồng nhẹ chân khối bo góc khi ghép kín để không lộ khe nền giữa các ô và tại giao điểm 4 góc.
+        private const float SeamlessOverlap = 1.04f;
         private const float SideDarkenFactor = 0.86f;
-        // Tông ô tranh: mặt trước = viền × FrontShade; mức vệt sáng sau / viền bên / vạch lóe trước.
-        private const float FrontShade = 0.72f;
-        private const float BackRim = 0.45f;
-        private const float SideShade = 0.55f;
+        // Tông ô tranh: mặt trước = viền × FrontShade; giảm pha trắng trên mặt trên (BackRim / GlintStrength)
+        // và tăng tách cạnh bên / mặt trước để màu khối chắc, không bị bạc/bở.
+        private const float FrontShade = 0.54f;
+        private const float BackRim = 0.22f;
+        private const float SideShade = 0.82f;
         private const float GlintWidth = 0.68f;
-        private const float GlintStrength = 0.85f;
+        private const float GlintStrength = 0.45f;
         private const float PixelBottomY = 0.05f;
         private const float FrameThickness = 0.05f;
         private const float FrameCornerRadius = 0.45f;
@@ -233,8 +236,8 @@ namespace SnackyGo.Features.Gameplay
         [SerializeField] private bool seamlessPixels = true;
         [SerializeField] private float innerBorder = PictureGeometry.DefaultBorder;
         [SerializeField] private float frameBorder = 0.15f;
-        [Tooltip("Bề sâu khối theo Z so với khoảng cách hàng: < 1 để lộ dải mặt trước giữa 2 hàng.")]
-        [SerializeField, Range(0.5f, 1f)] private float cellDepthRatio = 0.87f;
+        [Tooltip("Bề sâu khối theo Z so với khoảng cách hàng (1 = khít kín không lộ khe nền giữa 2 hàng).")]
+        [SerializeField, Range(0.5f, 1.1f)] private float cellDepthRatio = 1f;
 
         [Header("Frame")]
         [SerializeField] private bool slimPictureFrame = true;
@@ -1377,6 +1380,8 @@ namespace SnackyGo.Features.Gameplay
             }
 
             float pixelSpan = _fit.PixelSize * (seamlessPixels ? 1f : 1f - GapFraction);
+            float templateSpanX = seamlessPixels ? pixelSpan * SeamlessOverlap : pixelSpan;
+            float templateSpanZ = _fit.RowPitch * cellDepthRatio * (seamlessPixels ? SeamlessOverlap : 1f);
             float half = pixelSpan * 0.5f;
             float bottomY = PixelBottomY;
             float topY = PictureGeometry.PixelHeight;
@@ -1426,7 +1431,7 @@ namespace SnackyGo.Features.Gameplay
 
                     if (useTemplate)
                     {
-                        AppendPixelTemplate(cx, cz, pixelSpan, _fit.RowPitch * cellDepthRatio, templateScaleY, bottomY, topColor, sideColor, highlightColor);
+                        AppendPixelTemplate(cx, cz, templateSpanX, templateSpanZ, templateScaleY, bottomY, topColor, sideColor, highlightColor);
                     }
                     else
                     {
