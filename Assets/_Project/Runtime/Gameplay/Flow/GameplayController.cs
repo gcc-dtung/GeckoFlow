@@ -62,6 +62,7 @@ namespace SnackyGo.Features.Gameplay
         private const float PhaseSlideOutSeconds = 0.3f;
         private const float PhaseSlideInSeconds = 0.4f;
         private const float Speed2xFactor = 2f;
+        private const float EndgameSpeedFactor = 2f;
         private const float EatPitchResetDelay = 0.35f;
         private const float EatPitchStep = 0.055f;
         private const float EatPitchMin = 0.95f;
@@ -97,6 +98,8 @@ namespace SnackyGo.Features.Gameplay
         private bool _dragSubscribed;
         private bool _screenChangedSubscribed;
         private float _speedMultiplier = 1f;
+        private bool _endgameBoostEligible;
+        private bool _endgameSpeedBoost;
         private float _lastEatAudioTime;
         private int _eatPitchStreak;
         private int _dragStepCount;
@@ -256,8 +259,14 @@ namespace SnackyGo.Features.Gameplay
         /// <summary>Phát ra khi kho booster trong save thay đổi từ bên ngoài (ví dụ Cheat) để <see cref="BoosterBar"/> làm mới.</summary>
         public event Action BoostersChanged;
 
-        /// <summary>Hệ số tốc độ mô phỏng hiện tại (1x hoặc 2x).</summary>
+        /// <summary>Hệ số tốc độ người chơi đang chọn (1x hoặc 2x).</summary>
         public float SpeedMultiplier => _speedMultiplier;
+
+        /// <summary>Đúng nếu đang tự động nhân đôi tốc độ cuối màn (còn ≤ số ô khay ở phase cuối, chắc chắn thắng).</summary>
+        public bool IsEndgameSpeedBoost => _endgameSpeedBoost;
+
+        /// <summary>Hệ số tốc độ thực tế áp lên mô phỏng & tia bay (1x / 2x bình thường, tự nhân đôi thành 2x / 4x ở cuối màn).</summary>
+        public float EffectiveSpeedMultiplier => _speedMultiplier * (_endgameSpeedBoost ? EndgameSpeedFactor : 1f);
 
         /// <summary>Đúng nếu đang bật chế độ tăng tốc 2x.</summary>
         public bool IsSpeed2x => _speedMultiplier > 1.01f;
@@ -1017,6 +1026,8 @@ namespace SnackyGo.Features.Gameplay
             _lastOutcome = GameOutcome.None;
             _wasSimBusy = false;
             _pendingEvaluate = false;
+            _endgameSpeedBoost = false;
+            _endgameBoostEligible = PhaseCount > 1 || CountRemainingGeckoUnits() > unlockedSlots;
 
             if (boardView != null)
             {
@@ -1152,6 +1163,8 @@ namespace SnackyGo.Features.Gameplay
             {
                 drag.Enabled = true;
             }
+
+            UpdateEndgameSpeedBoost();
         }
 
         /// <summary>Hủy chuỗi chuyển phase đang chạy (tween của bảng tự bị hủy ở <see cref="BoardView.Init"/>, callback trễ bị cờ chặn).</summary>
@@ -1228,6 +1241,7 @@ namespace SnackyGo.Features.Gameplay
                 trayView.UpdateFullWarning(_state == GameState.Playing);
             }
 
+            UpdateEndgameSpeedBoost();
             return true;
         }
 
@@ -1398,7 +1412,7 @@ namespace SnackyGo.Features.Gameplay
                 return;
             }
 
-            _sim.Tick(Time.deltaTime * _speedMultiplier);
+            _sim.Tick(Time.deltaTime * EffectiveSpeedMultiplier);
             if (_state != GameState.Playing)
             {
                 return;
@@ -1514,6 +1528,8 @@ namespace SnackyGo.Features.Gameplay
             {
                 return;
             }
+
+            UpdateEndgameSpeedBoost();
 
             if (IsBoardClearedWithPhasesLeft())
             {
@@ -1684,7 +1700,7 @@ namespace SnackyGo.Features.Gameplay
                 }
             }
             float launchDelay = 0f;
-            float speedScale = _speedMultiplier > 0.01f ? _speedMultiplier : 1f;
+            float speedScale = EffectiveSpeedMultiplier > 0.01f ? EffectiveSpeedMultiplier : 1f;
             float baseCometDuration = trayView != null ? trayView.CometFlightDuration : 0.52f;
             float cometDuration = baseCometDuration / speedScale;
             bool hasComet = trayView != null && boardView != null && Application.isPlaying;
@@ -1706,6 +1722,65 @@ namespace SnackyGo.Features.Gameplay
             {
                 trayView.UpdateFullWarning(_state == GameState.Playing);
             }
+
+            UpdateEndgameSpeedBoost();
+        }
+
+        private void UpdateEndgameSpeedBoost()
+        {
+            if (_endgameSpeedBoost || !_endgameBoostEligible || _state != GameState.Playing || _board == null || _tray == null)
+            {
+                return;
+            }
+
+            if (_phaseIndex < PhaseCount - 1)
+            {
+                return;
+            }
+
+            int remaining = CountRemainingGeckoUnits();
+            if (remaining > 0 && remaining <= _tray.UnlockedCount)
+            {
+                _endgameSpeedBoost = true;
+            }
+        }
+
+        private int CountRemainingGeckoUnits()
+        {
+            int total = 0;
+            if (_board != null)
+            {
+                _board.TryGetMechanic(out NestedMechanic nested);
+                IReadOnlyList<Gecko> geckos = _board.Geckos;
+                for (int i = 0; i < geckos.Count; i++)
+                {
+                    Gecko g = geckos[i];
+                    if (g == null || g.IsGone)
+                    {
+                        continue;
+                    }
+
+                    total += Mathf.Max(1, g.Segments.Count);
+                    if (nested != null)
+                    {
+                        total += nested.GetLayerCount(g.Id);
+                    }
+                }
+            }
+
+            if (_tray != null)
+            {
+                IReadOnlyList<TraySlot> slots = _tray.Slots;
+                for (int i = 0; i < slots.Count; i++)
+                {
+                    if (slots[i].IsOccupied)
+                    {
+                        total++;
+                    }
+                }
+            }
+
+            return total;
         }
 
         /// <summary>Rắn chui hết vào lỗ (hết hoạt ảnh): rung màn hình nhẹ, mạnh dần theo combo.</summary>
@@ -1813,6 +1888,8 @@ namespace SnackyGo.Features.Gameplay
             {
                 trayView.UpdateFullWarning(_state == GameState.Playing);
             }
+
+            UpdateEndgameSpeedBoost();
 
             if (_state == GameState.Playing)
             {
