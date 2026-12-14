@@ -70,6 +70,31 @@ namespace SnackyGo.Features.Gameplay
         [Tooltip("Giữ đầu rắn hiện trên khay và mở miệng chờ khối chạy vào (chế độ khối chạy về miệng).")]
         [SerializeField] private bool keepHeadOpenInTray = false;
 
+        [Header("Hiệu ứng bay từ lỗ lên khay")]
+        [Tooltip("Thời gian quả cầu bay vòng cung từ lỗ trên bàn lên ô khay (giây, ở tốc độ x1).")]
+        [SerializeField, Range(0.15f, 1.2f)] private float cometFlightDuration = 0.52f;
+        [Tooltip("Độ cao đỉnh vòng cung ném bóng theo trục Y (đơn vị thế giới).")]
+        [SerializeField, Range(0.5f, 8f)] private float cometArcHeight = 3.4f;
+        [Tooltip("Độ cong lệch ngang nhẹ sang 1 bên (0 = bay thẳng lên rồi rơi xuống).")]
+        [SerializeField, Range(0f, 2f)] private float cometArcSideOffset = 0.45f;
+        [Tooltip("Curve tiến độ bay theo thời gian (0→1): nhanh lúc phóng, chậm nhẹ ở đỉnh, tăng tốc rơi xuống khay.")]
+        [SerializeField] private AnimationCurve cometProgressCurve = new AnimationCurve(
+            new Keyframe(0f, 0f, 0f, 1.45f),
+            new Keyframe(0.5f, 0.52f, 0.55f, 0.55f),
+            new Keyframe(1f, 1f, 1.55f, 0f));
+        [Tooltip("Curve độ cao vòng cung (0→1→0) nhân với cometArcHeight (kiểu ném quả bóng).")]
+        [SerializeField] private AnimationCurve cometHeightCurve = new AnimationCurve(
+            new Keyframe(0f, 0f, 0f, 3.4f),
+            new Keyframe(0.48f, 1f, 0f, 0f),
+            new Keyframe(1f, 0f, -3.4f, 0f));
+        [Tooltip("Curve tỉ lệ kích thước quả cầu dọc đường bay (nhỏ lúc ra lỗ → to ở đỉnh → gọn lúc rơi vào khay).")]
+        [SerializeField] private AnimationCurve cometScaleCurve = new AnimationCurve(
+            new Keyframe(0f, 0.65f, 0f, 2.2f),
+            new Keyframe(0.48f, 1.3f, 0f, 0f),
+            new Keyframe(1f, 0.72f, -2.2f, 0f));
+
+        /// <summary>Thời gian bay vòng cung mặc định (ở tốc độ x1) để GameplayController đồng bộ trễ xuất phát.</summary>
+        public float CometFlightDuration => Mathf.Max(0.12f, cometFlightDuration);
 
         /// <summary>Bật/tắt chế độ giữ đầu rắn mở miệng trên khay.</summary>
         public bool KeepHeadOpenInTray
@@ -79,9 +104,8 @@ namespace SnackyGo.Features.Gameplay
         }
 
         private const int CometPoolSize = 6;
-        private const float CometFlightY = 1.05f;
-        private const float CometArcSideOffset = 1.15f;
-        private const float CometTrailTime = 0.19f;
+        private const float CometLandingYOffset = 0.15f;
+        private const float CometTrailTime = 0.28f;
 
         private sealed class ArrivalComet
         {
@@ -750,11 +774,11 @@ namespace SnackyGo.Features.Gameplay
             }
 
             ArrivalComet comet = null;
-            Vector3 startPos = new Vector3(sourceWorld.x, CometFlightY, sourceWorld.z);
+            Vector3 startPos = sourceWorld;
             Vector3 endPos = SlotWorldPosition(slotIndex);
-            endPos.y = CometFlightY;
+            endPos.y = TrayGeometry.TrayHeight + CometLandingYOffset;
 
-            // Tạo điểm điều khiển vòng cung Bezier lệch nhẹ sang bên ngoài cho quỹ đạo mềm và có lực.
+            // Điểm điều khiển lệch ngang nhẹ trên mặt phẳng XZ; độ cao vòng cung (Y) lấy theo cometHeightCurve.
             Vector3 mid = (startPos + endPos) * 0.5f;
             float sideSign = (endPos.x - startPos.x) >= 0f ? 1f : -1f;
             if (Mathf.Abs(endPos.x - startPos.x) < 0.35f)
@@ -762,30 +786,38 @@ namespace SnackyGo.Features.Gameplay
                 sideSign = slotIndex < (TrayModel.MaxSlots / 2) ? -1f : 1f;
             }
 
-            Vector3 controlPos = mid + new Vector3(sideSign * CometArcSideOffset, 0.35f, 0.25f);
+            Vector3 midControl = mid + new Vector3(sideSign * cometArcSideOffset, 0f, 0f);
 
             seq.AppendCallback(() =>
             {
                 comet = AcquireComet(startPos, color);
+                if (comet != null && comet.Core != null)
+                {
+                    float startScale = EvaluateCurve(cometScaleCurve, 0f, 0.65f);
+                    comet.Core.localScale = Vector3.one * Mathf.Max(0.05f, startScale);
+                }
             });
 
-            float progress = 0f;
-            seq.Append(DOTween.To(() => progress, p =>
+            float elapsed = 0f;
+            seq.Append(DOTween.To(() => elapsed, t =>
             {
-                progress = p;
+                elapsed = t;
                 if (comet == null || comet.Root == null)
                 {
                     return;
                 }
 
-                float inv = 1f - p;
-                Vector3 pos = (inv * inv * startPos) + (2f * inv * p * controlPos) + (p * p * endPos);
+                float u = Mathf.Clamp01(EvaluateCurve(cometProgressCurve, t, t));
+                float inv = 1f - u;
+                Vector3 pos = (inv * inv * startPos) + (2f * inv * u * midControl) + (u * u * endPos);
+
+                float arcLift = EvaluateCurve(cometHeightCurve, u, Mathf.Sin(u * Mathf.PI));
+                pos.y += arcLift * cometArcHeight;
                 comet.Root.position = pos;
 
-                // Phồng nhẹ giữa quỹ đạo rồi gom gọn ngay khi chạm ô tray.
-                float arcPulse = 0.78f + (Mathf.Sin(p * Mathf.PI) * 0.45f);
-                comet.Core.localScale = Vector3.one * arcPulse;
-            }, 1f, flightDuration).SetEase(Ease.InOutQuad));
+                float scale = EvaluateCurve(cometScaleCurve, u, 0.65f + (Mathf.Sin(u * Mathf.PI) * 0.65f));
+                comet.Core.localScale = Vector3.one * Mathf.Max(0.05f, scale);
+            }, 1f, flightDuration).SetEase(Ease.Linear));
 
             seq.AppendCallback(() =>
             {
@@ -832,6 +864,11 @@ namespace SnackyGo.Features.Gameplay
             });
 
             _slotArrivalSequences[slotIndex] = seq;
+        }
+
+        private static float EvaluateCurve(AnimationCurve curve, float t, float fallback)
+        {
+            return curve != null && curve.length > 0 ? curve.Evaluate(t) : fallback;
         }
 
         private void CancelSlotArrival(int slotIndex)

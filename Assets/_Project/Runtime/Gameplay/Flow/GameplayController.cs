@@ -1685,14 +1685,15 @@ namespace SnackyGo.Features.Gameplay
             }
             float launchDelay = 0f;
             float speedScale = _speedMultiplier > 0.01f ? _speedMultiplier : 1f;
-            float cometDuration = 0.24f / speedScale;
+            float baseCometDuration = trayView != null ? trayView.CometFlightDuration : 0.52f;
+            float cometDuration = baseCometDuration / speedScale;
             bool hasComet = trayView != null && boardView != null && Application.isPlaying;
             if (hasComet)
             {
                 int cellCount = info.Cells != null ? info.Cells.Length : 3;
                 float diveDuration = GeckoView.EstimateExitDuration(cellCount) / speedScale;
                 launchDelay = Mathf.Clamp(diveDuration * 0.72f, 0.06f, 0.34f);
-                Vector3 holeWorld = boardView.CellToWorld(info.HoleCell, 0.55f);
+                Vector3 holeWorld = boardView.CellToWorld(info.HoleCell, 0.25f);
                 trayView.PrepareNextArrival(holeWorld, launchDelay, cometDuration);
             }
 
