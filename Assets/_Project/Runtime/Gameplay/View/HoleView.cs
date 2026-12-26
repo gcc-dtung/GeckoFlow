@@ -1,5 +1,6 @@
 using System;
 using DG.Tweening;
+using TMPro;
 using UnityEngine;
 
 namespace SnackyGo.Features.Gameplay
@@ -21,6 +22,10 @@ namespace SnackyGo.Features.Gameplay
         private static readonly int HighlightTintId = Shader.PropertyToID("_HighlightTint");
         private static readonly int ColorSaturationId = Shader.PropertyToID("_ColorSaturation");
         private static readonly int TopHighlightId = Shader.PropertyToID("_TopHighlight");
+        private static readonly int HintGlowId = Shader.PropertyToID("_HintGlow");
+        private static readonly int HintGlowColorId = Shader.PropertyToID("_HintGlowColor");
+        private static readonly int SelectOutlineId = Shader.PropertyToID("_SelectOutline");
+        private static readonly int SelectOutlineColorId = Shader.PropertyToID("_SelectOutlineColor");
         private static readonly int SpecColorId = Shader.PropertyToID("_SpecColor");
         private static readonly int RimColorId = Shader.PropertyToID("_RimColor");
 
@@ -49,6 +54,18 @@ namespace SnackyGo.Features.Gameplay
         private const int VanishDustCount = 16;
         private const float RejectShakeStrength = 0.09f;
         private const float RejectShakeDuration = 0.25f;
+        private const float TrayFullRejectShakeStrength = 0.13f;
+        private const float TrayFullRejectShakeDuration = 0.28f;
+        private const float TrayFullFlashDuration = 0.32f;
+        private const float FullPopupStartY = 0.34f;
+        private const float FullPopupRiseY = 0.56f;
+        private const float FullPopupPopDuration = 0.12f;
+        private const float FullPopupHoldDuration = 0.36f;
+        private const float FullPopupFadeDuration = 0.24f;
+        private static readonly Color TrayFullWarnColor = new Color(1f, 0.24f, 0.24f, 1f);
+        private static readonly Color FullLabelOutlineColor = new Color(0.55f, 0.04f, 0.06f, 1f);
+        private static Material _sharedFullLabelMaterial;
+        private static TMP_FontAsset _sharedFullLabelFont;
 
         // Đĩa lỗ phụ (màu kế tiếp trong hàng đợi) nằm bên dưới lỗ chính, tính theo đơn vị ô (hố đã scale theo ô).
         // Kiểu "vành ngoài" (T-118c): bản sao vòng lỗ to hơn, nằm thấp hơn ngay sau vòng chính -> lộ 1 vành màu kế tiếp bao quanh.
@@ -60,13 +77,10 @@ namespace SnackyGo.Features.Gameplay
         private const float QueuePromoteDuration = 0.25f;
         private const float QueuePopDuration = 0.3f;
 
-        // Gợi ý khi đang cầm tắc kè: lỗ cùng màu phóng to nhẹ và hiện viền mảnh cùng màu sát mép, nở nhẹ theo nhịp.
-        private const float HintRingOuter = 0.51f;
-        private const float HintRingInner = 0.44f; // vòng lỗ (ArtMeshBaker) ngoài 0.46: viền chồng nhẹ mép để không hở
-        private const float HintHoleScale = 1.12f;
-        private const float HintHoleScaleDuration = 0.15f;
-        private const float HintPulseScale = 1.05f;
-        private const float HintPulseDuration = 0.4f;
+        // Gợi ý khi đang cầm tắc kè: viền sáng Stencil (cùng kiểu viền trắng của rắn) bám khít 100% mép ngoài vòng lỗ
+        // nên không bao giờ hở khe nền bên dưới hay gây chóng mặt, kèm nhịp sáng êm trên thân vòng lỗ.
+        private const float HintOutlineCells = 0.042f;
+        private const float HintBreathDuration = 0.85f;
 
         [SerializeField] private Renderer ring;
         [SerializeField] private Renderer core;
@@ -97,12 +111,15 @@ namespace SnackyGo.Features.Gameplay
         private Color _queueTargetColor;
         private int _queueCount;
         private bool _hint;
-        private Tween _hintTween;
-        private Tween _hintScaleTween;
-        private Vector3 _hintBaseScale;
-        private Transform _hintRing;
-        private Renderer _hintRingRenderer;
-        private Mesh _hintRingMesh;
+        private bool _hintBlocked;
+        private Tween _hintGlowTween;
+        private float _hintGlowAmount;
+        private Color _hintGlowColor = Color.white;
+        private float _hintOutlineWidth;
+        private Color _hintOutlineColor = Color.white;
+        private Tween _flashTween;
+        private TextMeshPro _fullPopupLabel;
+        private Sequence _fullPopupSequence;
         private Vector3 _rejectOriginPos;
         private bool _hasRejectOrigin;
         private Transform _suctionRing;
@@ -127,6 +144,8 @@ namespace SnackyGo.Features.Gameplay
             ClearDragHint();
             KillSequence();
             KillRejectTween();
+            KillFlashTween();
+            KillFullPopup();
             StopSuctionVfx();
             StopShockwaveVfx();
             ClearBurst();
@@ -160,6 +179,8 @@ namespace SnackyGo.Features.Gameplay
             if (gone)
             {
                 KillRejectTween();
+                KillFlashTween();
+                KillFullPopup();
                 ClearBurst();
                 HideQueueDisc();
             }
@@ -183,34 +204,82 @@ namespace SnackyGo.Features.Gameplay
             ApplyRingColor();
         }
 
-        /// <summary>Gợi ý lỗ nhận được tắc kè đang cầm: hiện viền dày cùng màu bao ngoài lỗ, nở nhẹ theo nhịp.</summary>
-        public void SetDragHint(bool show)
+        /// <summary>
+        /// Gợi ý lỗ nhận được tắc kè đang cầm:
+        /// - Khi <paramref name="blocked"/> = false: bật viền sáng trắng Stencil bám khít mép ngoài vòng lỗ (đồng bộ viền rắn đang cầm) + nhịp sáng êm.
+        /// - Khi <paramref name="blocked"/> = true (khay đang đầy): chuyển viền Stencil sang màu đỏ cảnh báo.
+        /// </summary>
+        public void SetDragHint(bool show, bool blocked = false)
         {
             show = show && !_isGone && gameObject.activeInHierarchy;
-            if (show == _hint)
+            if (show == _hint && (!show || blocked == _hintBlocked))
             {
                 return;
             }
 
             KillHintTween();
             _hint = show;
+            _hintBlocked = blocked;
             if (!show)
             {
                 return;
             }
 
-            EnsureHintRing();
-            ApplyRingAlpha(_hintRingRenderer, _isUsed ? usedColor : _ringColor, 1f);
-            _hintRing.gameObject.SetActive(true);
-            _hintRing.localScale = Vector3.one;
-            _hintTween = _hintRing.DOScale(Vector3.one * HintPulseScale, HintPulseDuration)
-                .SetEase(Ease.InOutSine)
-                .SetLoops(-1, LoopType.Yoyo)
-                .SetLink(gameObject);
-            _hintBaseScale = transform.localScale;
-            _hintScaleTween = transform.DOScale(_hintBaseScale * HintHoleScale, HintHoleScaleDuration)
-                .SetEase(Ease.OutBack)
-                .SetLink(gameObject);
+            float cellWorldScale = Mathf.Max(0.1f, transform.lossyScale.x);
+            _hintOutlineWidth = HintOutlineCells * cellWorldScale;
+
+            if (blocked)
+            {
+                _hintOutlineColor = TrayFullWarnColor;
+                _hintGlowColor = TrayFullWarnColor;
+                _hintGlowAmount = 0.12f;
+                ApplyHintVisuals();
+                _hintGlowTween = DOTween.To(() => _hintGlowAmount, g =>
+                {
+                    _hintGlowAmount = g;
+                    ApplyHintVisuals();
+                }, 0.50f, 0.45f).SetEase(Ease.InOutSine).SetLoops(-1, LoopType.Yoyo).SetLink(gameObject);
+                return;
+            }
+
+            Color baseCol = _isUsed ? usedColor : _ringColor;
+            _hintOutlineColor = Color.white;
+            _hintGlowColor = Color.Lerp(baseCol, Color.white, 0.65f);
+            _hintGlowAmount = 0.10f;
+            ApplyHintVisuals();
+            _hintGlowTween = DOTween.To(() => _hintGlowAmount, g =>
+            {
+                _hintGlowAmount = g;
+                ApplyHintVisuals();
+            }, 0.40f, HintBreathDuration).SetEase(Ease.InOutSine).SetLoops(-1, LoopType.Yoyo).SetLink(gameObject);
+        }
+
+        private void ApplyHintVisuals()
+        {
+            if (ring == null)
+            {
+                return;
+            }
+
+            if (_propertyBlock == null)
+            {
+                _propertyBlock = new MaterialPropertyBlock();
+            }
+
+            ring.GetPropertyBlock(_propertyBlock);
+            _propertyBlock.SetFloat(HintGlowId, _hintGlowAmount);
+            _propertyBlock.SetColor(HintGlowColorId, _hintGlowColor);
+            _propertyBlock.SetFloat(SelectOutlineId, _hintOutlineWidth);
+            _propertyBlock.SetColor(SelectOutlineColorId, _hintOutlineColor);
+            ring.SetPropertyBlock(_propertyBlock);
+
+            if (_queueRing != null)
+            {
+                _queueRing.GetPropertyBlock(_propertyBlock);
+                _propertyBlock.SetFloat(SelectOutlineId, _queueShown ? _hintOutlineWidth : 0f);
+                _propertyBlock.SetColor(SelectOutlineColorId, _hintOutlineColor);
+                _queueRing.SetPropertyBlock(_propertyBlock);
+            }
         }
 
         private void ClearDragHint()
@@ -220,34 +289,21 @@ namespace SnackyGo.Features.Gameplay
 
         private void KillHintTween()
         {
-            _hintTween?.Kill();
-            _hintTween = null;
-            if (_hintScaleTween != null)
+            if (_hintGlowTween != null)
             {
-                _hintScaleTween.Kill();
-                _hintScaleTween = null;
+                _hintGlowTween.Kill();
+                _hintGlowTween = null;
+            }
+
+            if (_hintGlowAmount > 0f || _hintOutlineWidth > 0f)
+            {
+                _hintGlowAmount = 0f;
+                _hintOutlineWidth = 0f;
                 if (this != null)
                 {
-                    transform.localScale = _hintBaseScale;
+                    ApplyHintVisuals();
                 }
             }
-            if (_hintRing != null)
-            {
-                _hintRing.gameObject.SetActive(false);
-            }
-        }
-
-        private void EnsureHintRing()
-        {
-            if (_hintRing != null)
-            {
-                return;
-            }
-
-            EnsureVfxRings();
-            _hintRingMesh = ProceduralMeshes.Ring(HintRingOuter, HintRingInner, 0.03f, 32, 4);
-            _hintRingMesh.name = "HoleHintRingMesh";
-            CreateVfxRing("HintRing", out _hintRing, out _hintRingRenderer, _hintRingMesh);
         }
 
         private void ApplyRingColor()
@@ -255,8 +311,8 @@ namespace SnackyGo.Features.Gameplay
             ApplyColor(ring, _isUsed ? usedColor : _ringColor);
         }
 
-        /// <summary>Lắc ngang nhẹ khi người chơi kéo tắc kè vào sai lỗ hoặc lỗ đang bị chặn.</summary>
-        public void PlayReject()
+        /// <summary>Lắc ngang khi người chơi kéo tắc kè vào sai lỗ hoặc lỗ đang bị chặn; nếu do đầy khay thì nháy đỏ và bật chữ FULL! ngay trên miệng lỗ.</summary>
+        public void PlayReject(bool trayFull = false)
         {
             if (_isUsed || _isGone || !gameObject.activeInHierarchy)
             {
@@ -268,9 +324,12 @@ namespace SnackyGo.Features.Gameplay
             _rejectOriginPos = transform.localPosition;
             _hasRejectOrigin = true;
 
+            float strength = trayFull ? TrayFullRejectShakeStrength : RejectShakeStrength;
+            float duration = trayFull ? TrayFullRejectShakeDuration : RejectShakeDuration;
+
             Tween tween = null;
             tween = transform
-                .DOPunchPosition(new Vector3(RejectShakeStrength, 0f, 0f), RejectShakeDuration, 10, 1f)
+                .DOPunchPosition(new Vector3(strength, 0f, 0f), duration, 12, 1f)
                 .SetLink(gameObject)
                 .OnKill(() =>
                 {
@@ -289,6 +348,176 @@ namespace SnackyGo.Features.Gameplay
                 });
 
             _rejectTween = tween;
+
+            if (trayFull)
+            {
+                PlayRingRedFlash();
+                PlayFullPopup();
+            }
+        }
+
+        private void PlayRingRedFlash()
+        {
+            if (ring == null)
+            {
+                return;
+            }
+
+            KillFlashTween();
+            float blend = 1f;
+            ApplyColor(ring, Color.Lerp(_ringColor, TrayFullWarnColor, 0.85f));
+            Tween tw = null;
+            tw = DOTween.To(() => blend, b =>
+            {
+                blend = b;
+                ApplyColor(ring, Color.Lerp(_ringColor, TrayFullWarnColor, b * 0.85f));
+            }, 0f, TrayFullFlashDuration)
+                .SetEase(Ease.OutQuad)
+                .SetLink(gameObject)
+                .OnKill(() =>
+                {
+                    if (_flashTween == tw)
+                    {
+                        _flashTween = null;
+                        if (this != null && ring != null)
+                        {
+                            ApplyRingColor();
+                        }
+                    }
+                });
+            _flashTween = tw;
+        }
+
+        private void KillFlashTween()
+        {
+            if (_flashTween != null)
+            {
+                Tween t = _flashTween;
+                _flashTween = null;
+                t.Kill();
+            }
+        }
+
+        private void PlayFullPopup()
+        {
+            EnsureFullPopupLabel();
+            if (_fullPopupLabel == null)
+            {
+                return;
+            }
+
+            KillFullPopup();
+            Transform tf = _fullPopupLabel.transform;
+            tf.localPosition = new Vector3(0f, FullPopupStartY, 0f);
+            tf.rotation = GeckoSkin.CameraFacingRotation;
+            tf.localScale = Vector3.zero;
+            _fullPopupLabel.alpha = 1f;
+            _fullPopupLabel.gameObject.SetActive(true);
+
+            Sequence seq = DOTween.Sequence().SetLink(gameObject);
+            seq.Append(tf.DOScale(Vector3.one * 1.15f, FullPopupPopDuration).SetEase(Ease.OutBack));
+            seq.Join(tf.DOLocalMoveY(FullPopupRiseY, FullPopupPopDuration + FullPopupHoldDuration + FullPopupFadeDuration).SetEase(Ease.OutCubic));
+            seq.Insert(FullPopupPopDuration, tf.DOScale(Vector3.one, 0.08f));
+            seq.Insert(FullPopupPopDuration + FullPopupHoldDuration,
+                DOTween.To(() => _fullPopupLabel.alpha, a => _fullPopupLabel.alpha = a, 0f, FullPopupFadeDuration));
+            seq.OnComplete(() =>
+            {
+                if (_fullPopupSequence == seq)
+                {
+                    _fullPopupSequence = null;
+                }
+
+                if (_fullPopupLabel != null)
+                {
+                    _fullPopupLabel.gameObject.SetActive(false);
+                }
+            });
+            seq.OnKill(() =>
+            {
+                if (_fullPopupSequence == seq)
+                {
+                    _fullPopupSequence = null;
+                }
+
+                if (_fullPopupLabel != null)
+                {
+                    _fullPopupLabel.gameObject.SetActive(false);
+                }
+            });
+            _fullPopupSequence = seq;
+        }
+
+        private void KillFullPopup()
+        {
+            if (_fullPopupSequence != null)
+            {
+                Sequence s = _fullPopupSequence;
+                _fullPopupSequence = null;
+                s.Kill();
+            }
+
+            if (_fullPopupLabel != null)
+            {
+                _fullPopupLabel.gameObject.SetActive(false);
+            }
+        }
+
+        private void EnsureFullPopupLabel()
+        {
+            if (_fullPopupLabel != null)
+            {
+                return;
+            }
+
+            GameObject go = new GameObject("TrayFullPopup");
+            go.transform.SetParent(transform, false);
+            go.transform.localPosition = new Vector3(0f, FullPopupStartY, 0f);
+            go.transform.rotation = GeckoSkin.CameraFacingRotation;
+
+            TextMeshPro tmp = go.AddComponent<TextMeshPro>();
+            TMP_FontAsset font = TMP_Settings.defaultFontAsset;
+            if (font != null)
+            {
+                tmp.font = font;
+                Material sharedMat = GetOrCreateFullLabelMaterial(font);
+                if (sharedMat != null)
+                {
+                    tmp.fontSharedMaterial = sharedMat;
+                }
+            }
+
+            tmp.text = "FULL!";
+            tmp.fontSize = 3.8f;
+            tmp.fontStyle = FontStyles.Bold;
+            tmp.alignment = TextAlignmentOptions.Center;
+            tmp.color = Color.white;
+            tmp.enableWordWrapping = false;
+            tmp.raycastTarget = false;
+            tmp.sortingOrder = 60;
+            go.SetActive(false);
+            _fullPopupLabel = tmp;
+        }
+
+        private static Material GetOrCreateFullLabelMaterial(TMP_FontAsset font)
+        {
+            if (font == null || font.material == null)
+            {
+                return null;
+            }
+
+            if (_sharedFullLabelMaterial == null || _sharedFullLabelFont != font)
+            {
+                _sharedFullLabelFont = font;
+                _sharedFullLabelMaterial = new Material(font.material) { name = "HoleFullPopupTMPMat" };
+                _sharedFullLabelMaterial.EnableKeyword("OUTLINE_ON");
+                _sharedFullLabelMaterial.SetFloat(Shader.PropertyToID("_OutlineWidth"), 0.28f);
+                _sharedFullLabelMaterial.SetColor(Shader.PropertyToID("_OutlineColor"), FullLabelOutlineColor);
+                _sharedFullLabelMaterial.SetFloat(Shader.PropertyToID("_FaceDilate"), 0.08f);
+                _sharedFullLabelMaterial.SetFloat(Shader.PropertyToID("unity_GUIZTestMode"), 8f);
+                _sharedFullLabelMaterial.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent + 60;
+            }
+
+            return _sharedFullLabelMaterial;
         }
 
         /// <summary>
@@ -593,6 +822,8 @@ namespace SnackyGo.Features.Gameplay
             _isReceiving = false;
             KillSequence();
             KillRejectTween();
+            KillFlashTween();
+            KillFullPopup();
             KillQueueTween();
             StopSuctionVfx();
             StopShockwaveVfx();
@@ -603,15 +834,11 @@ namespace SnackyGo.Features.Gameplay
             KillHintTween();
             KillSequence();
             KillRejectTween();
+            KillFlashTween();
+            KillFullPopup();
             KillQueueTween();
             StopSuctionVfx();
             StopShockwaveVfx();
-            if (_hintRingMesh != null)
-            {
-                Destroy(_hintRingMesh);
-                _hintRingMesh = null;
-            }
-
             if (_vfxRingMesh != null)
             {
                 Destroy(_vfxRingMesh);
@@ -678,11 +905,11 @@ namespace SnackyGo.Features.Gameplay
             }
         }
 
-        private void CreateVfxRing(string objName, out Transform ringTransform, out Renderer ringRenderer, Mesh mesh = null)
+        private void CreateVfxRing(string objName, out Transform ringTransform, out Renderer ringRenderer, Mesh mesh = null, float localY = 0.16f)
         {
             GameObject go = new GameObject(objName);
             go.transform.SetParent(transform, false);
-            go.transform.localPosition = new Vector3(0f, 0.16f, 0f);
+            go.transform.localPosition = new Vector3(0f, localY, 0f);
             go.transform.localRotation = Quaternion.identity;
 
             MeshFilter mf = go.AddComponent<MeshFilter>();

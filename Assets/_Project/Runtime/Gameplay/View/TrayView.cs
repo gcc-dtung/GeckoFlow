@@ -407,8 +407,6 @@ namespace SnackyGo.Features.Gameplay
                     _slotViews[i].PlayFullFlash(FullRejectFlashPulses, FullRejectFlashPulseDuration);
                 }
             }
-
-            PlayFullLabel();
         }
 
         private void PlayFullLabel()

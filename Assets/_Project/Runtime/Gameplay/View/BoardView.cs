@@ -134,9 +134,9 @@ namespace SnackyGo.Features.Gameplay
         private readonly List<Tween> _tileTrailTweens = new List<Tween>();
         private readonly List<Cell> _activeTileCells = new List<Cell>();
 
-        // Ô chặn (tường trong lưới): 1 khối liền nổi lên (ô kề nhau gộp), tính theo cỡ ô.
+        // Ô chặn (tường trong lưới): cột thẳng đứng có bo tròn mượt các góc cạnh bên (không thu nhỏ mặt trên vào trong).
         private const float BlockHeightRatio = 0.45f;
-        private const float BlockBevelRatio = 0.14f;
+        private const float BlockBevelRatio = 0.02f;
         private const float BlockConvexRadiusRatio = 0.25f;
         private static readonly Color LightBlockColor = new Color(0.85f, 0.60f, 0.39f, 1f);
         private readonly List<Renderer> _blockPool = new List<Renderer>();
@@ -558,14 +558,14 @@ namespace SnackyGo.Features.Gameplay
         {
             Vector3[] normals = _blockMesh.normals;
             Color edge = new Color(top.r * 0.72f, top.g * 0.66f, top.b * 0.66f, 1f);
-            Color highlight = Color.Lerp(top, Color.white, 0.3f);
+            Color highlight = Color.Lerp(top, Color.white, 0.14f);
             bool linear = QualitySettings.activeColorSpace == ColorSpace.Linear;
             Color[] colors = new Color[normals.Length];
             for (int i = 0; i < normals.Length; i++)
             {
                 Vector3 n = normals[i];
-                Color c = Color.Lerp(edge, top, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.8f, 0.97f, n.y)));
-                c = Color.Lerp(c, highlight, Mathf.Clamp01(2f * Mathf.Clamp01(n.z) * Mathf.Clamp01(n.y)));
+                Color c = Color.Lerp(edge, top, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.35f, 0.72f, n.y)));
+                c = Color.Lerp(c, highlight, Mathf.Clamp01(1.2f * Mathf.Clamp01(n.z) * Mathf.Clamp01(n.y)));
                 colors[i] = linear ? c.linear : c;
             }
 
@@ -1349,8 +1349,8 @@ namespace SnackyGo.Features.Gameplay
             RefreshHoleHints();
         }
 
-        // Đang cầm tắc kè: lỗ nhận được màu đầu / đuôi hiện viền dày cùng màu. Tắc kè ẩn màu thì không gợi ý để khỏi lộ màu.
-        private void RefreshHoleHints()
+        // Đang cầm tắc kè: lỗ nhận được màu đầu / đuôi hiện viền dày cùng màu (hoặc viền đỏ cảnh báo nếu khay đang đầy).
+        public void RefreshHoleHints()
         {
             if (_board == null)
             {
@@ -1365,6 +1365,8 @@ namespace SnackyGo.Features.Gameplay
                 active = geckoView == null || !geckoView.HidesColor;
             }
 
+            bool trayFull = _board.HasTraySpace != null && !_board.HasTraySpace();
+
             IReadOnlyList<Hole> holes = _board.Holes;
             int count = Mathf.Min(holes.Count, _activeHoleCount);
             for (int i = 0; i < count; i++)
@@ -1378,7 +1380,7 @@ namespace SnackyGo.Features.Gameplay
 
                 bool match = active && !hole.IsGone && !hole.IsUsed && hole.CurrentColor >= 0
                     && (hole.CurrentColor == gecko.HeadColor || hole.CurrentColor == gecko.TailColor);
-                view.SetDragHint(match);
+                view.SetDragHint(match, blocked: trayFull);
             }
         }
 

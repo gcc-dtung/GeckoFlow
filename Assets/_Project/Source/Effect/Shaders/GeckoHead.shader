@@ -143,10 +143,44 @@ Shader "SnackyGo/GeckoHead"
             Stencil { Ref 128 ReadMask 128 Comp NotEqual }
 
             HLSLPROGRAM
-            #pragma vertex OutlineVert
-            #pragma fragment OutlineFrag
+            #pragma vertex HeadOutlineVert
+            #pragma fragment HeadOutlineFrag
             #pragma multi_compile_instancing
-            #include "GeckoSelectOutline.hlsl"
+
+            struct HeadOutlineAttributes
+            {
+                float4 positionOS : POSITION;
+                float3 normalOS : NORMAL;
+                float2 uv : TEXCOORD0;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            struct HeadOutlineVaryings
+            {
+                float4 positionHCS : SV_POSITION;
+                float2 uv : TEXCOORD0;
+            };
+
+            HeadOutlineVaryings HeadOutlineVert(HeadOutlineAttributes input)
+            {
+                HeadOutlineVaryings output;
+                UNITY_SETUP_INSTANCE_ID(input);
+                // Atlas A > 0.5 là mắt / lưỡi / khoang trong miệng: không đẩy viền để khi há miệng không lộ vệt trắng trong miệng.
+                half atlasA = SAMPLE_TEXTURE2D_LOD(_BaseMap, sampler_BaseMap, input.uv, 0).a;
+                float skinMask = step(atlasA, 0.5h);
+                float3 normalWS = normalize(TransformObjectToWorldNormal(input.normalOS));
+                float3 positionWS = TransformObjectToWorld(input.positionOS.xyz) + normalWS * (_SelectOutline * skinMask);
+                output.positionHCS = _SelectOutline > 0.0 ? TransformWorldToHClip(positionWS) : float4(2.0, 2.0, 2.0, 1.0);
+                output.uv = input.uv;
+                return output;
+            }
+
+            half4 HeadOutlineFrag(HeadOutlineVaryings input) : SV_Target
+            {
+                half atlasA = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv).a;
+                clip(0.5h - atlasA);
+                return _SelectOutlineColor;
+            }
             ENDHLSL
         }
     }

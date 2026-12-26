@@ -308,6 +308,8 @@ namespace SnackyGo.Features.Gameplay
 
                 if (_board.HasTraySpace != null && !_board.HasTraySpace())
                 {
+                    TryPlayHoleReject(touchedCell, StepBlock.TrayFull);
+                    Blocked?.Invoke(null, StepBlock.TrayFull);
                     return;
                 }
             }
@@ -978,10 +980,17 @@ namespace SnackyGo.Features.Gameplay
                 return;
             }
 
+            bool isTrayFull = reason == StepBlock.TrayFull;
             HoleView holeView = _boardView.GetHoleViewAt(cell);
             if (holeView != null)
             {
-                holeView.PlayReject();
+                holeView.PlayReject(isTrayFull);
+            }
+
+            if (isTrayFull && _dragGecko != null)
+            {
+                GeckoView geckoView = _boardView.GetGeckoView(_dragGecko.Id);
+                geckoView?.PlayTrayFullReject();
             }
         }
     }

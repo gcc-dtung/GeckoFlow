@@ -17,6 +17,10 @@ Shader "SnackyGo/HoleRing"
         _ColorSaturation ("Color Saturation (sRGB)", Range(0.5, 1.2)) = 0.87
         _EdgeDarken ("Edge Darken", Range(0, 1)) = 0.07
         _TopHighlight ("Top Highlight", Range(0, 1)) = 0.17
+        [HideInInspector] _HintGlow ("Hint Glow", Range(0, 1)) = 0
+        [HideInInspector] _HintGlowColor ("Hint Glow Color", Color) = (1, 1, 1, 1)
+        [HideInInspector] _SelectOutline ("Select Outline Width", Float) = 0
+        [HideInInspector] _SelectOutlineColor ("Select Outline Color", Color) = (1, 1, 1, 1)
     }
 
     SubShader
@@ -47,6 +51,10 @@ Shader "SnackyGo/HoleRing"
             half _ColorSaturation;
             half _EdgeDarken;
             half _TopHighlight;
+            half _HintGlow;
+            half4 _HintGlowColor;
+            half _SelectOutline;
+            half4 _SelectOutlineColor;
         CBUFFER_END
         ENDHLSL
 
@@ -58,6 +66,8 @@ Shader "SnackyGo/HoleRing"
             Cull Back
             ZWrite On
             ZTest LEqual
+            // Đánh dấu bit 64 vùng vòng lỗ để pass viền Stencil bám sát 100% mép ngoài, không bao giờ hở khe nền bên dưới.
+            Stencil { Ref 64 WriteMask 64 Comp Always Pass Replace }
 
             HLSLPROGRAM
             #pragma vertex Vert
@@ -122,7 +132,62 @@ Shader "SnackyGo/HoleRing"
                 half3 col = GeckoToonShade(albedo, normalize(input.normalWS), input.positionWS,
                     _StepPosition, _StepSoftness, _ShadowDarken, _ShadowSaturate, _EdgeDarken, _TopHighlight, _ShadowTint, _HighlightTint);
                 col = SnackyMuteColor(col, _ColorSaturation);
+                if (_HintGlow > 0.001h)
+                {
+                    half3 glowTarget = lerp(col * 1.28h + 0.06h, _HintGlowColor.rgb, 0.38h);
+                    col = lerp(col, glowTarget, saturate(_HintGlow) * 0.55h);
+                }
                 return half4(col, 1.0h);
+            }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "SelectOutline"
+            Tags { "LightMode" = "SRPDefaultUnlit" }
+
+            Cull Front
+            ZWrite Off
+            Stencil { Ref 64 ReadMask 64 Comp NotEqual }
+
+            HLSLPROGRAM
+            #pragma vertex HoleOutlineVert
+            #pragma fragment HoleOutlineFrag
+            #pragma multi_compile_instancing
+
+            struct HoleOutlineAttributes
+            {
+                float4 positionOS : POSITION;
+                float3 normalOS : NORMAL;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            struct HoleOutlineVaryings
+            {
+                float4 positionHCS : SV_POSITION;
+                float outerMask : TEXCOORD0;
+            };
+
+            HoleOutlineVaryings HoleOutlineVert(HoleOutlineAttributes input)
+            {
+                HoleOutlineVaryings output;
+                UNITY_SETUP_INSTANCE_ID(input);
+                // SM_HoleRing có tâm tiết diện tại r = 0.365: chỉ đẩy viền cho nửa ngoài (r >= 0.37) và clip bỏ nửa trong ở fragment.
+                // Lưu ý: chỉ dồn về (2,2,2,1) theo uniform _SelectOutline (không theo mask từng đỉnh, tránh kéo tam giác ngang màn hình).
+                float outerMask = step(0.37, length(input.positionOS.xz));
+                float width = _SelectOutline * outerMask;
+                float3 normalWS = normalize(TransformObjectToWorldNormal(input.normalOS));
+                float3 positionWS = TransformObjectToWorld(input.positionOS.xyz) + normalWS * width;
+                output.positionHCS = _SelectOutline > 0.0 ? TransformWorldToHClip(positionWS) : float4(2.0, 2.0, 2.0, 1.0);
+                output.outerMask = outerMask;
+                return output;
+            }
+
+            half4 HoleOutlineFrag(HoleOutlineVaryings input) : SV_Target
+            {
+                clip(input.outerMask - 0.99);
+                return _SelectOutlineColor;
             }
             ENDHLSL
         }

@@ -1723,6 +1723,7 @@ namespace SnackyGo.Features.Gameplay
                 trayView.UpdateFullWarning(_state == GameState.Playing);
             }
 
+            boardView?.RefreshHoleHints();
             UpdateEndgameSpeedBoost();
         }
 
@@ -1889,6 +1890,7 @@ namespace SnackyGo.Features.Gameplay
                 trayView.UpdateFullWarning(_state == GameState.Playing);
             }
 
+            boardView?.RefreshHoleHints();
             UpdateEndgameSpeedBoost();
 
             if (_state == GameState.Playing)
@@ -1905,31 +1907,10 @@ namespace SnackyGo.Features.Gameplay
                 AudioManager.Play(SoundId.GeckoGrab);
                 AudioManager.Vibrate(HapticType.Light);
             }
-
-            if (pictureView == null || gecko == null || gecko.IsGone)
-            {
-                return;
-            }
-
-            // Không đứng dậy nếu tắc kè đang bị giấu màu (mystery).
-            if (_board != null && _board.TryGetMechanic(out HiddenColorMechanic hidden) && hidden.IsHidden(gecko.Id))
-            {
-                return;
-            }
-
-            if (gecko.HeadColor >= 0)
-            {
-                pictureView.SetStandUpColor(gecko.HeadColor);
-            }
         }
 
         private void HandleDragEnded(Gecko gecko)
         {
-            if (pictureView != null)
-            {
-                pictureView.SetStandUpColor(-1);
-            }
-
             if (_state == GameState.Playing)
             {
                 _pendingEvaluate = true;

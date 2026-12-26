@@ -59,6 +59,7 @@ namespace SnackyGo.Features.Gameplay
         private static readonly int OutlineColorId = Shader.PropertyToID("_OutlineColor");
         private static readonly int FaceDilateId = Shader.PropertyToID("_FaceDilate");
         private static readonly int SelectOutlineId = Shader.PropertyToID("_SelectOutline");
+        private static readonly int SelectOutlineColorId = Shader.PropertyToID("_SelectOutlineColor");
 
         /// <summary>Độ dày viền khi chọn, tính theo cỡ ô.</summary>
         private const float SelectOutlineCells = 0.08f;
@@ -495,7 +496,41 @@ namespace SnackyGo.Features.Gameplay
 
             for (int i = 0; i < headModelRenderers.Length; i++)
             {
-                SetSelectOutline(headModelRenderers[i], width);
+                Renderer r = headModelRenderers[i];
+                if (r != null && IsMouthOrEyePart(r.name))
+                {
+                    SetSelectOutline(r, 0f);
+                    continue;
+                }
+
+                SetSelectOutline(r, width);
+            }
+        }
+
+        private static bool IsMouthOrEyePart(string partName)
+        {
+            if (string.IsNullOrEmpty(partName))
+            {
+                return false;
+            }
+
+            return partName.IndexOf("Tonque", System.StringComparison.OrdinalIgnoreCase) >= 0
+                || partName.IndexOf("Tongue", System.StringComparison.OrdinalIgnoreCase) >= 0
+                || partName.IndexOf("Eye", System.StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        /// <summary>Đổi màu viền chọn (ví dụ nháy đỏ khi đụng lỗ lúc khay đầy).</summary>
+        public void SetSelectOutlineColor(Color color)
+        {
+            SetSelectOutlineColor(bodyRenderer, color);
+            if (headModelRenderers == null)
+            {
+                return;
+            }
+
+            for (int i = 0; i < headModelRenderers.Length; i++)
+            {
+                SetSelectOutlineColor(headModelRenderers[i], color);
             }
         }
 
@@ -509,6 +544,19 @@ namespace SnackyGo.Features.Gameplay
             _propertyBlock ??= new MaterialPropertyBlock();
             target.GetPropertyBlock(_propertyBlock);
             _propertyBlock.SetFloat(SelectOutlineId, width);
+            target.SetPropertyBlock(_propertyBlock);
+        }
+
+        private void SetSelectOutlineColor(Renderer target, Color color)
+        {
+            if (target == null)
+            {
+                return;
+            }
+
+            _propertyBlock ??= new MaterialPropertyBlock();
+            target.GetPropertyBlock(_propertyBlock);
+            _propertyBlock.SetColor(SelectOutlineColorId, color);
             target.SetPropertyBlock(_propertyBlock);
         }
 

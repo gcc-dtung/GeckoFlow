@@ -198,7 +198,10 @@ namespace SnackyGo.Features.Gameplay
         private GeckoView _nestedUnderlay;
         private bool _nestedUnderlayVisible;
         private Tween _colorTween;
+        private Tween _outlineFlashTween;
         private Sequence _punchSequence;
+        private static readonly Color TrayFullOutlineColor = new Color(1f, 0.22f, 0.22f, 1f);
+        private const float TrayFullOutlineFlashDuration = 0.32f;
         private float _spawnScale = 1f;
         private float _punchScale = 1f;
         private bool _hasColorOverride;
@@ -293,6 +296,7 @@ namespace SnackyGo.Features.Gameplay
             _soloHeadAtEnd = false;
             _isLifted = false;
             SetAllSkinsSelectOutline(false);
+            SetAllSkinsSelectOutlineColor(Color.white);
             _exiting = false;
             _isPartialExit = false;
             _dragging = false;
@@ -473,6 +477,7 @@ namespace SnackyGo.Features.Gameplay
             _soloHeadAtEnd = false;
             _isLifted = false;
             SetAllSkinsSelectOutline(false);
+            SetAllSkinsSelectOutlineColor(Color.white);
             _exiting = false;
             _isPartialExit = false;
             _dragging = false;
@@ -1530,7 +1535,9 @@ namespace SnackyGo.Features.Gameplay
             KillTween(ref _liftTween);
             KillTween(ref _spawnTween);
             KillTween(ref _colorTween);
+            KillTween(ref _outlineFlashTween);
             KillSequence(ref _punchSequence);
+            SetAllSkinsSelectOutlineColor(Color.white);
         }
 
         private void LateUpdate()
@@ -2082,6 +2089,7 @@ namespace SnackyGo.Features.Gameplay
             _nestedUnderlayVisible = false;
             _isLifted = false;
             SetAllSkinsSelectOutline(false);
+            SetAllSkinsSelectOutlineColor(Color.white);
             _exiting = false;
             _isRemoteExit = false;
             _remoteExitScale = 1f;
@@ -2892,12 +2900,75 @@ namespace SnackyGo.Features.Gameplay
             }
         }
 
+        /// <summary>Phản hồi trực tiếp trên tắc kè khi kéo đụng lỗ lúc khay đầy: nháy viền đỏ + rung nhẹ thân.</summary>
+        public void PlayTrayFullReject()
+        {
+            if (_exiting || _removing || !gameObject.activeInHierarchy)
+            {
+                return;
+            }
+
+            KillTween(ref _outlineFlashTween);
+            SetAllSkinsSelectOutlineColor(TrayFullOutlineColor);
+
+            float blend = 1f;
+            Tween flash = null;
+            flash = DOTween.To(() => blend, b =>
+            {
+                blend = b;
+                SetAllSkinsSelectOutlineColor(Color.Lerp(Color.white, TrayFullOutlineColor, b));
+            }, 0f, TrayFullOutlineFlashDuration)
+                .SetEase(Ease.OutQuad)
+                .SetLink(gameObject)
+                .OnKill(() =>
+                {
+                    if (_outlineFlashTween == flash)
+                    {
+                        _outlineFlashTween = null;
+                    }
+
+                    if (this != null)
+                    {
+                        SetAllSkinsSelectOutlineColor(Color.white);
+                    }
+                });
+            _outlineFlashTween = flash;
+
+            KillTween(ref _shakeTween);
+            transform.localPosition = new Vector3(0f, _isLifted ? LiftHeight : 0f, 0f);
+            Tween shake = transform
+                .DOPunchPosition(new Vector3(ShakeStrength * 0.75f, 0f, 0f), 0.22f, 10, 1f)
+                .SetLink(gameObject);
+            _shakeTween = shake;
+            shake.OnKill(() =>
+            {
+                if (_shakeTween == shake)
+                {
+                    _shakeTween = null;
+                }
+
+                if (this != null)
+                {
+                    transform.localPosition = new Vector3(0f, _isLifted ? LiftHeight : 0f, 0f);
+                }
+            });
+        }
+
         private void SetAllSkinsSelectOutline(bool on)
         {
             skin?.SetSelectOutline(on);
             for (int i = 0; i < _extraSkins.Count; i++)
             {
                 _extraSkins[i]?.SetSelectOutline(on);
+            }
+        }
+
+        private void SetAllSkinsSelectOutlineColor(Color color)
+        {
+            skin?.SetSelectOutlineColor(color);
+            for (int i = 0; i < _extraSkins.Count; i++)
+            {
+                _extraSkins[i]?.SetSelectOutlineColor(color);
             }
         }
 
